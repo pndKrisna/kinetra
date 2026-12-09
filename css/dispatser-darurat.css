@@ -20,7 +20,7 @@
   --dispatser-tooltip-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
   --dispatser-drag-x: 0px;
 
-  position: fixed;
+  position: absolute;
   bottom: 28px;
   left: 50%;
   transform: translateX(-50%);

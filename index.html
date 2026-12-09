@@ -4,55 +4,18 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TrafficSense | Simulasi Persimpangan Adaptif</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
   <link rel="stylesheet" href="./css/style.css" />
   <link rel="stylesheet" href="./css/dispatser-darurat.css" />
-  <style>
-    .segmented-btn {
-      position: relative;
-      cursor: pointer;
-    }
-
-    .segmented-btn input[type="radio"] {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
-      border: 0;
-    }
-
-    .segmented-btn:has(input[type="radio"]:focus-visible) {
-      outline: 2px solid var(--ts-brand);
-      outline-offset: 2px;
-    }
-
-    .ringkasan-antrean-baris {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 0 4px 2px;
-      font-size: 12px;
-      color: var(--ts-text-muted);
-    }
-
-    .ringkasan-antrean-nilai {
-      font-weight: 600;
-      color: var(--ts-text-primary);
-      font-variant-numeric: tabular-nums;
-    }
-
-    .teks-tanpa-darurat {
-      font-size: 12.5px;
-      color: var(--ts-text-muted);
-    }
-  </style>
 </head>
 <body>
   <!-- Notifikasi Toast Minimalis (Pojok Kiri Atas) -->
-  <div id="toast-notifikasi" class="toast-notifikasi" role="status" aria-live="polite">
+  <div id="toast-notifikasi" class="toast-notifikasi" role="status" aria-live="polite" aria-atomic="true">
     <span class="toast-ikon" aria-hidden="true"></span>
     <span class="toast-pesan"></span>
   </div>
@@ -99,15 +62,21 @@
       <div class="sidebar-isi">
         <!-- Mode Pengendali -->
         <div class="grup-kontrol">
-          <span class="label-kontrol">Mode pengendali</span>
-          <div class="segmented-control" role="radiogroup" aria-label="Mode pengendali lampu">
+          <span id="label-mode-pengendali" class="label-kontrol">Mode pengendali</span>
+          <div
+            class="segmented-control dua-kolom"
+            role="radiogroup"
+            aria-labelledby="label-mode-pengendali"
+            data-kolom="2"
+          >
+            <span class="segmented-pill" aria-hidden="true"></span>
             <label class="segmented-btn is-aktif" data-mode="STATIS">
               <input type="radio" name="mode" value="STATIS" checked />
-              <span>Statis</span>
+              <span class="segmented-btn-teks">Statis</span>
             </label>
             <label class="segmented-btn" data-mode="RESPONSIF">
               <input type="radio" name="mode" value="RESPONSIF" />
-              <span>Responsif</span>
+              <span class="segmented-btn-teks">Responsif</span>
             </label>
           </div>
         </div>
@@ -127,7 +96,7 @@
         <div class="grup-kontrol">
           <label class="label-kontrol" for="input-spawn-us">
             <span>Laju Utara dan Selatan</span>
-            <span id="val-spawn-us" class="nilai-slider" data-nilai-for="input-spawn-us" data-satuan="/dtk">0.35/dtk</span>
+            <span id="val-spawn-us" class="nilai-slider angka-tabular" data-nilai-for="input-spawn-us" data-satuan="/dtk">0.35/dtk</span>
           </label>
           <input
             type="range"
@@ -144,7 +113,7 @@
         <div class="grup-kontrol">
           <label class="label-kontrol" for="input-spawn-tb">
             <span>Laju Timur dan Barat</span>
-            <span id="val-spawn-tb" class="nilai-slider" data-nilai-for="input-spawn-tb" data-satuan="/dtk">0.35/dtk</span>
+            <span id="val-spawn-tb" class="nilai-slider angka-tabular" data-nilai-for="input-spawn-tb" data-satuan="/dtk">0.35/dtk</span>
           </label>
           <input
             type="range"
@@ -159,19 +128,25 @@
 
         <!-- Kecepatan Simulasi -->
         <div class="grup-kontrol">
-          <span class="label-kontrol">Kecepatan simulasi</span>
-          <div class="segmented-control tiga-kolom" role="radiogroup" aria-label="Kecepatan simulasi">
+          <span id="label-kecepatan-simulasi" class="label-kontrol">Kecepatan simulasi</span>
+          <div
+            class="segmented-control tiga-kolom"
+            role="radiogroup"
+            aria-labelledby="label-kecepatan-simulasi"
+            data-kolom="3"
+          >
+            <span class="segmented-pill" aria-hidden="true"></span>
             <label class="segmented-btn is-aktif" data-speed="1">
               <input type="radio" name="speed" value="1" checked />
-              <span>1x</span>
+              <span class="segmented-btn-teks">1x</span>
             </label>
             <label class="segmented-btn" data-speed="2">
               <input type="radio" name="speed" value="2" />
-              <span>2x</span>
+              <span class="segmented-btn-teks">2x</span>
             </label>
             <label class="segmented-btn" data-speed="4">
               <input type="radio" name="speed" value="4" />
-              <span>4x</span>
+              <span class="segmented-btn-teks">4x</span>
             </label>
           </div>
         </div>
@@ -196,87 +171,95 @@
     </aside>
 
     <!-- Kartu Ringkasan Statistik / Telemetri (Pojok Kanan Bawah) -->
-    <section id="kartu-statistik" class="kartu-statistik" aria-label="Ringkasan statistik simulasi">
+    <section id="kartu-statistik" class="kartu-statistik masuk" aria-label="Ringkasan statistik simulasi">
       <div class="statistik-header">
         <h2 class="statistik-judul">Ringkasan telemetri</h2>
         <span id="badge-mode-aktif" class="badge-mode mode-statis">Statis</span>
       </div>
 
-      <div class="grid-metrik">
-        <div class="item-metrik">
-          <span class="metrik-label">Durasi sesi</span>
-          <span id="out-durasi-sesi" class="metrik-nilai">02:45</span>
+      <div class="statistik-tubuh">
+        <!-- Kolom Kiri: Grid Metrik 2x2 -->
+        <div class="statistik-kolom-kiri">
+          <div class="grid-metrik">
+            <div class="item-metrik">
+              <span class="metrik-label">Durasi sesi</span>
+              <span id="out-durasi-sesi" class="metrik-nilai angka-tabular">02:45</span>
+            </div>
+            <div class="item-metrik hero-card cobalt">
+              <span class="metrik-label">Rata-rata tunggu</span>
+              <span id="out-awt-utama" class="metrik-nilai angka-tabular">14,2 dtk</span>
+            </div>
+            <div class="item-metrik">
+              <span class="metrik-label">Kendaraan lewat</span>
+              <span id="out-throughput" class="metrik-nilai angka-tabular">48</span>
+            </div>
+            <div class="item-metrik">
+              <span class="metrik-label">Respons darurat</span>
+              <span id="out-avg-respons-darurat" class="metrik-nilai angka-tabular">4,8 dtk</span>
+            </div>
+          </div>
         </div>
-        <div class="item-metrik">
-          <span class="metrik-label">Rata-rata tunggu</span>
-          <span id="out-awt-utama" class="metrik-nilai">14,2 dtk</span>
-        </div>
-        <div class="item-metrik">
-          <span class="metrik-label">Kendaraan lewat</span>
-          <span id="out-throughput" class="metrik-nilai">48</span>
-        </div>
-        <div class="item-metrik">
-          <span class="metrik-label">Respons darurat</span>
-          <span id="out-avg-respons-darurat" class="metrik-nilai">4,8 dtk</span>
+
+        <!-- Kolom Kanan: Header Antrean Aktif & Tabel 4 Jalur -->
+        <div class="statistik-kolom-kanan">
+          <div class="ringkasan-antrean-baris">
+            <span class="ringkasan-antrean-label">Antrean aktif</span>
+            <span id="out-antrean-aktif" class="ringkasan-antrean-nilai angka-tabular">23 kendaraan</span>
+          </div>
+
+          <table class="tabel-jalur" aria-label="Status keempat jalur persimpangan">
+            <thead>
+              <tr>
+                <th scope="col">Jalur</th>
+                <th scope="col">Antrean &amp; SMP</th>
+                <th scope="col">Hijau terakhir</th>
+              </tr>
+            </thead>
+            <tbody id="tabel-status-jalur">
+              <tr>
+                <td>
+                  <span class="sel-jalur">
+                    <span class="titik-lampu is-merah" role="img" aria-label="Lampu merah"></span>
+                    <span>Utara</span>
+                  </span>
+                </td>
+                <td class="angka-tabular">8 <span class="sel-smp">(9,5)</span></td>
+                <td class="sel-hijau-terakhir angka-tabular">15 dtk</td>
+              </tr>
+              <tr>
+                <td>
+                  <span class="sel-jalur">
+                    <span class="titik-lampu is-merah" role="img" aria-label="Lampu merah"></span>
+                    <span>Timur</span>
+                  </span>
+                </td>
+                <td class="angka-tabular">8 <span class="sel-smp">(9,5)</span></td>
+                <td class="sel-hijau-terakhir angka-tabular">15 dtk</td>
+              </tr>
+              <tr>
+                <td>
+                  <span class="sel-jalur">
+                    <span class="titik-lampu is-merah" role="img" aria-label="Lampu merah"></span>
+                    <span>Selatan</span>
+                  </span>
+                </td>
+                <td class="angka-tabular">7 <span class="sel-smp">(8,2)</span></td>
+                <td class="sel-hijau-terakhir angka-tabular">15 dtk</td>
+              </tr>
+              <tr>
+                <td>
+                  <span class="sel-jalur">
+                    <span class="titik-lampu is-hijau" role="img" aria-label="Lampu hijau"></span>
+                    <span>Barat</span>
+                  </span>
+                </td>
+                <td class="angka-tabular">0 <span class="sel-smp">(0,0)</span></td>
+                <td class="sel-hijau-terakhir angka-tabular">12,5 dtk</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </div>
-
-      <div class="ringkasan-antrean-baris">
-        <span>Antrean aktif di persimpangan</span>
-        <span id="out-antrean-aktif" class="ringkasan-antrean-nilai">23 kendaraan</span>
-      </div>
-
-      <table class="tabel-jalur" aria-label="Status keempat jalur persimpangan">
-        <thead>
-          <tr>
-            <th>Jalur</th>
-            <th>Antrean &amp; SMP</th>
-            <th>Hijau terakhir</th>
-          </tr>
-        </thead>
-        <tbody id="tabel-status-jalur">
-          <tr>
-            <td>
-              <span class="sel-jalur">
-                <span class="titik-lampu is-merah" aria-label="Lampu merah"></span>
-                <span>Utara</span>
-              </span>
-            </td>
-            <td>8 <span class="sel-smp">(9,5)</span></td>
-            <td class="sel-hijau-terakhir">15 dtk</td>
-          </tr>
-          <tr>
-            <td>
-              <span class="sel-jalur">
-                <span class="titik-lampu is-merah" aria-label="Lampu merah"></span>
-                <span>Timur</span>
-              </span>
-            </td>
-            <td>8 <span class="sel-smp">(9,5)</span></td>
-            <td class="sel-hijau-terakhir">15 dtk</td>
-          </tr>
-          <tr>
-            <td>
-              <span class="sel-jalur">
-                <span class="titik-lampu is-merah" aria-label="Lampu merah"></span>
-                <span>Selatan</span>
-              </span>
-            </td>
-            <td>7 <span class="sel-smp">(8,2)</span></td>
-            <td class="sel-hijau-terakhir">15 dtk</td>
-          </tr>
-          <tr>
-            <td>
-              <span class="sel-jalur">
-                <span class="titik-lampu is-hijau" aria-label="Lampu hijau"></span>
-                <span>Barat</span>
-              </span>
-            </td>
-            <td>0 <span class="sel-smp">(0,0)</span></td>
-            <td class="sel-hijau-terakhir">12,5 dtk</td>
-          </tr>
-        </tbody>
-      </table>
     </section>
 
     <!-- Tautan Gulir Halus ke Riwayat & Komparasi (Pojok Kiri Bawah) -->
@@ -312,37 +295,37 @@
 
         <div class="grid-komparasi">
           <!-- Kolom Mode Statis -->
-          <div class="kolom-komparasi">
+          <div class="kolom-komparasi masuk">
             <div class="komparasi-kepala">
               <span class="komparasi-nama">Mode Statis</span>
-              <span class="komparasi-meta">2 sesi tersimpan</span>
+              <span class="komparasi-meta angka-tabular">2 sesi tersimpan</span>
             </div>
             <div class="daftar-metrik-komparasi">
               <div class="kartu-metrik-komparasi">
                 <span class="metrik-label">Rata-rata tunggu</span>
-                <span id="comp-awt-statis" class="metrik-nilai">17,2 dtk</span>
+                <span id="comp-awt-statis" class="metrik-nilai angka-tabular">17,2 dtk</span>
               </div>
               <div class="kartu-metrik-komparasi">
                 <span class="metrik-label">Kendaraan lewat</span>
-                <span class="metrik-nilai">46,5 / sesi</span>
+                <span class="metrik-nilai angka-tabular">46,5 / sesi</span>
               </div>
             </div>
           </div>
 
           <!-- Kolom Mode Responsif -->
-          <div class="kolom-komparasi is-unggul">
+          <div class="kolom-komparasi is-unggul masuk">
             <div class="komparasi-kepala">
               <span class="komparasi-nama">Mode Responsif</span>
-              <span class="komparasi-meta">1 sesi tersimpan</span>
+              <span class="komparasi-meta angka-tabular">1 sesi tersimpan</span>
             </div>
             <div class="daftar-metrik-komparasi">
-              <div class="kartu-metrik-komparasi">
+              <div class="kartu-metrik-komparasi hero-card cobalt">
                 <span class="metrik-label">Rata-rata tunggu</span>
-                <span id="comp-awt-responsif" class="metrik-nilai">11,4 dtk</span>
+                <span id="comp-awt-responsif" class="metrik-nilai angka-tabular">11,4 dtk</span>
               </div>
               <div class="kartu-metrik-komparasi">
                 <span class="metrik-label">Kendaraan lewat</span>
-                <span class="metrik-nilai">64,0 / sesi</span>
+                <span class="metrik-nilai angka-tabular">64,0 / sesi</span>
               </div>
             </div>
           </div>
@@ -351,7 +334,7 @@
         <div class="ringkasan-selisih">
           <p class="teks-selisih">Selisih efisiensi waktu tunggu mode responsif terhadap mode statis</p>
           <div class="grup-badge-selisih">
-            <span id="comp-selisih-persen" class="badge-selisih is-positif">33,7% lebih cepat</span>
+            <span id="comp-selisih-persen" class="badge-selisih is-positif angka-tabular">33,7% lebih cepat</span>
           </div>
         </div>
       </section>
@@ -369,13 +352,13 @@
           <table class="tabel-riwayat">
             <thead>
               <tr>
-                <th>Waktu simpan</th>
-                <th>Mode</th>
-                <th>Preset</th>
-                <th class="kolom-angka">Durasi</th>
-                <th class="kolom-angka">Rata-rata tunggu</th>
-                <th class="kolom-angka">Kendaraan lewat</th>
-                <th class="kolom-aksi">Log darurat</th>
+                <th scope="col">Waktu simpan</th>
+                <th scope="col">Mode</th>
+                <th scope="col">Preset</th>
+                <th scope="col" class="kolom-angka">Durasi</th>
+                <th scope="col" class="kolom-angka">Rata-rata tunggu</th>
+                <th scope="col" class="kolom-angka">Kendaraan lewat</th>
+                <th scope="col" class="kolom-aksi">Log darurat</th>
               </tr>
             </thead>
             <tbody id="tabel-riwayat-sesi">
@@ -412,11 +395,11 @@
                     <table class="tabel-log-darurat">
                       <thead>
                         <tr>
-                          <th>Urutan</th>
-                          <th>Jalur asal</th>
-                          <th>Waktu deteksi</th>
-                          <th>Waktu melintas</th>
-                          <th>Durasi respons</th>
+                          <th scope="col">Urutan</th>
+                          <th scope="col">Jalur asal</th>
+                          <th scope="col">Waktu deteksi</th>
+                          <th scope="col">Waktu melintas</th>
+                          <th scope="col">Durasi respons</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -473,11 +456,11 @@
                     <table class="tabel-log-darurat">
                       <thead>
                         <tr>
-                          <th>Urutan</th>
-                          <th>Jalur asal</th>
-                          <th>Waktu deteksi</th>
-                          <th>Waktu melintas</th>
-                          <th>Durasi respons</th>
+                          <th scope="col">Urutan</th>
+                          <th scope="col">Jalur asal</th>
+                          <th scope="col">Waktu deteksi</th>
+                          <th scope="col">Waktu melintas</th>
+                          <th scope="col">Durasi respons</th>
                         </tr>
                       </thead>
                       <tbody>

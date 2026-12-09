@@ -1,7 +1,6 @@
 /*
  * TrafficSense - Gaya Antarmuka Utama
- * Vanilla CSS murni untuk layar simulasi fullscreen, panel kendali,
- * kartu statistik telemetri, toast notifikasi, dan area komparasi riwayat.
+ * Vanilla CSS murni (tanpa Tailwind/Bootstrap).
  */
 
 /* ==========================================================================
@@ -12,27 +11,31 @@
   /* Permukaan & Latar */
   --ts-bg-kanvas: #cbe0ac;
   --ts-bg-halaman: #f6f7f5;
-  --ts-surface: #ffffff;
+  --ts-surface-panel: #F4F5F7;
+  --ts-surface-card: #FFFFFF;
   --ts-surface-subtle: #f9fafb;
-  --ts-surface-muted: #f3f4f6;
+  --ts-surface-muted: #e9ecf0;
   --ts-surface-hover: #f3f4f6;
 
   /* Garis Tepi */
   --ts-border: #e5e7eb;
   --ts-border-subtle: #f1f5f9;
   --ts-border-strong: #d1d5db;
+  --ts-border-panel: rgba(15, 23, 42, 0.07);
 
   /* Tipografi & Warna Teks */
-  --ts-font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --ts-font-sans: "Poppins", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --ts-font-mono: "SFMono-Regular", ui-monospace, Menlo, Consolas, monospace;
   --ts-text-primary: #111827;
   --ts-text-secondary: #4b5563;
-  --ts-text-muted: #6b7280;
+  --ts-text-muted: #646b77;
 
   /* Aksen & Status Semantik */
-  --ts-accent: #1f2937;
-  --ts-accent-hover: #111827;
-  --ts-brand: #2563eb;
+  --ts-accent: #272A30;
+  --ts-accent-hover: #1A1C20;
+  --ts-pill-active: #3B3E47;
+  --ts-brand: #2563EB;
+  --ts-brand-2: #3B82F6;
   --ts-brand-soft: #eff6ff;
   --ts-brand-text: #1d4ed8;
 
@@ -49,21 +52,22 @@
   --ts-merah-text: #b91c1c;
 
   /* Radius & Bayangan */
+  --ts-radius-panel: 20px;
+  --ts-radius-card: 14px;
   --ts-radius-sm: 8px;
   --ts-radius-md: 12px;
-  --ts-radius-lg: 16px;
   --ts-radius-pill: 999px;
 
-  --ts-shadow-sm: 0 2px 8px rgba(17, 24, 39, 0.06), 0 1px 2px rgba(17, 24, 39, 0.04);
-  --ts-shadow-md: 0 8px 24px rgba(17, 24, 39, 0.09), 0 2px 6px rgba(17, 24, 39, 0.05);
-  --ts-shadow-lg: 0 14px 36px rgba(17, 24, 39, 0.12), 0 4px 10px rgba(17, 24, 39, 0.05);
+  --ts-shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --ts-shadow-md: 0 8px 24px rgba(15, 23, 42, 0.09), 0 2px 6px rgba(15, 23, 42, 0.05);
+  --ts-shadow-lg: 0 14px 36px rgba(15, 23, 42, 0.12), 0 4px 10px rgba(15, 23, 42, 0.05);
 
   /* Kurva Transisi & Dimensi Tata Letak */
   --ts-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --ts-sidebar-width: 320px;
   --ts-edge-x: 20px;
   --ts-edge-top: 20px;
-  --ts-edge-bottom: 24px;
+  --ts-edge-bottom: 16px;
 }
 
 *,
@@ -103,6 +107,7 @@ select {
 
 button {
   cursor: pointer;
+  touch-action: manipulation;
 }
 
 button:disabled,
@@ -113,7 +118,7 @@ select:disabled {
 }
 
 :focus-visible {
-  outline: 2px solid var(--ts-brand);
+  outline: 2px solid var(--ts-accent);
   outline-offset: 2px;
 }
 
@@ -121,8 +126,17 @@ select:disabled {
   font-variant-numeric: tabular-nums;
 }
 
+/* Judul dan angka metrik utama: letter-spacing rapat */
+.statistik-judul,
+.judul-bagian,
+.kartu-panel-judul,
+.sidebar-judul,
+.metrik-nilai {
+  letter-spacing: -0.015em;
+}
+
 /* ==========================================================================
-   2. Viewport Kanvas Fullscreen (#viewport-simulasi & #kanvas-simulasi)
+   2. Viewport Kanvas Fullscreen
    ========================================================================== */
 
 #viewport-simulasi {
@@ -141,12 +155,10 @@ select:disabled {
   height: 100%;
 }
 
-/* Jaga agar dispatser ambulans tetap tertambat di dalam viewport simulasi saat halaman digulir */
 #viewport-simulasi .dispatser-dock {
   position: absolute;
 }
 
-/* Penanda gulir halus di pojok kiri bawah viewport untuk menuju bagian riwayat */
 .tautan-gulir-riwayat {
   position: absolute;
   bottom: var(--ts-edge-bottom);
@@ -158,13 +170,14 @@ select:disabled {
   gap: 8px;
   padding: 9px 14px;
   border-radius: var(--ts-radius-pill);
-  background-color: var(--ts-surface);
+  background-color: var(--ts-surface-card);
   border: 1px solid var(--ts-border);
   box-shadow: var(--ts-shadow-sm);
   color: var(--ts-text-secondary);
   font-size: 12.5px;
   font-weight: 500;
   text-decoration: none;
+  touch-action: manipulation;
 
   transition:
     transform 0.2s var(--ts-ease),
@@ -175,7 +188,7 @@ select:disabled {
 
 .tautan-gulir-riwayat:hover {
   color: var(--ts-text-primary);
-  background-color: var(--ts-surface);
+  background-color: var(--ts-surface-card);
   transform: translateY(-1px);
   box-shadow: var(--ts-shadow-md);
 }
@@ -187,10 +200,9 @@ select:disabled {
 }
 
 /* ==========================================================================
-   3. Tombol Toggle & Sidebar Kendali Simulasi (Pojok Kanan Atas)
+   3. Tombol Toggle & Sidebar Kendali Simulasi
    ========================================================================== */
 
-/* Tombol melayang 44x44px untuk membuka atau menutup sidebar */
 #tombol-toggle-sidebar,
 .tombol-toggle-sidebar {
   position: absolute;
@@ -205,18 +217,18 @@ select:disabled {
   justify-content: center;
   padding: 0;
 
-  background-color: var(--ts-surface);
+  background-color: var(--ts-surface-card);
   color: var(--ts-text-primary);
   border: 1px solid var(--ts-border);
   border-radius: var(--ts-radius-md);
   box-shadow: var(--ts-shadow-md);
 
   transition:
-    transform 0.2s var(--ts-ease),
+    transform 0.22s var(--ts-ease),
     background-color 0.18s ease,
     border-color 0.18s ease,
     box-shadow 0.2s ease,
-    opacity 0.2s ease;
+    opacity 0.22s ease;
 }
 
 #tombol-toggle-sidebar:hover,
@@ -228,7 +240,7 @@ select:disabled {
 
 #tombol-toggle-sidebar:active,
 .tombol-toggle-sidebar:active {
-  transform: scale(0.95);
+  transform: translateY(1px);
 }
 
 #tombol-toggle-sidebar svg,
@@ -242,10 +254,10 @@ select:disabled {
 .tombol-toggle-sidebar.is-hidden {
   opacity: 0;
   pointer-events: none;
-  transform: scale(0.92);
+  transform: translateY(-4px);
 }
 
-/* Panel Sidebar Kendali Putih Melayang */
+/* Panel Sidebar Kendali (melayang di pojok kanan atas viewport) */
 #sidebar-kendali,
 .sidebar-kendali {
   position: absolute;
@@ -254,51 +266,71 @@ select:disabled {
   z-index: 35;
 
   width: var(--ts-sidebar-width);
-  max-height: calc(100vh - 44px);
+  max-height: calc(100vh - 235px);
   display: flex;
   flex-direction: column;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ts-border-strong) transparent;
 
-  background-color: var(--ts-surface);
-  border: 1px solid var(--ts-border);
-  border-radius: var(--ts-radius-lg);
-  box-shadow: var(--ts-shadow-lg);
-  overflow: hidden;
+  background-color: var(--ts-surface-panel);
+  border: 1px solid var(--ts-border-panel);
+  border-radius: var(--ts-radius-panel);
+  box-shadow: var(--ts-shadow-md);
 
-  transform-origin: top right;
+  /* Animasi buka/tutup berbasis clip-path + opacity + translateY (tanpa scale) */
+  clip-path: inset(0 0 0 0 round 20px);
   opacity: 1;
-  transform: translate3d(0, 0, 0) scale(1);
+  transform: translateY(0);
+  visibility: visible;
   pointer-events: auto;
+  will-change: clip-path, opacity, transform;
   transition:
-    transform 0.28s var(--ts-ease),
-    opacity 0.22s ease,
+    clip-path 380ms var(--ts-ease),
+    opacity 380ms var(--ts-ease),
+    transform 380ms var(--ts-ease),
     visibility 0s linear 0s;
 }
 
-/* Status tertutup (mendukung beberapa konvensi kelas/atribut) */
+#sidebar-kendali::-webkit-scrollbar,
+.sidebar-kendali::-webkit-scrollbar {
+  width: 5px;
+}
+
+#sidebar-kendali::-webkit-scrollbar-thumb,
+.sidebar-kendali::-webkit-scrollbar-thumb {
+  background-color: var(--ts-border-strong);
+  border-radius: var(--ts-radius-pill);
+}
+
+/* Status tertutup: menguncup rapi ke pojok kanan atas tanpa mendistorsi teks */
 #sidebar-kendali.is-tertutup,
 #sidebar-kendali.is-collapsed,
 #sidebar-kendali[aria-hidden="true"],
 .sidebar-kendali.is-tertutup,
 .sidebar-kendali.is-collapsed,
 .sidebar-kendali[aria-hidden="true"] {
+  clip-path: inset(0 0 100% 100% round 20px);
   opacity: 0;
+  transform: translateY(-6px);
   visibility: hidden;
   pointer-events: none;
-  transform: translate3d(14px, -6px, 0) scale(0.97);
   transition:
-    transform 0.2s ease,
-    opacity 0.16s ease,
-    visibility 0s linear 0.2s;
+    clip-path 380ms var(--ts-ease),
+    opacity 380ms var(--ts-ease),
+    transform 380ms var(--ts-ease),
+    visibility 0s linear 380ms;
 }
 
-/* Header Sidebar */
 .sidebar-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--ts-border-subtle);
+  padding: 12px 15px 10px;
+  background-color: var(--ts-surface-panel);
+  border-bottom: 1px solid var(--ts-border);
   flex-shrink: 0;
 }
 
@@ -313,12 +345,11 @@ select:disabled {
   font-size: 14.5px;
   font-weight: 600;
   color: var(--ts-text-primary);
-  line-height: 1.3;
-  letter-spacing: -0.01em;
+  line-height: 1.25;
 }
 
 .sidebar-subjudul {
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 400;
   color: var(--ts-text-muted);
   line-height: 1.3;
@@ -347,17 +378,20 @@ select:disabled {
 }
 
 .tombol-tutup-sidebar svg {
-  width: 18px;
-  height: 18px;
+  width: 17px;
+  height: 17px;
 }
 
 /* Isi Sidebar yang Dapat Digulir */
 .sidebar-isi {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 14px 16px 16px;
+  gap: 9px;
+  padding: 11px 15px 13px;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   scrollbar-width: thin;
   scrollbar-color: var(--ts-border-strong) transparent;
 }
@@ -375,7 +409,7 @@ select:disabled {
 .grup-kontrol {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 5px;
 }
 
 .label-kontrol {
@@ -383,89 +417,165 @@ select:disabled {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 500;
   color: var(--ts-text-secondary);
   line-height: 1.3;
 }
 
 .nilai-slider {
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--ts-text-primary);
   font-variant-numeric: tabular-nums;
-  background-color: var(--ts-surface-subtle);
+  background-color: var(--ts-surface-card);
   border: 1px solid var(--ts-border);
   border-radius: 6px;
-  padding: 2px 7px;
+  padding: 1px 7px;
   line-height: 1.35;
 }
 
-/* Segmented Control (Mode Pengendali: Statis vs Responsif & Kecepatan 1x/2x/4x) */
+/* ==========================================================================
+   3b. Segmented Control dengan Full-Slot Sliding Active Pill
+   ========================================================================== */
+
 .segmented-control {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px;
+  align-items: stretch;
+  gap: 0;
   padding: 4px;
   background-color: var(--ts-surface-muted);
   border-radius: 10px;
-  border: 1px solid var(--ts-border-subtle);
+  border: 1px solid var(--ts-border);
+  isolation: isolate;
+}
+
+.segmented-control.dua-kolom {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0;
 }
 
 .segmented-control.tiga-kolom {
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px;
+}
+
+/* Latar geser aktif mengisi penuh 1 slot opsi */
+.segmented-pill {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc(50% - 4px);
+  border-radius: 7px;
+  background-color: var(--ts-accent);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.16), 0 1px 2px rgba(15, 23, 42, 0.08);
+  z-index: 1;
+  pointer-events: none;
+  transform: translateX(0);
+  will-change: transform;
+  transition: transform 280ms var(--ts-ease);
+}
+
+.segmented-control.tiga-kolom .segmented-pill {
+  width: calc(33.333% - 4px);
+}
+
+/* Sinkronisasi posisi default berbasis CSS :has() (juga diselaraskan oleh JS) */
+.segmented-control.dua-kolom:has(.segmented-btn:nth-of-type(2).is-aktif) .segmented-pill,
+.segmented-control:not(.tiga-kolom):has(.segmented-btn:nth-of-type(2).is-aktif) .segmented-pill {
+  transform: translateX(100%);
+}
+
+.segmented-control.tiga-kolom:has(.segmented-btn:nth-of-type(2).is-aktif) .segmented-pill {
+  transform: translateX(calc(100% + 2px));
+}
+
+.segmented-control.tiga-kolom:has(.segmented-btn:nth-of-type(3).is-aktif) .segmented-pill {
+  transform: translateX(calc(200% + 4px));
 }
 
 .segmented-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 34px;
-  padding: 6px 10px;
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  min-width: 0;
+  min-height: 32px;
+  padding: 5px 8px;
   border: none;
   border-radius: 7px;
   background-color: transparent;
   color: var(--ts-text-secondary);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 500;
   line-height: 1.2;
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
   transition:
-    background-color 0.18s ease,
-    color 0.18s ease,
-    box-shadow 0.18s ease;
+    color 200ms var(--ts-ease),
+    background-color 180ms ease;
+}
+
+.segmented-btn-teks {
+  position: relative;
+  z-index: 1;
+  white-space: nowrap;
 }
 
 .segmented-btn:hover:not(.is-aktif):not([aria-pressed="true"]) {
   color: var(--ts-text-primary);
-  background-color: rgba(255, 255, 255, 0.55);
+  background-color: rgba(255, 255, 255, 0.48);
 }
 
 .segmented-btn.is-aktif,
 .segmented-btn[aria-pressed="true"] {
-  background-color: var(--ts-surface);
-  color: var(--ts-text-primary);
+  background-color: transparent;
+  color: #FFFFFF;
   font-weight: 600;
-  box-shadow: 0 1px 3px rgba(17, 24, 39, 0.1), 0 1px 2px rgba(17, 24, 39, 0.05);
+}
+
+.segmented-btn input[type="radio"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.segmented-btn:has(input[type="radio"]:focus-visible) {
+  outline: 2px solid var(--ts-brand);
+  outline-offset: 2px;
 }
 
 /* Dropdown Preset Kepadatan */
 .input-pilih {
   width: 100%;
-  min-height: 38px;
-  padding: 8px 34px 8px 12px;
+  min-height: 36px;
+  padding: 7px 34px 7px 11px;
   border: 1px solid var(--ts-border);
   border-radius: 10px;
-  background-color: var(--ts-surface);
+  background-color: var(--ts-surface-card);
   color: var(--ts-text-primary);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 500;
   line-height: 1.3;
   appearance: none;
   -webkit-appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236B7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23646B77' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 10px center;
-  background-size: 16px 16px;
+  background-size: 15px 15px;
   transition: border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
@@ -475,8 +585,8 @@ select:disabled {
 
 .input-pilih:focus {
   outline: none;
-  border-color: var(--ts-brand);
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+  border-color: var(--ts-accent);
+  box-shadow: 0 0 0 3px rgba(39, 42, 48, 0.12);
 }
 
 /* Slider Laju Kendaraan */
@@ -485,8 +595,9 @@ select:disabled {
   appearance: none;
   width: 100%;
   height: 6px;
+  margin: 4px 0 2px;
   border-radius: var(--ts-radius-pill);
-  background: var(--ts-border);
+  background: var(--ts-border-strong);
   outline: none;
   cursor: pointer;
 }
@@ -494,52 +605,53 @@ select:disabled {
 .input-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 18px;
-  height: 18px;
+  width: 17px;
+  height: 17px;
   border-radius: 50%;
-  background-color: var(--ts-surface);
+  background-color: var(--ts-surface-card);
   border: 2px solid var(--ts-accent);
-  box-shadow: 0 2px 5px rgba(17, 24, 39, 0.18);
+  box-shadow: 0 2px 5px rgba(15, 23, 42, 0.18);
   transition: transform 0.15s var(--ts-ease), border-color 0.15s ease;
 }
 
 .input-slider::-webkit-slider-thumb:hover {
   transform: scale(1.1);
-  border-color: var(--ts-brand);
+  border-color: var(--ts-accent-hover);
 }
 
 .input-slider::-moz-range-thumb {
-  width: 18px;
-  height: 18px;
+  width: 17px;
+  height: 17px;
   border-radius: 50%;
-  background-color: var(--ts-surface);
+  background-color: var(--ts-surface-card);
   border: 2px solid var(--ts-accent);
-  box-shadow: 0 2px 5px rgba(17, 24, 39, 0.18);
+  box-shadow: 0 2px 5px rgba(15, 23, 42, 0.18);
   transition: transform 0.15s var(--ts-ease), border-color 0.15s ease;
 }
 
 .input-slider::-moz-range-thumb:hover {
   transform: scale(1.1);
-  border-color: var(--ts-brand);
+  border-color: var(--ts-accent-hover);
 }
 
 .input-slider::-moz-range-track {
   height: 6px;
   border-radius: var(--ts-radius-pill);
-  background: var(--ts-border);
+  background: var(--ts-border-strong);
 }
 
 .pembatas-sidebar {
   height: 1px;
-  background-color: var(--ts-border-subtle);
+  background-color: var(--ts-border);
   margin: 2px 0;
+  flex-shrink: 0;
 }
 
-/* Grup Tombol Aksi (Mulai/Jeda, Reset, Simpan Sesi) */
+/* Grup Tombol Aksi */
 .grup-aksi-sidebar {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
   padding-top: 2px;
 }
 
@@ -554,13 +666,13 @@ select:disabled {
   align-items: center;
   justify-content: center;
   gap: 7px;
-  min-height: 38px;
-  padding: 8px 14px;
+  min-height: 36px;
+  padding: 7px 12px;
   border-radius: 10px;
   border: 1px solid var(--ts-border);
-  background-color: var(--ts-surface);
+  background-color: var(--ts-surface-card);
   color: var(--ts-text-primary);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 500;
   line-height: 1.2;
   transition:
@@ -583,14 +695,30 @@ select:disabled {
 }
 
 .tombol-aksi:active:not(:disabled) {
-  transform: scale(0.98);
+  transform: translateY(1px);
+}
+
+.tombol-aksi.tombol-simpan {
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 10px;
+  background-color: var(--ts-surface-card);
+  border-color: var(--ts-border);
+  color: var(--ts-text-primary);
+  font-weight: 500;
+}
+
+.tombol-aksi.tombol-simpan:hover:not(:disabled) {
+  background-color: var(--ts-accent);
+  border-color: var(--ts-accent);
+  color: #FFFFFF;
 }
 
 /* Tombol Mulai / Jeda */
 .tombol-aksi.tombol-primer {
   background-color: var(--ts-accent);
   border-color: var(--ts-accent);
-  color: #ffffff;
+  color: #FFFFFF;
   font-weight: 600;
 }
 
@@ -600,29 +728,14 @@ select:disabled {
 }
 
 .tombol-aksi.tombol-primer.is-berjalan {
-  background-color: var(--ts-kuning-soft);
-  border-color: #fde68a;
-  color: var(--ts-kuning-text);
+  background-color: var(--ts-pill-active);
+  border-color: var(--ts-pill-active);
+  color: #FFFFFF;
 }
 
 .tombol-aksi.tombol-primer.is-berjalan:hover:not(:disabled) {
-  background-color: #fef3c7;
-  border-color: #fcd34d;
-}
-
-/* Tombol Simpan Sesi */
-.tombol-aksi.tombol-simpan {
-  width: 100%;
-  background-color: var(--ts-surface-subtle);
-  border-color: var(--ts-border);
-  color: var(--ts-text-primary);
-  font-weight: 500;
-}
-
-.tombol-aksi.tombol-simpan:hover:not(:disabled) {
-  background-color: var(--ts-brand-soft);
-  border-color: #bfdbfe;
-  color: var(--ts-brand-text);
+  background-color: var(--ts-accent-hover);
+  border-color: var(--ts-accent-hover);
 }
 
 /* ==========================================================================
@@ -632,19 +745,19 @@ select:disabled {
 #kartu-statistik,
 .kartu-statistik {
   position: absolute;
-  bottom: var(--ts-edge-bottom);
-  right: var(--ts-edge-x);
+  bottom: 16px;
+  right: 20px;
   z-index: 25;
 
-  width: var(--ts-sidebar-width);
+  width: min(560px, calc(100vw - 40px));
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 14px 16px;
+  gap: 8px;
+  padding: 11px 14px 12px;
 
-  background-color: var(--ts-surface);
-  border: 1px solid var(--ts-border);
-  border-radius: var(--ts-radius-lg);
+  background-color: var(--ts-surface-panel);
+  border: 1px solid var(--ts-border-panel);
+  border-radius: var(--ts-radius-panel);
   box-shadow: var(--ts-shadow-md);
 }
 
@@ -656,28 +769,28 @@ select:disabled {
 }
 
 .statistik-judul {
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--ts-text-primary);
-  letter-spacing: -0.01em;
+  line-height: 1.25;
 }
 
 .badge-mode {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 3px 9px;
+  padding: 2.5px 9px;
   border-radius: var(--ts-radius-pill);
-  font-size: 11.5px;
-  font-weight: 500;
+  font-size: 11px;
+  font-weight: 600;
   line-height: 1.3;
   background-color: var(--ts-surface-muted);
   color: var(--ts-text-secondary);
 }
 
 .badge-mode.mode-responsif {
-  background-color: var(--ts-brand-soft);
-  color: var(--ts-brand-text);
+  background-color: var(--ts-accent);
+  color: #FFFFFF;
 }
 
 .badge-mode.mode-statis {
@@ -685,36 +798,116 @@ select:disabled {
   color: var(--ts-text-secondary);
 }
 
+/* Tata letak 2 kolom horizontal seimbang: grid metrik 2x2 kiri, antrean & tabel kanan */
+.statistik-tubuh {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  gap: 12px;
+  align-items: stretch;
+}
+
+.statistik-kolom-kiri {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.statistik-kolom-kanan {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+  padding: 8px 10px 7px;
+  border-radius: var(--ts-radius-card);
+  background-color: var(--ts-surface-card);
+  border: 1px solid var(--ts-border-panel);
+  box-shadow: var(--ts-shadow-sm);
+}
+
 /* Grid Metrik Utama 2x2 */
 .grid-metrik {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, 1fr);
   gap: 8px;
+  height: 100%;
 }
 
 .item-metrik {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  padding: 9px 11px;
-  border-radius: 10px;
-  background-color: var(--ts-surface-subtle);
-  border: 1px solid var(--ts-border-subtle);
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: var(--ts-radius-card);
+  background-color: var(--ts-surface-card);
+  border: 1px solid var(--ts-border-panel);
+  box-shadow: var(--ts-shadow-sm);
+  min-width: 0;
 }
 
 .metrik-label {
-  font-size: 11.5px;
+  font-size: 10.5px;
   font-weight: 500;
   color: var(--ts-text-muted);
-  line-height: 1.25;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .metrik-nilai {
-  font-size: 16.5px;
+  font-size: 15px;
   font-weight: 600;
   color: var(--ts-text-primary);
   line-height: 1.25;
-  letter-spacing: -0.015em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Hero Accent Card (Cobalt Blue) */
+.hero-card.cobalt,
+.item-metrik.hero-card.cobalt,
+.kartu-metrik-komparasi.hero-card.cobalt {
+  background: linear-gradient(135deg, var(--ts-brand) 0%, var(--ts-brand-2) 100%);
+  color: #FFFFFF;
+  border: none;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.22);
+}
+
+.hero-card.cobalt .metrik-label,
+.item-metrik.hero-card.cobalt .metrik-label,
+.kartu-metrik-komparasi.hero-card.cobalt .metrik-label {
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.hero-card.cobalt .metrik-nilai,
+.item-metrik.hero-card.cobalt .metrik-nilai,
+.kartu-metrik-komparasi.hero-card.cobalt .metrik-nilai {
+  color: #FFFFFF;
+}
+
+/* Header Ringkas Antrean Aktif di Atas Tabel 4 Jalur */
+.ringkasan-antrean-baris {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px 5px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--ts-border-subtle);
+  font-size: 11.5px;
+  line-height: 1.25;
+}
+
+.ringkasan-antrean-label {
+  font-weight: 500;
+  color: var(--ts-text-muted);
+}
+
+.ringkasan-antrean-nilai {
+  font-weight: 600;
+  color: var(--ts-text-primary);
   font-variant-numeric: tabular-nums;
 }
 
@@ -722,16 +915,18 @@ select:disabled {
 .tabel-jalur {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12.5px;
+  font-size: 11.5px;
+  line-height: 1.25;
 }
 
 .tabel-jalur thead th {
-  padding: 0 4px 7px;
-  font-size: 11.5px;
+  padding: 0 2px 4px;
+  font-size: 10.5px;
   font-weight: 500;
   color: var(--ts-text-muted);
   text-align: left;
   border-bottom: 1px solid var(--ts-border);
+  white-space: nowrap;
 }
 
 .tabel-jalur thead th:nth-child(2),
@@ -740,10 +935,11 @@ select:disabled {
 .tabel-jalur tbody td:nth-child(3) {
   text-align: right;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .tabel-jalur tbody td {
-  padding: 6.5px 4px;
+  padding: 3.5px 2px;
   color: var(--ts-text-primary);
   border-bottom: 1px solid var(--ts-border-subtle);
   vertical-align: middle;
@@ -757,15 +953,15 @@ select:disabled {
 .sel-jalur {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   font-weight: 500;
   color: var(--ts-text-primary);
 }
 
 .sel-smp {
   color: var(--ts-text-muted);
-  font-size: 11.5px;
-  margin-left: 3px;
+  font-size: 10.5px;
+  margin-left: 2px;
 }
 
 .sel-hijau-terakhir {
@@ -773,10 +969,10 @@ select:disabled {
   font-weight: 500;
 }
 
-/* Titik Indikator Warna Lampu */
+/* Titik Indikator Warna Lampu (hanya hijau, kuning, merah dipakai di sini) */
 .titik-lampu {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background-color: var(--ts-merah);
   flex-shrink: 0;
@@ -785,22 +981,22 @@ select:disabled {
 
 .titik-lampu.is-hijau {
   background-color: var(--ts-hijau);
-  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.18);
+  box-shadow: 0 0 0 2.5px rgba(34, 197, 94, 0.18);
 }
 
 .titik-lampu.is-hold {
   background-color: var(--ts-hijau);
-  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.28);
+  box-shadow: 0 0 0 2.5px rgba(34, 197, 94, 0.28);
 }
 
 .titik-lampu.is-kuning {
   background-color: var(--ts-kuning);
-  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.18);
+  box-shadow: 0 0 0 2.5px rgba(245, 158, 11, 0.18);
 }
 
 .titik-lampu.is-merah {
   background-color: var(--ts-merah);
-  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.14);
+  box-shadow: 0 0 0 2.5px rgba(239, 68, 68, 0.14);
 }
 
 /* ==========================================================================
@@ -820,7 +1016,7 @@ select:disabled {
   max-width: min(360px, calc(100vw - 40px));
   padding: 10px 15px;
 
-  background-color: var(--ts-surface);
+  background-color: var(--ts-surface-card);
   color: var(--ts-text-primary);
   border: 1px solid var(--ts-border);
   border-radius: var(--ts-radius-md);
@@ -864,7 +1060,6 @@ select:disabled {
   color: var(--ts-text-secondary);
 }
 
-/* Sembunyikan wadah ikon otomatis saat format notifikasi polos tanpa ikon */
 .toast-ikon:empty,
 .toast-ikon[hidden] {
   display: none;
@@ -881,7 +1076,6 @@ select:disabled {
   word-break: break-word;
 }
 
-/* Varian Status Toast */
 #toast-notifikasi.is-sukses .toast-ikon,
 .toast-notifikasi.is-sukses .toast-ikon {
   color: var(--ts-hijau-text);
@@ -899,7 +1093,7 @@ select:disabled {
 
 #toast-notifikasi.is-info .toast-ikon,
 .toast-notifikasi.is-info .toast-ikon {
-  color: var(--ts-brand-text);
+  color: var(--ts-text-secondary);
 }
 
 /* ==========================================================================
@@ -945,9 +1139,9 @@ select:disabled {
 
 /* Kartu Putih Dasar di Below the Fold */
 .kartu-panel {
-  background-color: var(--ts-surface);
-  border: 1px solid var(--ts-border);
-  border-radius: var(--ts-radius-lg);
+  background-color: var(--ts-surface-card);
+  border: 1px solid var(--ts-border-panel);
+  border-radius: var(--ts-radius-card);
   box-shadow: var(--ts-shadow-sm);
   padding: 22px 24px;
 }
@@ -974,7 +1168,7 @@ select:disabled {
   margin-top: 2px;
 }
 
-/* --- 6a. Kartu Perbandingan Head-to-Head (Statis vs Responsif) --- */
+/* --- 6a. Kartu Perbandingan Head-to-Head --- */
 .grid-komparasi {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -986,15 +1180,14 @@ select:disabled {
   flex-direction: column;
   gap: 14px;
   padding: 18px;
-  border-radius: 14px;
-  background-color: var(--ts-surface-subtle);
-  border: 1px solid var(--ts-border);
+  border-radius: var(--ts-radius-card);
+  background-color: var(--ts-surface-panel);
+  border: 1px solid var(--ts-border-panel);
+  box-shadow: var(--ts-shadow-sm);
 }
 
 .kolom-komparasi.is-unggul {
-  background-color: var(--ts-surface);
-  border-color: #bfdbfe;
-  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.06);
+  border-color: var(--ts-border);
 }
 
 .komparasi-kepala {
@@ -1027,9 +1220,10 @@ select:disabled {
   flex-direction: column;
   gap: 3px;
   padding: 11px 12px;
-  border-radius: 10px;
-  background-color: var(--ts-surface);
+  border-radius: var(--ts-radius-card);
+  background-color: var(--ts-surface-card);
   border: 1px solid var(--ts-border-subtle);
+  box-shadow: var(--ts-shadow-sm);
 }
 
 .kartu-metrik-komparasi .metrik-label {
@@ -1040,7 +1234,7 @@ select:disabled {
   font-size: 18px;
 }
 
-/* Ringkasan Selisih Performa di Bawah Grid Komparasi */
+/* Ringkasan Selisih Performa */
 .ringkasan-selisih {
   margin-top: 16px;
   padding-top: 16px;
@@ -1078,22 +1272,17 @@ select:disabled {
 }
 
 .badge-selisih.is-positif {
-  background-color: var(--ts-hijau-soft);
-  color: var(--ts-hijau-text);
+  background-color: var(--ts-accent);
+  color: #FFFFFF;
 }
 
-.badge-selisih.is-negatif {
-  background-color: var(--ts-merah-soft);
-  color: var(--ts-merah-text);
-}
-
-/* --- 6b. Tabel Riwayat 10 Sesi Terakhir & Laci Detail Log Darurat --- */
+/* --- 6b. Tabel Riwayat & Laci Detail Log Darurat --- */
 .pembungkus-tabel {
   width: 100%;
   overflow-x: auto;
-  border: 1px solid var(--ts-border);
-  border-radius: 12px;
-  background-color: var(--ts-surface);
+  border: 1px solid var(--ts-border-panel);
+  border-radius: var(--ts-radius-card);
+  background-color: var(--ts-surface-card);
 }
 
 .tabel-riwayat {
@@ -1145,7 +1334,11 @@ select:disabled {
   white-space: nowrap;
 }
 
-/* Tombol Buka/Tutup Laci Detail Log Darurat */
+.teks-tanpa-darurat {
+  font-size: 12.5px;
+  color: var(--ts-text-muted);
+}
+
 .tombol-detail-log {
   display: inline-flex;
   align-items: center;
@@ -1153,7 +1346,7 @@ select:disabled {
   padding: 5px 10px;
   border-radius: var(--ts-radius-sm);
   border: 1px solid var(--ts-border);
-  background-color: var(--ts-surface);
+  background-color: var(--ts-surface-card);
   color: var(--ts-text-secondary);
   font-size: 12px;
   font-weight: 500;
@@ -1180,30 +1373,6 @@ select:disabled {
   transform: rotate(180deg);
 }
 
-.tombol-hapus-ringkas {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 6px 12px;
-  border-radius: var(--ts-radius-sm);
-  border: 1px solid var(--ts-border);
-  background-color: var(--ts-surface);
-  color: var(--ts-text-secondary);
-  font-size: 12.5px;
-  font-weight: 500;
-  transition:
-    background-color 0.16s ease,
-    color 0.16s ease,
-    border-color 0.16s ease;
-}
-
-.tombol-hapus-ringkas:hover:not(:disabled) {
-  background-color: var(--ts-merah-soft);
-  border-color: #fecaca;
-  color: var(--ts-merah-text);
-}
-
-/* Baris Laci Detail Log Darurat */
 .baris-detail-darurat {
   display: none;
   background-color: var(--ts-surface-subtle);
@@ -1220,9 +1389,9 @@ select:disabled {
 
 .laci-log-darurat {
   padding: 14px 16px;
-  border-radius: 12px;
-  background-color: var(--ts-surface);
-  border: 1px solid var(--ts-border);
+  border-radius: var(--ts-radius-card);
+  background-color: var(--ts-surface-card);
+  border: 1px solid var(--ts-border-panel);
 }
 
 .laci-log-header {
@@ -1290,15 +1459,109 @@ select:disabled {
 }
 
 /* ==========================================================================
-   7. Responsivitas & Preferensi Gerak
+   7. Animasi Masuk & Stagger Grup Kontrol Sidebar
    ========================================================================== */
 
-@media (max-width: 900px) {
+.masuk {
+  opacity: 0;
+  animation: masukLembut 380ms var(--ts-ease) forwards;
+}
+
+@keyframes masukLembut {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes masukStaggerSidebar {
+  from {
+    opacity: 0;
+    transform: translateX(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* Reset state item saat sidebar tertutup agar animasi stagger selalu segar saat dibuka */
+.sidebar-kendali.is-tertutup .sidebar-isi > *,
+.sidebar-kendali.is-collapsed .sidebar-isi > *,
+.sidebar-kendali[aria-hidden="true"] .sidebar-isi > * {
+  animation: none;
+  opacity: 0;
+  transform: translateX(10px);
+}
+
+/* Stagger organik (jeda 35ms per baris) pada setiap grup kontrol saat sidebar terbuka */
+.sidebar-kendali:not(.is-tertutup):not(.is-collapsed):not([aria-hidden="true"]) .sidebar-isi > * {
+  animation: masukStaggerSidebar 320ms var(--ts-ease) both;
+}
+
+.sidebar-kendali:not(.is-tertutup):not(.is-collapsed):not([aria-hidden="true"]) .sidebar-isi > :nth-child(1) {
+  animation-delay: 35ms;
+}
+
+.sidebar-kendali:not(.is-tertutup):not(.is-collapsed):not([aria-hidden="true"]) .sidebar-isi > :nth-child(2) {
+  animation-delay: 70ms;
+}
+
+.sidebar-kendali:not(.is-tertutup):not(.is-collapsed):not([aria-hidden="true"]) .sidebar-isi > :nth-child(3) {
+  animation-delay: 105ms;
+}
+
+.sidebar-kendali:not(.is-tertutup):not(.is-collapsed):not([aria-hidden="true"]) .sidebar-isi > :nth-child(4) {
+  animation-delay: 140ms;
+}
+
+.sidebar-kendali:not(.is-tertutup):not(.is-collapsed):not([aria-hidden="true"]) .sidebar-isi > :nth-child(5) {
+  animation-delay: 175ms;
+}
+
+.sidebar-kendali:not(.is-tertutup):not(.is-collapsed):not([aria-hidden="true"]) .sidebar-isi > :nth-child(6) {
+  animation-delay: 210ms;
+}
+
+.sidebar-kendali:not(.is-tertutup):not(.is-collapsed):not([aria-hidden="true"]) .sidebar-isi > :nth-child(7) {
+  animation-delay: 245ms;
+}
+
+.sidebar-kendali:not(.is-tertutup):not(.is-collapsed):not([aria-hidden="true"]) .sidebar-isi > :nth-child(8) {
+  animation-delay: 280ms;
+}
+
+/* Transisi halus laci detail log darurat */
+.baris-detail-darurat.is-terbuka .laci-log-darurat {
+  animation: masukLembut 240ms var(--ts-ease) forwards;
+}
+
+/* ==========================================================================
+   8. Responsivitas & Preferensi Gerak
+   ========================================================================== */
+
+@media (max-width: 960px) {
   :root {
-    --ts-sidebar-width: 296px;
+    --ts-sidebar-width: min(304px, calc(100vw - 32px));
     --ts-edge-x: 16px;
     --ts-edge-top: 16px;
-    --ts-edge-bottom: 16px;
+    --ts-edge-bottom: 14px;
+  }
+
+  #sidebar-kendali,
+  .sidebar-kendali {
+    max-height: calc(100vh - 235px);
+  }
+
+  #kartu-statistik,
+  .kartu-statistik {
+    bottom: 14px;
+    right: 16px;
+    width: min(540px, calc(100vw - 32px));
   }
 
   .grid-komparasi {
@@ -1316,12 +1579,23 @@ select:disabled {
 
 @media (max-width: 640px) {
   :root {
-    --ts-sidebar-width: calc(100vw - 32px);
+    --ts-sidebar-width: calc(100vw - 24px);
+    --ts-edge-x: 12px;
+    --ts-edge-top: 12px;
+    --ts-edge-bottom: 12px;
   }
 
   #kartu-statistik,
   .kartu-statistik {
-    display: none;
+    bottom: 12px;
+    right: 12px;
+    width: calc(100vw - 24px);
+    padding: 10px 12px;
+  }
+
+  .statistik-tubuh {
+    grid-template-columns: 1fr;
+    gap: 8px;
   }
 
   .tautan-gulir-riwayat {
@@ -1330,6 +1604,35 @@ select:disabled {
 
   .daftar-metrik-komparasi {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-height: 680px) {
+  :root {
+    --ts-edge-top: 12px;
+    --ts-edge-bottom: 12px;
+  }
+
+  #sidebar-kendali,
+  .sidebar-kendali {
+    max-height: calc(100vh - 215px);
+  }
+
+  .sidebar-header {
+    padding: 9px 14px 8px;
+  }
+
+  .sidebar-isi {
+    gap: 7px;
+    padding: 8px 14px 10px;
+  }
+
+  #kartu-statistik,
+  .kartu-statistik {
+    bottom: 12px;
+    right: 16px;
+    padding: 9px 12px 10px;
+    gap: 6px;
   }
 }
 
@@ -1344,11 +1647,20 @@ select:disabled {
   .tombol-toggle-sidebar,
   #toast-notifikasi,
   .toast-notifikasi,
+  .segmented-pill,
   .segmented-btn,
   .tombol-aksi,
   .tombol-detail-log svg,
   .titik-lampu {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
+  }
+
+  .masuk,
+  .sidebar-kendali:not(.is-tertutup):not(.is-collapsed):not([aria-hidden="true"]) .sidebar-isi > *,
+  .baris-detail-darurat.is-terbuka .laci-log-darurat {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
   }
 }

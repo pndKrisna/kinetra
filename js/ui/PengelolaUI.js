@@ -1,7 +1,8 @@
 /**
  * PengelolaUI — Modul pengendali interaksi antarmuka lokal TrafficSense.
- * Mengelola drawer sidebar kanan atas, sinkronisasi preset & slider kepadatan,
- * status tombol kendali simulasi, notifikasi toast, serta laci detail riwayat.
+ * Mengelola drawer sidebar kanan atas, pergerakan sliding active pill,
+ * sinkronisasi preset & slider kepadatan, status tombol kendali simulasi,
+ * notifikasi toast, serta laci detail riwayat.
  */
 export class PengelolaUI {
   static PRESET_KEPADATAN = Object.freeze({
@@ -88,8 +89,8 @@ export class PengelolaUI {
     this.selectPreset = document.getElementById('input-preset-kepadatan');
     this.sliderSpawnUs = document.getElementById('input-spawn-us');
     this.sliderSpawnTb = document.getElementById('input-spawn-tb');
-    this.labelSpawnUs = this._cariLabelSlider(this.sliderSpawnUs, 'nilai-spawn-us');
-    this.labelSpawnTb = this._cariLabelSlider(this.sliderSpawnTb, 'nilai-spawn-tb');
+    this.labelSpawnUs = this._cariLabelSlider(this.sliderSpawnUs, 'val-spawn-us');
+    this.labelSpawnTb = this._cariLabelSlider(this.sliderSpawnTb, 'val-spawn-tb');
 
     // 4. Kecepatan simulasi (1x, 2x, 4x)
     this.tombolKecepatanList = Array.from(
@@ -174,6 +175,16 @@ export class PengelolaUI {
           this.setMode(modeBaru);
         }
       });
+
+      const radio = tombol.querySelector('input[type="radio"]');
+      this._pasangEvent(radio, 'change', () => {
+        if (radio?.checked) {
+          const modeBaru = String(tombol.dataset.mode || radio.value || '').toUpperCase();
+          if (modeBaru) {
+            this.setMode(modeBaru);
+          }
+        }
+      });
     }
 
     // Dropdown preset kepadatan
@@ -199,7 +210,22 @@ export class PengelolaUI {
           this.setKecepatan(nilai);
         }
       });
+
+      const radio = tombol.querySelector('input[type="radio"]');
+      this._pasangEvent(radio, 'change', () => {
+        if (radio?.checked) {
+          const nilai = Number(tombol.dataset.kecepatan ?? tombol.dataset.speed ?? radio.value ?? 1);
+          if (Number.isFinite(nilai) && nilai > 0) {
+            this.setKecepatan(nilai);
+          }
+        }
+      });
     }
+
+    // Kalibrasi ulang posisi sliding pill saat ukuran layar berubah
+    this._pasangEvent(window, 'resize', () => {
+      this._sinkronkanSemuaPill();
+    });
 
     // Tombol Mulai / Jeda
     this._pasangEvent(this.btnStartPause, 'click', () => {
@@ -245,10 +271,20 @@ export class PengelolaUI {
     this.setPreset(this.state.preset, { pemicuCallback: false });
     this.setKecepatan(this.state.kecepatan, { pemicuCallback: false });
     this.setStatusBerjalan(this.state.berjalan, { pemicuCallback: false });
+
+    requestAnimationFrame(() => {
+      this._sinkronkanSemuaPill();
+    });
+
+    if (document.fonts?.ready) {
+      document.fonts.ready.then(() => {
+        this._sinkronkanSemuaPill();
+      });
+    }
   }
 
   /* ========================================================================
-     1. Buka / Tutup Sidebar Kanan Atas
+     1. Buka / Tutup Sidebar Kanan Atas & Animasi Stagger
      ======================================================================== */
 
   bukaSidebar({ fokus = false } = {}) {
@@ -256,6 +292,7 @@ export class PengelolaUI {
 
     if (this.sidebarKendali) {
       this.sidebarKendali.classList.remove('is-tertutup', 'is-collapsed');
+      this.sidebarKendali.classList.add('is-open');
       this.sidebarKendali.setAttribute('aria-hidden', 'false');
     }
 
@@ -263,6 +300,10 @@ export class PengelolaUI {
       this.tombolToggleSidebar.classList.add('is-hidden');
       this.tombolToggleSidebar.setAttribute('aria-expanded', 'true');
     }
+
+    requestAnimationFrame(() => {
+      this._sinkronkanSemuaPill();
+    });
 
     if (fokus && this.tombolTutupSidebar) {
       this.tombolTutupSidebar.focus();
@@ -273,7 +314,8 @@ export class PengelolaUI {
     this.state.sidebarTerbuka = false;
 
     if (this.sidebarKendali) {
-      this.sidebarKendali.classList.add('is-tertutup');
+      this.sidebarKendali.classList.remove('is-open');
+      this.sidebarKendali.classList.add('is-collapsed', 'is-tertutup');
       this.sidebarKendali.setAttribute('aria-hidden', 'true');
     }
 
@@ -310,6 +352,15 @@ export class PengelolaUI {
       const aktif = String(tombol.dataset.mode || '').toUpperCase() === modeNorm;
       tombol.classList.toggle('is-aktif', aktif);
       tombol.setAttribute('aria-pressed', aktif ? 'true' : 'false');
+
+      const radio = tombol.querySelector('input[type="radio"]');
+      if (radio) {
+        radio.checked = aktif;
+      }
+
+      if (aktif) {
+        this._perbaruiIndikatorPilihan(tombol);
+      }
     }
 
     if (this.badgeModeAktif) {
@@ -443,6 +494,15 @@ export class PengelolaUI {
       const aktif = nilaiTombol === nilai;
       tombol.classList.toggle('is-aktif', aktif);
       tombol.setAttribute('aria-pressed', aktif ? 'true' : 'false');
+
+      const radio = tombol.querySelector('input[type="radio"]');
+      if (radio) {
+        radio.checked = aktif;
+      }
+
+      if (aktif) {
+        this._perbaruiIndikatorPilihan(tombol);
+      }
     }
 
     if (pemicuCallback && typeof this.opsi.onSpeedChange === 'function') {
@@ -501,6 +561,10 @@ export class PengelolaUI {
     this.setMode(awal.mode, { pemicuCallback: false });
     this.setPreset(awal.preset, { pemicuCallback: false });
     this.setKecepatan(awal.kecepatan, { pemicuCallback: false });
+
+    requestAnimationFrame(() => {
+      this._sinkronkanSemuaPill();
+    });
 
     if (typeof this.opsi.onReset === 'function') {
       this.opsi.onReset();
@@ -571,6 +635,52 @@ export class PengelolaUI {
 
     if (this.toastEl) {
       this.toastEl.classList.remove('is-tampil', 'is-visible');
+    }
+  }
+
+  /**
+   * Menyinkronkan posisi .segmented-pill pada seluruh segmented control yang aktif.
+   */
+  _sinkronkanSemuaPill() {
+    const aktifMode = this.tombolModeList.find(
+      (t) => String(t.dataset.mode || '').toUpperCase() === this.state.mode
+    );
+    const aktifKecepatan = this.tombolKecepatanList.find(
+      (t) => Number(t.dataset.kecepatan ?? t.dataset.speed ?? 0) === this.state.kecepatan
+    );
+
+    if (aktifMode) this._perbaruiIndikatorPilihan(aktifMode);
+    if (aktifKecepatan) this._perbaruiIndikatorPilihan(aktifKecepatan);
+  }
+
+  /**
+   * Menggerakkan indikator latar (.segmented-pill) ke slot penuh opsi aktif secara presisi.
+   *
+   * @param {HTMLElement} tombolAktif
+   */
+  _perbaruiIndikatorPilihan(tombolAktif) {
+    if (!tombolAktif) return;
+
+    const kontrol = tombolAktif.closest('.segmented-control');
+    const indikator = kontrol?.querySelector('.segmented-pill, .pilih-indikator');
+    if (!kontrol || !indikator) return;
+
+    const daftarTombol = Array.from(kontrol.querySelectorAll('.segmented-btn'));
+    const indeksAktif = daftarTombol.indexOf(tombolAktif);
+    const gayaKontrol = window.getComputedStyle(kontrol);
+    const paddingKiri = parseFloat(gayaKontrol.paddingLeft) || 4;
+    const gapKolom = parseFloat(gayaKontrol.columnGap || gayaKontrol.gap) || 0;
+
+    const lebarTombol = tombolAktif.offsetWidth;
+    const kiriTombol = tombolAktif.offsetLeft;
+
+    if (lebarTombol > 0) {
+      indikator.style.width = `${lebarTombol}px`;
+      indikator.style.transform = `translateX(${kiriTombol - paddingKiri}px)`;
+    } else if (indeksAktif >= 0) {
+      indikator.style.width = '';
+      const geserPx = indeksAktif * gapKolom;
+      indikator.style.transform = `translateX(calc(${indeksAktif * 100}% + ${geserPx}px))`;
     }
   }
 
