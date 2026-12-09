@@ -578,6 +578,7 @@ export class RendererKanvas {
 
     const ctx = this.ctx;
     const batas = this.getBatasDunia();
+    const petaLajur = this._normalisasiDaftarLajur(daftarLajur);
 
     ctx.save();
     // Reset transformasi ke skala DPR untuk rendering tajam di seluruh layar

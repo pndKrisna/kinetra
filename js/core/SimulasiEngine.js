@@ -105,8 +105,7 @@ export class SimulasiEngine {
 
   picuAmbulansManual(namaJalur) {
     const nama = String(namaJalur).toUpperCase();
-    const batas = this.#rendererKanvas?.getBatasLogis?.()
-      ?? this.#rendererKanvas.getBatasDunia();
+    const batas = this.#rendererKanvas.getBatasDunia();
     const jalur = this.#daftarJalur.get(nama);
     if (!jalur) return false;
 
