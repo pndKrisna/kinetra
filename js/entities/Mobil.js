@@ -1,4 +1,5 @@
 import { Kendaraan } from './Kendaraan.js';
+import { SPEK_KENDARAAN } from '../config/Konstanta.js';
 
 /**
  * Representasi visual entitas mobil penumpang (top-down flat vector).
@@ -15,22 +16,34 @@ export class Mobil extends Kendaraan {
 
   /**
    * @param {Object} [opsi={}]
+   * @param {number|string} [opsi.id=null]
+   * @param {'UTARA'|'TIMUR'|'SELATAN'|'BARAT'} [opsi.jalur='BARAT']
+   * @param {'KIRI'|'KANAN'} [opsi.subLajur='KIRI']
    * @param {number} [opsi.x=0]
    * @param {number} [opsi.y=0]
    * @param {number} [opsi.arah=Kendaraan.ARAH.TIMUR]
+   * @param {number} [opsi.kecepatan=0]
    * @param {number} [opsi.lebar=24]
    * @param {number} [opsi.panjang=44]
    * @param {string} [opsi.warna] - Warna pastel bodi mobil.
    */
   constructor({
+    id = null,
+    jalur = 'BARAT',
+    subLajur = 'KIRI',
     x = 0,
     y = 0,
     arah = Kendaraan.ARAH.TIMUR,
+    kecepatan = 0,
     lebar = 24,
     panjang = 44,
     warna = Mobil.PALET_WARNA[Math.floor(Math.random() * Mobil.PALET_WARNA.length)],
   } = {}) {
+    const spes = SPEK_KENDARAAN.MOBIL;
     super({
+      id,
+      jalur,
+      subLajur,
       x,
       y,
       arah,
@@ -38,6 +51,11 @@ export class Mobil extends Kendaraan {
       panjang,
       warna,
       jenis: 'MOBIL',
+      kecepatan,
+      kecepatanMaks: spes.kecepatanMaks,
+      akselerasi: spes.akselerasi,
+      deselerasi: spes.deselerasi,
+      bobotSmp: spes.bobotSmp,
     });
   }
 

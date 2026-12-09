@@ -1,4 +1,5 @@
 import { Kendaraan } from './Kendaraan.js';
+import { SPEK_KENDARAAN } from '../config/Konstanta.js';
 
 /**
  * Representasi visual entitas sepeda motor (top-down flat vector).
@@ -23,9 +24,13 @@ export class Motor extends Kendaraan {
 
   /**
    * @param {Object} [opsi={}]
+   * @param {number|string} [opsi.id=null]
+   * @param {'UTARA'|'TIMUR'|'SELATAN'|'BARAT'} [opsi.jalur='BARAT']
+   * @param {'KIRI'|'KANAN'} [opsi.subLajur='KIRI']
    * @param {number} [opsi.x=0]
    * @param {number} [opsi.y=0]
    * @param {number} [opsi.arah=Kendaraan.ARAH.TIMUR]
+   * @param {number} [opsi.kecepatan=0]
    * @param {number} [opsi.lebar=14]
    * @param {number} [opsi.panjang=26]
    * @param {string} [opsi.warna] - Warna bodi motor.
@@ -33,16 +38,24 @@ export class Motor extends Kendaraan {
    * @param {string} [opsi.warnaJaket='#4a5562'] - Warna bahu/jaket pengendara.
    */
   constructor({
+    id = null,
+    jalur = 'BARAT',
+    subLajur = 'KIRI',
     x = 0,
     y = 0,
     arah = Kendaraan.ARAH.TIMUR,
+    kecepatan = 0,
     lebar = 14,
     panjang = 26,
     warna = Motor.PALET_BODI[Math.floor(Math.random() * Motor.PALET_BODI.length)],
     warnaHelm = Motor.PALET_HELM[Math.floor(Math.random() * Motor.PALET_HELM.length)],
     warnaJaket = '#4a5562',
   } = {}) {
+    const spes = SPEK_KENDARAAN.MOTOR;
     super({
+      id,
+      jalur,
+      subLajur,
       x,
       y,
       arah,
@@ -50,6 +63,11 @@ export class Motor extends Kendaraan {
       panjang,
       warna,
       jenis: 'MOTOR',
+      kecepatan,
+      kecepatanMaks: spes.kecepatanMaks,
+      akselerasi: spes.akselerasi,
+      deselerasi: spes.deselerasi,
+      bobotSmp: spes.bobotSmp,
     });
 
     this.warnaHelm = warnaHelm;

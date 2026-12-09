@@ -1,4 +1,5 @@
 import { Kendaraan } from './Kendaraan.js';
+import { SPEK_KENDARAAN } from '../config/Konstanta.js';
 
 /**
  * Representasi visual entitas truk kargo (top-down flat vector).
@@ -21,24 +22,36 @@ export class Truk extends Kendaraan {
 
   /**
    * @param {Object} [opsi={}]
+   * @param {number|string} [opsi.id=null]
+   * @param {'UTARA'|'TIMUR'|'SELATAN'|'BARAT'} [opsi.jalur='BARAT']
+   * @param {'KIRI'|'KANAN'} [opsi.subLajur='KIRI']
    * @param {number} [opsi.x=0]
    * @param {number} [opsi.y=0]
    * @param {number} [opsi.arah=Kendaraan.ARAH.TIMUR]
+   * @param {number} [opsi.kecepatan=0]
    * @param {number} [opsi.lebar=28]
    * @param {number} [opsi.panjang=68]
    * @param {string} [opsi.warna] - Warna bak kargo truk.
    * @param {string} [opsi.warnaKabin] - Warna kepala kabin truk.
    */
   constructor({
+    id = null,
+    jalur = 'BARAT',
+    subLajur = 'KIRI',
     x = 0,
     y = 0,
     arah = Kendaraan.ARAH.TIMUR,
+    kecepatan = 0,
     lebar = 28,
     panjang = 68,
     warna = Truk.PALET_KARGO[Math.floor(Math.random() * Truk.PALET_KARGO.length)],
     warnaKabin,
   } = {}) {
+    const spes = SPEK_KENDARAAN.TRUK;
     super({
+      id,
+      jalur,
+      subLajur,
       x,
       y,
       arah,
@@ -46,6 +59,11 @@ export class Truk extends Kendaraan {
       panjang,
       warna,
       jenis: 'TRUK',
+      kecepatan,
+      kecepatanMaks: spes.kecepatanMaks,
+      akselerasi: spes.akselerasi,
+      deselerasi: spes.deselerasi,
+      bobotSmp: spes.bobotSmp,
     });
 
     this.warnaKabin = warnaKabin ?? Truk.WARNA_KABIN_DEFAULT[warna] ?? '#f4f1ea';

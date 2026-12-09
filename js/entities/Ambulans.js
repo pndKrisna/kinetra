@@ -1,30 +1,47 @@
 import { Kendaraan } from './Kendaraan.js';
+import { SPEK_KENDARAAN } from '../config/Konstanta.js';
 
 /**
  * Representasi visual entitas kendaraan darurat ambulans (top-down flat vector).
  * Dimensi standar PRD: lebar 26 px, panjang 48 px.
  */
 export class Ambulans extends Kendaraan {
+  #waktuDeteksiDetik = null;
+  #statusLampuAwal = null;
+  #sudahTercatatLog = false;
+
   /**
    * @param {Object} [opsi={}]
+   * @param {number|string} [opsi.id=null]
+   * @param {'UTARA'|'TIMUR'|'SELATAN'|'BARAT'} [opsi.jalur='BARAT']
+   * @param {'KIRI'|'KANAN'} [opsi.subLajur='KIRI']
    * @param {number} [opsi.x=0]
    * @param {number} [opsi.y=0]
    * @param {number} [opsi.arah=Kendaraan.ARAH.TIMUR]
+   * @param {number} [opsi.kecepatan=0]
    * @param {number} [opsi.lebar=26]
    * @param {number} [opsi.panjang=48]
    * @param {string} [opsi.warna='#ffffff'] - Warna utama bodi ambulans.
    * @param {boolean|number} [opsi.faseStrobo=false] - Status fase kedip sirine merah-biru.
    */
   constructor({
+    id = null,
+    jalur = 'BARAT',
+    subLajur = 'KIRI',
     x = 0,
     y = 0,
     arah = Kendaraan.ARAH.TIMUR,
+    kecepatan = 0,
     lebar = 26,
     panjang = 48,
     warna = '#ffffff',
     faseStrobo = false,
   } = {}) {
+    const spes = SPEK_KENDARAAN.AMBULANS;
     super({
+      id,
+      jalur,
+      subLajur,
       x,
       y,
       arah,
@@ -32,9 +49,27 @@ export class Ambulans extends Kendaraan {
       panjang,
       warna,
       jenis: 'AMBULANS',
+      kecepatan,
+      kecepatanMaks: spes.kecepatanMaks,
+      akselerasi: spes.akselerasi,
+      deselerasi: spes.deselerasi,
+      bobotSmp: spes.bobotSmp,
     });
 
     this.faseStrobo = faseStrobo;
+  }
+
+  // ---------- Getter publik darurat ----------
+  get waktuDeteksiDetik() {
+    return this.#waktuDeteksiDetik;
+  }
+
+  get sudahMasukSensor() {
+    return this.#waktuDeteksiDetik !== null;
+  }
+
+  get sedangDiZonaPrioritas() {
+    return this.sudahMasukSensor && !this.sudahLewatGaris;
   }
 
   /**
@@ -47,6 +82,56 @@ export class Ambulans extends Kendaraan {
       return Math.floor(this.faseStrobo) % 2 === 0;
     }
     return Boolean(this.faseStrobo);
+  }
+
+  /**
+   * Hook saat ambulans memasuki zona sensor. Idempoten: mengunci waktu deteksi
+   * dan status lampu awal pada deteksi pertama saja.
+   * @param {number} waktuSimulasi
+   * @param {string} statusLampuSaatIni
+   */
+  onMasukSensor(waktuSimulasi, statusLampuSaatIni) {
+    if (this.#waktuDeteksiDetik !== null) return;
+    this.#waktuDeteksiDetik = waktuSimulasi;
+    this.#statusLampuAwal = statusLampuSaatIni;
+  }
+
+  /**
+   * Memajukan kedip strobo lalu memanggil perbarui induk.
+   * @param {number} dt
+   * @param {number|null} jarakHambatan
+   * @param {string} statusLampu
+   * @param {number} koordinatGarisHenti
+   * @param {number} waktuSimulasi
+   * @returns {object|null}
+   */
+  perbarui(dt, jarakHambatan, statusLampu, koordinatGarisHenti, waktuSimulasi) {
+    if (typeof this.faseStrobo === 'number') {
+      this.faseStrobo += dt;
+    }
+    return super.perbarui(dt, jarakHambatan, statusLampu, koordinatGarisHenti, waktuSimulasi);
+  }
+
+  /**
+   * Hook saat bemper depan melewati garis henti. Idempoten: mengembalikan payload log
+   * darurat satu kali saja.
+   * @param {number} waktuSimulasi
+   * @param {string} statusLampuSaatIni
+   * @returns {{ jalur_asal: string, waktu_deteksi_detik: number, waktu_melintas_detik: number, durasi_respons_detik: number }|null}
+   */
+  onLewatGarisHenti(waktuSimulasi, statusLampuSaatIni) {
+    if (this.#sudahTercatatLog || this.#waktuDeteksiDetik === null) return null;
+    this.#sudahTercatatLog = true;
+
+    const waktuMelintang = waktuSimulasi;
+    const durasiRespons = Math.round((waktuMelintang - this.#waktuDeteksiDetik) * 100) / 100;
+
+    return {
+      jalur_asal: this.jalur,
+      waktu_deteksi_detik: this.#waktuDeteksiDetik,
+      waktu_melintas_detik: waktuMelintang,
+      durasi_respons_detik: durasiRespons,
+    };
   }
 
   /**

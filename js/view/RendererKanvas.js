@@ -537,6 +537,19 @@ export class RendererKanvas {
   }
 
   /**
+   * Mengembalikan batas logis area pandang dalam koordinat dunia (tanpa translasi tengah layar).
+   * @returns {{ kiri: number, kanan: number, atas: number, bawah: number }}
+   */
+  getBatasLogis() {
+    return {
+      kiri: -this.offsetX,
+      kanan: this.lebar - this.offsetX,
+      atas: -this.offsetY,
+      bawah: this.tinggi - this.offsetY,
+    };
+  }
+
+  /**
    * Alias instance untuk mengambil koordinat sub-lajur ('KIRI' atau 'KANAN').
    */
   getKoordinatSubLajur(idLajur, baris = 'KIRI', tipe = 'MASUK') {
@@ -586,11 +599,14 @@ export class RendererKanvas {
     // 3. Lampu lalu lintas gaya SUMO & balon hitung mundur/Hold
     this._gambarSemuaLampu(ctx, daftarLajur);
 
-    // 4. Entitas kendaraan (polimorfisme gambar(ctx))
+    // 4. Entitas kendaraan (polimorfisme gambar(ctx)) dan balon status darurat
     if (Array.isArray(daftarKendaraan)) {
       for (const kendaraan of daftarKendaraan) {
         if (kendaraan && typeof kendaraan.gambar === 'function') {
           kendaraan.gambar(ctx);
+        }
+        if (kendaraan && kendaraan.sedangDiZonaPrioritas === true) {
+          this.#gambarBalonAmbulans(ctx, kendaraan, petaLajur);
         }
       }
     }
@@ -1317,6 +1333,61 @@ export class RendererKanvas {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(teks, boxX + lebarBalon / 2, boxY + tinggiBalon / 2 + 0.5);
+
+    ctx.restore();
+  }
+
+  /**
+   * Menggambar balon status darurat ringkas di atas koordinat ambulans.
+   * Teks sentence case: 'Jalur dibuka' jika lampu lengan HIJAU, 'Prioritas darurat' jika MERAH/KUNING.
+   * @param {CanvasRenderingContext2D} ctx
+   * @param {Object} kendaraan - Entitas Ambulans yang sedangDiZonaPrioritas.
+   * @param {Map<string, {status: string, sisaWaktu: number|null, isHold: boolean}>} petaLajur
+   */
+  #gambarBalonAmbulans(ctx, kendaraan, petaLajur) {
+    const dataLajur = petaLajur.get(kendaraan.jalur) ?? {};
+    const teks = dataLajur.status === 'HIJAU' ? 'Jalur dibuka' : 'Prioritas darurat';
+
+    const tinggiBalon = 22;
+    const radius = 6;
+    const jarakDariKendaraan = 10;
+    const panjangEkor = 6;
+    const setengahAlasEkor = 4;
+
+    const boxX = kendaraan.x - 50 / 2;
+    const boxY = kendaraan.y - tinggiBalon - jarakDariKendaraan;
+    const ujungX = kendaraan.x;
+    const ujungY = kendaraan.y - jarakDariKendaraan;
+    const alas1X = boxX + 50 - 1;
+    const alas1Y = boxY + tinggiBalon - setengahAlasEkor;
+    const alas2X = boxX + 50 - 1;
+    const alas2Y = boxY + tinggiBalon + setengahAlasEkor;
+
+    ctx.save();
+
+    ctx.fillStyle = '#ef4444';
+    ctx.shadowColor = 'rgba(32, 62, 44, 0.22)';
+    ctx.shadowBlur = 7;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 2;
+
+    this._buatPathPersegiMembulat(ctx, boxX, boxY, 50, tinggiBalon, radius);
+    ctx.fill();
+
+    ctx.shadowColor = 'transparent';
+    ctx.shadowBlur = 0;
+    ctx.beginPath();
+    ctx.moveTo(ujungX, ujungY);
+    ctx.lineTo(alas1X, alas1Y);
+    ctx.lineTo(alas2X, alas2Y);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 11px Poppins, system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(teks, boxX + 25, boxY + tinggiBalon / 2 + 0.5);
 
     ctx.restore();
   }
