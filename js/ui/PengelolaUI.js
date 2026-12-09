@@ -1,0 +1,639 @@
+/**
+ * PengelolaUI — Modul pengendali interaksi antarmuka lokal TrafficSense.
+ * Mengelola drawer sidebar kanan atas, sinkronisasi preset & slider kepadatan,
+ * status tombol kendali simulasi, notifikasi toast, serta laci detail riwayat.
+ */
+export class PengelolaUI {
+  static PRESET_KEPADATAN = Object.freeze({
+    SEPI: Object.freeze({ us: 0.15, tb: 0.15 }),
+    NORMAL: Object.freeze({ us: 0.35, tb: 0.35 }),
+    PADAT_ASIMETRIS: Object.freeze({ us: 0.65, tb: 0.15 }),
+  });
+
+  static STATE_AWAL = Object.freeze({
+    mode: 'STATIS',
+    preset: 'NORMAL',
+    spawnUs: 0.35,
+    spawnTb: 0.35,
+    kecepatan: 1,
+    berjalan: false,
+  });
+
+  static IKON_TOAST = Object.freeze({
+    sukses:
+      '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.25 5.75L7.75 14.25L3.75 10.25"/></svg>',
+    error:
+      '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="7.25"/><path d="M10 6.75V10.25"/><circle cx="10" cy="13.25" r="0.6" fill="currentColor" stroke="none"/></svg>',
+    peringatan:
+      '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.25L17.25 16H2.75L10 3.25Z"/><path d="M10 8.25V11.5"/><circle cx="10" cy="13.75" r="0.6" fill="currentColor" stroke="none"/></svg>',
+  });
+
+  /**
+   * @param {Object} [opsi={}]
+   * @param {boolean} [opsi.sidebarTerbukaAwal=true]
+   * @param {(mode: 'STATIS'|'RESPONSIF') => void} [opsi.onModeChange]
+   * @param {(rates: { us: number, tb: number, preset: string }) => void} [opsi.onSpawnRateChange]
+   * @param {(kecepatan: number) => void} [opsi.onSpeedChange]
+   * @param {(berjalan: boolean) => void} [opsi.onStartPause]
+   * @param {() => void} [opsi.onReset]
+   * @param {() => void} [opsi.onSimpanSesi]
+   */
+  constructor(opsi = {}) {
+    this.opsi = {
+      sidebarTerbukaAwal: true,
+      onModeChange: null,
+      onSpawnRateChange: null,
+      onSpeedChange: null,
+      onStartPause: null,
+      onReset: null,
+      onSimpanSesi: null,
+      ...opsi,
+    };
+
+    this.state = {
+      ...PengelolaUI.STATE_AWAL,
+      sidebarTerbuka: Boolean(this.opsi.sidebarTerbukaAwal),
+    };
+
+    this._toastTimer = null;
+    this._listeners = [];
+
+    this._ambilReferensiDOM();
+    this._ikatSemuaEvent();
+    this._sinkronkanTampilanAwal();
+  }
+
+  /**
+   * Mengambil seluruh referensi elemen DOM antarmuka utama.
+   */
+  _ambilReferensiDOM() {
+    // 1. Sidebar & tombol toggle
+    this.tombolToggleSidebar =
+      document.getElementById('tombol-toggle-sidebar') ||
+      document.querySelector('.tombol-toggle-sidebar');
+    this.sidebarKendali =
+      document.getElementById('sidebar-kendali') ||
+      document.querySelector('.sidebar-kendali');
+    this.tombolTutupSidebar =
+      this.sidebarKendali?.querySelector('.tombol-tutup-sidebar') ||
+      document.getElementById('btn-tutup-sidebar');
+
+    // 2. Mode pengendali & badge indikator
+    this.tombolModeList = Array.from(
+      document.querySelectorAll('[data-mode]')
+    );
+    this.badgeModeAktif = document.getElementById('badge-mode-aktif');
+
+    // 3. Preset & slider kepadatan
+    this.selectPreset = document.getElementById('input-preset-kepadatan');
+    this.sliderSpawnUs = document.getElementById('input-spawn-us');
+    this.sliderSpawnTb = document.getElementById('input-spawn-tb');
+    this.labelSpawnUs = this._cariLabelSlider(this.sliderSpawnUs, 'nilai-spawn-us');
+    this.labelSpawnTb = this._cariLabelSlider(this.sliderSpawnTb, 'nilai-spawn-tb');
+
+    // 4. Kecepatan simulasi (1x, 2x, 4x)
+    this.tombolKecepatanList = Array.from(
+      document.querySelectorAll('[data-kecepatan], [data-speed]')
+    );
+
+    // 5. Tombol aksi kendali
+    this.btnStartPause = document.getElementById('btn-start-pause');
+    this.btnReset = document.getElementById('btn-reset');
+    this.btnSimpanSesi = document.getElementById('btn-simpan-sesi');
+
+    // 6. Notifikasi toast
+    this.toastEl =
+      document.getElementById('toast-notifikasi') ||
+      document.querySelector('.toast-notifikasi');
+    this.toastIkonEl = this.toastEl?.querySelector('.toast-ikon') || null;
+    this.toastPesanEl = this.toastEl?.querySelector('.toast-pesan') || null;
+
+    // 7. Area riwayat & komparasi di bawah kanvas
+    this.bagianRiwayat = document.getElementById('bagian-riwayat');
+  }
+
+  /**
+   * Mencari elemen label angka pendamping untuk sebuah input slider.
+   *
+   * @param {HTMLInputElement|null} sliderEl
+   * @param {string} fallbackId
+   * @returns {HTMLElement|null}
+   */
+  _cariLabelSlider(sliderEl, fallbackId) {
+    const byId = document.getElementById(fallbackId);
+    if (byId) return byId;
+
+    if (!sliderEl) return null;
+
+    const byData = document.querySelector(`[data-nilai-for="${sliderEl.id}"]`);
+    if (byData) return byData;
+
+    const grup = sliderEl.closest('.grup-kontrol');
+    return grup?.querySelector('.nilai-slider') || null;
+  }
+
+  /**
+   * Helper untuk mendaftarkan event listener agar mudah dibersihkan pada destroy().
+   */
+  _pasangEvent(target, eventName, handler, options) {
+    if (!target) return;
+    target.addEventListener(eventName, handler, options);
+    this._listeners.push({ target, eventName, handler, options });
+  }
+
+  /**
+   * Mengikat seluruh interaksi pengguna pada komponen UI.
+   */
+  _ikatSemuaEvent() {
+    // Toggle buka/tutup sidebar kanan atas
+    this._pasangEvent(this.tombolToggleSidebar, 'click', () => {
+      this.toggleSidebar();
+    });
+
+    this._pasangEvent(this.tombolTutupSidebar, 'click', () => {
+      this.tutupSidebar();
+    });
+
+    // Tutup sidebar dengan tombol Escape bila fokus berada di dalam sidebar
+    this._pasangEvent(document, 'keydown', (event) => {
+      if (
+        event.key === 'Escape' &&
+        this.state.sidebarTerbuka &&
+        this.sidebarKendali?.contains(document.activeElement)
+      ) {
+        this.tutupSidebar();
+        this.tombolToggleSidebar?.focus();
+      }
+    });
+
+    // Segmented control: Mode pengendali (Statis vs Responsif)
+    for (const tombol of this.tombolModeList) {
+      this._pasangEvent(tombol, 'click', () => {
+        const modeBaru = String(tombol.dataset.mode || '').toUpperCase();
+        if (modeBaru) {
+          this.setMode(modeBaru);
+        }
+      });
+    }
+
+    // Dropdown preset kepadatan
+    this._pasangEvent(this.selectPreset, 'change', () => {
+      const presetDipilih = String(this.selectPreset.value || '').toUpperCase();
+      this.setPreset(presetDipilih);
+    });
+
+    // Slider laju kendaraan Utara-Selatan & Timur-Barat
+    this._pasangEvent(this.sliderSpawnUs, 'input', () => {
+      this._tanganiGeserSliderManual();
+    });
+
+    this._pasangEvent(this.sliderSpawnTb, 'input', () => {
+      this._tanganiGeserSliderManual();
+    });
+
+    // Segmented control: Kecepatan simulasi (1x, 2x, 4x)
+    for (const tombol of this.tombolKecepatanList) {
+      this._pasangEvent(tombol, 'click', () => {
+        const nilai = Number(tombol.dataset.kecepatan ?? tombol.dataset.speed ?? 1);
+        if (Number.isFinite(nilai) && nilai > 0) {
+          this.setKecepatan(nilai);
+        }
+      });
+    }
+
+    // Tombol Mulai / Jeda
+    this._pasangEvent(this.btnStartPause, 'click', () => {
+      this.toggleStartPause();
+    });
+
+    // Tombol Reset simulasi
+    this._pasangEvent(this.btnReset, 'click', () => {
+      this.resetUI();
+    });
+
+    // Tombol Simpan Sesi
+    this._pasangEvent(this.btnSimpanSesi, 'click', () => {
+      if (typeof this.opsi.onSimpanSesi === 'function') {
+        this.opsi.onSimpanSesi();
+      } else {
+        this.tampilkanToast('Sesi berhasil disimpan', 'sukses');
+      }
+    });
+
+    // Event delegation untuk tombol detail log darurat pada tabel riwayat
+    const wadahDelegasi = this.bagianRiwayat || document;
+    this._pasangEvent(wadahDelegasi, 'click', (event) => {
+      const tombolDetail = event.target.closest('.btn-detail-darurat');
+      if (!tombolDetail) return;
+
+      event.preventDefault();
+      this._toggleLaciDetailDarurat(tombolDetail);
+    });
+  }
+
+  /**
+   * Menyelaraskan tampilan awal seluruh elemen UI sesuai state bawaan.
+   */
+  _sinkronkanTampilanAwal() {
+    if (this.state.sidebarTerbuka) {
+      this.bukaSidebar({ fokus: false });
+    } else {
+      this.tutupSidebar();
+    }
+
+    this.setMode(this.state.mode, { pemicuCallback: false });
+    this.setPreset(this.state.preset, { pemicuCallback: false });
+    this.setKecepatan(this.state.kecepatan, { pemicuCallback: false });
+    this.setStatusBerjalan(this.state.berjalan, { pemicuCallback: false });
+  }
+
+  /* ========================================================================
+     1. Buka / Tutup Sidebar Kanan Atas
+     ======================================================================== */
+
+  bukaSidebar({ fokus = false } = {}) {
+    this.state.sidebarTerbuka = true;
+
+    if (this.sidebarKendali) {
+      this.sidebarKendali.classList.remove('is-tertutup', 'is-collapsed');
+      this.sidebarKendali.setAttribute('aria-hidden', 'false');
+    }
+
+    if (this.tombolToggleSidebar) {
+      this.tombolToggleSidebar.classList.add('is-hidden');
+      this.tombolToggleSidebar.setAttribute('aria-expanded', 'true');
+    }
+
+    if (fokus && this.tombolTutupSidebar) {
+      this.tombolTutupSidebar.focus();
+    }
+  }
+
+  tutupSidebar() {
+    this.state.sidebarTerbuka = false;
+
+    if (this.sidebarKendali) {
+      this.sidebarKendali.classList.add('is-tertutup');
+      this.sidebarKendali.setAttribute('aria-hidden', 'true');
+    }
+
+    if (this.tombolToggleSidebar) {
+      this.tombolToggleSidebar.classList.remove('is-hidden');
+      this.tombolToggleSidebar.setAttribute('aria-expanded', 'false');
+    }
+  }
+
+  toggleSidebar() {
+    if (this.state.sidebarTerbuka) {
+      this.tutupSidebar();
+    } else {
+      this.bukaSidebar({ fokus: true });
+    }
+  }
+
+  /* ========================================================================
+     2. Sinkronisasi Mode, Preset, Slider Kepadatan, & Kecepatan
+     ======================================================================== */
+
+  /**
+   * Mengatur mode pengendali lampu ('STATIS' atau 'RESPONSIF').
+   *
+   * @param {'STATIS'|'RESPONSIF'} mode
+   * @param {Object} [opsi]
+   * @param {boolean} [opsi.pemicuCallback=true]
+   */
+  setMode(mode, { pemicuCallback = true } = {}) {
+    const modeNorm = String(mode).toUpperCase() === 'RESPONSIF' ? 'RESPONSIF' : 'STATIS';
+    this.state.mode = modeNorm;
+
+    for (const tombol of this.tombolModeList) {
+      const aktif = String(tombol.dataset.mode || '').toUpperCase() === modeNorm;
+      tombol.classList.toggle('is-aktif', aktif);
+      tombol.setAttribute('aria-pressed', aktif ? 'true' : 'false');
+    }
+
+    if (this.badgeModeAktif) {
+      const isResponsif = modeNorm === 'RESPONSIF';
+      this.badgeModeAktif.textContent = isResponsif ? 'Responsif' : 'Statis';
+      this.badgeModeAktif.classList.toggle('mode-responsif', isResponsif);
+      this.badgeModeAktif.classList.toggle('mode-statis', !isResponsif);
+    }
+
+    if (pemicuCallback && typeof this.opsi.onModeChange === 'function') {
+      this.opsi.onModeChange(modeNorm);
+    }
+  }
+
+  /**
+   * Menerapkan preset kepadatan dan menyelaraskan nilai kedua slider.
+   *
+   * @param {'SEPI'|'NORMAL'|'PADAT_ASIMETRIS'|'KUSTOM'} preset
+   * @param {Object} [opsi]
+   * @param {boolean} [opsi.pemicuCallback=true]
+   */
+  setPreset(preset, { pemicuCallback = true } = {}) {
+    const kunci = String(preset || 'NORMAL').toUpperCase();
+    this.state.preset = kunci;
+
+    if (this.selectPreset && this.selectPreset.value !== kunci) {
+      const adaOpsi = Array.from(this.selectPreset.options).some(
+        (opt) => opt.value === kunci
+      );
+      if (adaOpsi) {
+        this.selectPreset.value = kunci;
+      }
+    }
+
+    const konfigurasi = PengelolaUI.PRESET_KEPADATAN[kunci];
+    if (konfigurasi) {
+      this._perbaruiNilaiSlider(konfigurasi.us, konfigurasi.tb);
+
+      if (pemicuCallback && typeof this.opsi.onSpawnRateChange === 'function') {
+        this.opsi.onSpawnRateChange({
+          us: this.state.spawnUs,
+          tb: this.state.spawnTb,
+          preset: this.state.preset,
+        });
+      }
+    }
+  }
+
+  /**
+   * Menangani perubahan manual salah satu slider oleh pengguna:
+   * memperbarui label angka dan mengubah dropdown preset menjadi 'KUSTOM'.
+   */
+  _tanganiGeserSliderManual() {
+    const us = this.sliderSpawnUs
+      ? Number(this.sliderSpawnUs.value)
+      : this.state.spawnUs;
+    const tb = this.sliderSpawnTb
+      ? Number(this.sliderSpawnTb.value)
+      : this.state.spawnTb;
+
+    this._perbaruiNilaiSlider(us, tb);
+    this.state.preset = 'KUSTOM';
+
+    if (this.selectPreset) {
+      const adaOpsiKustom = Array.from(this.selectPreset.options).some(
+        (opt) => opt.value === 'KUSTOM'
+      );
+      if (adaOpsiKustom) {
+        this.selectPreset.value = 'KUSTOM';
+      }
+    }
+
+    if (typeof this.opsi.onSpawnRateChange === 'function') {
+      this.opsi.onSpawnRateChange({
+        us: this.state.spawnUs,
+        tb: this.state.spawnTb,
+        preset: this.state.preset,
+      });
+    }
+  }
+
+  /**
+   * Memperbarui posisi slider dan teks label angka dengan format 2 desimal.
+   *
+   * @param {number} nilaiUs
+   * @param {number} nilaiTb
+   */
+  _perbaruiNilaiSlider(nilaiUs, nilaiTb) {
+    const us = Number.isFinite(nilaiUs) ? nilaiUs : PengelolaUI.STATE_AWAL.spawnUs;
+    const tb = Number.isFinite(nilaiTb) ? nilaiTb : PengelolaUI.STATE_AWAL.spawnTb;
+
+    this.state.spawnUs = us;
+    this.state.spawnTb = tb;
+
+    if (this.sliderSpawnUs) {
+      this.sliderSpawnUs.value = us.toFixed(2);
+    }
+    if (this.sliderSpawnTb) {
+      this.sliderSpawnTb.value = tb.toFixed(2);
+    }
+
+    this._tulisLabelAngka(this.labelSpawnUs, us);
+    this._tulisLabelAngka(this.labelSpawnTb, tb);
+  }
+
+  /**
+   * Menulis teks angka pada elemen label slider dengan menghormati atribut opsional `data-satuan`.
+   *
+   * @param {HTMLElement|null} labelEl
+   * @param {number} angka
+   */
+  _tulisLabelAngka(labelEl, angka) {
+    if (!labelEl) return;
+    const satuan = labelEl.dataset.satuan || '';
+    labelEl.textContent = `${angka.toFixed(2)}${satuan}`;
+  }
+
+  /**
+   * Mengatur kecepatan simulasi (1x, 2x, 4x).
+   *
+   * @param {number} kecepatan
+   * @param {Object} [opsi]
+   * @param {boolean} [opsi.pemicuCallback=true]
+   */
+  setKecepatan(kecepatan, { pemicuCallback = true } = {}) {
+    const nilai = Number(kecepatan) || 1;
+    this.state.kecepatan = nilai;
+
+    for (const tombol of this.tombolKecepatanList) {
+      const nilaiTombol = Number(tombol.dataset.kecepatan ?? tombol.dataset.speed ?? 0);
+      const aktif = nilaiTombol === nilai;
+      tombol.classList.toggle('is-aktif', aktif);
+      tombol.setAttribute('aria-pressed', aktif ? 'true' : 'false');
+    }
+
+    if (pemicuCallback && typeof this.opsi.onSpeedChange === 'function') {
+      this.opsi.onSpeedChange(nilai);
+    }
+  }
+
+  /* ========================================================================
+     3. State Tombol Kendali (Mulai/Jeda) & Reset UI
+     ======================================================================== */
+
+  /**
+   * Mengubah status berjalan/jeda simulasi beserta tampilan tombol `#btn-start-pause`.
+   *
+   * @param {boolean} berjalan
+   * @param {Object} [opsi]
+   * @param {boolean} [opsi.pemicuCallback=true]
+   */
+  setStatusBerjalan(berjalan, { pemicuCallback = true } = {}) {
+    const aktif = Boolean(berjalan);
+    this.state.berjalan = aktif;
+
+    if (this.btnStartPause) {
+      const labelTeks = aktif ? 'Jeda' : 'Mulai';
+      this.btnStartPause.classList.toggle('is-berjalan', aktif);
+      this.btnStartPause.setAttribute('aria-pressed', aktif ? 'true' : 'false');
+      this.btnStartPause.dataset.status = aktif ? 'berjalan' : 'jeda';
+
+      const wadahTeks =
+        this.btnStartPause.querySelector('.btn-teks, span:not(.ikon)') || null;
+
+      if (wadahTeks) {
+        wadahTeks.textContent = labelTeks;
+      } else {
+        this.btnStartPause.textContent = labelTeks;
+      }
+    }
+
+    if (pemicuCallback && typeof this.opsi.onStartPause === 'function') {
+      this.opsi.onStartPause(aktif);
+    }
+  }
+
+  toggleStartPause() {
+    this.setStatusBerjalan(!this.state.berjalan);
+  }
+
+  /**
+   * Mengembalikan seluruh kontrol UI ke kondisi bawaan (STATIS, NORMAL, 0.35, 1x)
+   * dan menampilkan notifikasi toast konfirmasi.
+   */
+  resetUI() {
+    const awal = PengelolaUI.STATE_AWAL;
+
+    this.setStatusBerjalan(false, { pemicuCallback: false });
+    this.setMode(awal.mode, { pemicuCallback: false });
+    this.setPreset(awal.preset, { pemicuCallback: false });
+    this.setKecepatan(awal.kecepatan, { pemicuCallback: false });
+
+    if (typeof this.opsi.onReset === 'function') {
+      this.opsi.onReset();
+    }
+
+    this.tampilkanToast('Simulasi diatur ulang', 'info');
+  }
+
+  /* ========================================================================
+     4. Notifikasi Toast Minimalis
+     ======================================================================== */
+
+  /**
+   * Menampilkan pesan toast singkat di pojok kiri atas selama 3 detik.
+   *
+   * @param {string} pesan - Teks kalimat biasa.
+   * @param {'info'|'sukses'|'error'|'peringatan'|'polos'} [tipe='info']
+   * @param {number} [durasiMs=3000]
+   */
+  tampilkanToast(pesan, tipe = 'info', durasiMs = 3000) {
+    if (!this.toastEl) return;
+
+    const jenis = String(tipe || 'info').toLowerCase();
+    const kelasStatus = ['is-sukses', 'is-error', 'is-peringatan', 'is-info'];
+    this.toastEl.classList.remove(...kelasStatus);
+
+    if (jenis === 'sukses' || jenis === 'success') {
+      this.toastEl.classList.add('is-sukses');
+      if (this.toastIkonEl) this.toastIkonEl.innerHTML = PengelolaUI.IKON_TOAST.sukses;
+    } else if (jenis === 'error' || jenis === 'gagal') {
+      this.toastEl.classList.add('is-error');
+      if (this.toastIkonEl) this.toastIkonEl.innerHTML = PengelolaUI.IKON_TOAST.error;
+    } else if (jenis === 'peringatan' || jenis === 'warning') {
+      this.toastEl.classList.add('is-peringatan');
+      if (this.toastIkonEl) this.toastIkonEl.innerHTML = PengelolaUI.IKON_TOAST.peringatan;
+    } else {
+      if (jenis === 'info') {
+        this.toastEl.classList.add('is-info');
+      }
+      if (this.toastIkonEl) this.toastIkonEl.innerHTML = '';
+    }
+
+    if (this.toastPesanEl) {
+      this.toastPesanEl.textContent = String(pesan ?? '');
+    } else {
+      this.toastEl.textContent = String(pesan ?? '');
+    }
+
+    this.toastEl.classList.add('is-tampil');
+
+    if (this._toastTimer !== null) {
+      clearTimeout(this._toastTimer);
+    }
+
+    this._toastTimer = setTimeout(() => {
+      this.sembunyikanToast();
+    }, durasiMs);
+  }
+
+  /**
+   * Menutup notifikasi toast secara manual maupun otomatis.
+   */
+  sembunyikanToast() {
+    if (this._toastTimer !== null) {
+      clearTimeout(this._toastTimer);
+      this._toastTimer = null;
+    }
+
+    if (this.toastEl) {
+      this.toastEl.classList.remove('is-tampil', 'is-visible');
+    }
+  }
+
+  /* ========================================================================
+     5. Interaksi Laci Detail Log Darurat pada Tabel Riwayat
+     ======================================================================== */
+
+  /**
+   * Membuka atau menutup baris rincian log darurat di bawah baris sesi yang diklik.
+   *
+   * @param {HTMLElement} tombolDetail
+   */
+  _toggleLaciDetailDarurat(tombolDetail) {
+    const barisSesi = tombolDetail.closest('tr.baris-sesi') || tombolDetail.closest('tr');
+    const targetSelector =
+      tombolDetail.dataset.target || tombolDetail.getAttribute('aria-controls');
+
+    let barisDetail = null;
+    if (targetSelector) {
+      const idBersih = targetSelector.startsWith('#')
+        ? targetSelector.slice(1)
+        : targetSelector;
+      barisDetail = document.getElementById(idBersih);
+    }
+
+    if (!barisDetail && barisSesi?.nextElementSibling?.classList.contains('baris-detail-darurat')) {
+      barisDetail = barisSesi.nextElementSibling;
+    }
+
+    if (!barisDetail) return;
+
+    const akanTerbuka = !barisDetail.classList.contains('is-terbuka');
+    barisDetail.classList.toggle('is-terbuka', akanTerbuka);
+    barisSesi?.classList.toggle('is-terbuka', akanTerbuka);
+    tombolDetail.setAttribute('aria-expanded', akanTerbuka ? 'true' : 'false');
+
+    const labelTombol = tombolDetail.querySelector('.label-detail');
+    if (labelTombol) {
+      const teksBuka = tombolDetail.dataset.teksBuka || 'Detail';
+      const teksTutup = tombolDetail.dataset.teksTutup || 'Tutup';
+      labelTombol.textContent = akanTerbuka ? teksTutup : teksBuka;
+    }
+  }
+
+  /**
+   * Mengembalikan salinan state UI saat ini.
+   * @returns {Object}
+   */
+  getState() {
+    return { ...this.state };
+  }
+
+  /**
+   * Melepas seluruh event listener dan timer aktif.
+   */
+  destroy() {
+    this.sembunyikanToast();
+
+    for (const { target, eventName, handler, options } of this._listeners) {
+      target.removeEventListener(eventName, handler, options);
+    }
+    this._listeners = [];
+  }
+}
+
+export default PengelolaUI;

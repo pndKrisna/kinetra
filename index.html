@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TrafficSense | Simulasi Persimpangan Adaptif</title>
+  <link rel="stylesheet" href="./css/style.css" />
+  <link rel="stylesheet" href="./css/dispatser-darurat.css" />
+  <style>
+    .segmented-btn {
+      position: relative;
+      cursor: pointer;
+    }
+
+    .segmented-btn input[type="radio"] {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .segmented-btn:has(input[type="radio"]:focus-visible) {
+      outline: 2px solid var(--ts-brand);
+      outline-offset: 2px;
+    }
+
+    .ringkasan-antrean-baris {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 4px 2px;
+      font-size: 12px;
+      color: var(--ts-text-muted);
+    }
+
+    .ringkasan-antrean-nilai {
+      font-weight: 600;
+      color: var(--ts-text-primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .teks-tanpa-darurat {
+      font-size: 12.5px;
+      color: var(--ts-text-muted);
+    }
+  </style>
+</head>
+<body>
+  <!-- Notifikasi Toast Minimalis (Pojok Kiri Atas) -->
+  <div id="toast-notifikasi" class="toast-notifikasi" role="status" aria-live="polite">
+    <span class="toast-ikon" aria-hidden="true"></span>
+    <span class="toast-pesan"></span>
+  </div>
+
+  <!-- Area Simulasi Layar Penuh (100vh) -->
+  <section id="viewport-simulasi" aria-label="Kanvas simulasi persimpangan">
+    <canvas id="kanvas-simulasi"></canvas>
+
+    <!-- Tombol Buka Sidebar Kendali (Pojok Kanan Atas) -->
+    <button
+      type="button"
+      id="tombol-toggle-sidebar"
+      class="tombol-toggle-sidebar"
+      aria-label="Buka panel kendali simulasi"
+      aria-controls="sidebar-kendali"
+      aria-expanded="true"
+    >
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="3" y="4" width="18" height="16" rx="2.5" />
+        <line x1="15" y1="4" x2="15" y2="20" />
+      </svg>
+    </button>
+
+    <!-- Panel Sidebar Kendali Simulasi (Pojok Kanan Atas) -->
+    <aside id="sidebar-kendali" class="sidebar-kendali" aria-label="Kendali simulasi">
+      <div class="sidebar-header">
+        <div class="sidebar-judul-grup">
+          <h1 class="sidebar-judul">TrafficSense</h1>
+          <p class="sidebar-subjudul">Kendali persimpangan adaptif</p>
+        </div>
+        <button
+          type="button"
+          id="btn-tutup-sidebar"
+          class="tombol-tutup-sidebar"
+          aria-label="Tutup panel kendali"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="sidebar-isi">
+        <!-- Mode Pengendali -->
+        <div class="grup-kontrol">
+          <span class="label-kontrol">Mode pengendali</span>
+          <div class="segmented-control" role="radiogroup" aria-label="Mode pengendali lampu">
+            <label class="segmented-btn is-aktif" data-mode="STATIS">
+              <input type="radio" name="mode" value="STATIS" checked />
+              <span>Statis</span>
+            </label>
+            <label class="segmented-btn" data-mode="RESPONSIF">
+              <input type="radio" name="mode" value="RESPONSIF" />
+              <span>Responsif</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Preset Kepadatan -->
+        <div class="grup-kontrol">
+          <label class="label-kontrol" for="input-preset-kepadatan">Preset kepadatan</label>
+          <select id="input-preset-kepadatan" class="input-pilih">
+            <option value="SEPI">Sepi</option>
+            <option value="NORMAL" selected>Normal</option>
+            <option value="PADAT_ASIMETRIS">Padat asimetris</option>
+            <option value="KUSTOM">Kustom</option>
+          </select>
+        </div>
+
+        <!-- Slider Laju Utara-Selatan -->
+        <div class="grup-kontrol">
+          <label class="label-kontrol" for="input-spawn-us">
+            <span>Laju Utara dan Selatan</span>
+            <span id="val-spawn-us" class="nilai-slider" data-nilai-for="input-spawn-us" data-satuan="/dtk">0.35/dtk</span>
+          </label>
+          <input
+            type="range"
+            id="input-spawn-us"
+            class="input-slider"
+            min="0.05"
+            max="0.80"
+            step="0.05"
+            value="0.35"
+          />
+        </div>
+
+        <!-- Slider Laju Timur-Barat -->
+        <div class="grup-kontrol">
+          <label class="label-kontrol" for="input-spawn-tb">
+            <span>Laju Timur dan Barat</span>
+            <span id="val-spawn-tb" class="nilai-slider" data-nilai-for="input-spawn-tb" data-satuan="/dtk">0.35/dtk</span>
+          </label>
+          <input
+            type="range"
+            id="input-spawn-tb"
+            class="input-slider"
+            min="0.05"
+            max="0.80"
+            step="0.05"
+            value="0.35"
+          />
+        </div>
+
+        <!-- Kecepatan Simulasi -->
+        <div class="grup-kontrol">
+          <span class="label-kontrol">Kecepatan simulasi</span>
+          <div class="segmented-control tiga-kolom" role="radiogroup" aria-label="Kecepatan simulasi">
+            <label class="segmented-btn is-aktif" data-speed="1">
+              <input type="radio" name="speed" value="1" checked />
+              <span>1x</span>
+            </label>
+            <label class="segmented-btn" data-speed="2">
+              <input type="radio" name="speed" value="2" />
+              <span>2x</span>
+            </label>
+            <label class="segmented-btn" data-speed="4">
+              <input type="radio" name="speed" value="4" />
+              <span>4x</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="pembatas-sidebar" role="separator"></div>
+
+        <!-- Tombol Aksi Utama -->
+        <div class="grup-aksi-sidebar">
+          <div class="baris-aksi-utama">
+            <button type="button" id="btn-start-pause" class="tombol-aksi tombol-primer" aria-pressed="false">
+              <span class="btn-teks">Mulai</span>
+            </button>
+            <button type="button" id="btn-reset" class="tombol-aksi">
+              <span>Reset</span>
+            </button>
+          </div>
+          <button type="button" id="btn-simpan-sesi" class="tombol-aksi tombol-simpan">
+            <span>Simpan sesi</span>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Kartu Ringkasan Statistik / Telemetri (Pojok Kanan Bawah) -->
+    <section id="kartu-statistik" class="kartu-statistik" aria-label="Ringkasan statistik simulasi">
+      <div class="statistik-header">
+        <h2 class="statistik-judul">Ringkasan telemetri</h2>
+        <span id="badge-mode-aktif" class="badge-mode mode-statis">Statis</span>
+      </div>
+
+      <div class="grid-metrik">
+        <div class="item-metrik">
+          <span class="metrik-label">Durasi sesi</span>
+          <span id="out-durasi-sesi" class="metrik-nilai">02:45</span>
+        </div>
+        <div class="item-metrik">
+          <span class="metrik-label">Rata-rata tunggu</span>
+          <span id="out-awt-utama" class="metrik-nilai">14,2 dtk</span>
+        </div>
+        <div class="item-metrik">
+          <span class="metrik-label">Kendaraan lewat</span>
+          <span id="out-throughput" class="metrik-nilai">48</span>
+        </div>
+        <div class="item-metrik">
+          <span class="metrik-label">Respons darurat</span>
+          <span id="out-avg-respons-darurat" class="metrik-nilai">4,8 dtk</span>
+        </div>
+      </div>
+
+      <div class="ringkasan-antrean-baris">
+        <span>Antrean aktif di persimpangan</span>
+        <span id="out-antrean-aktif" class="ringkasan-antrean-nilai">23 kendaraan</span>
+      </div>
+
+      <table class="tabel-jalur" aria-label="Status keempat jalur persimpangan">
+        <thead>
+          <tr>
+            <th>Jalur</th>
+            <th>Antrean &amp; SMP</th>
+            <th>Hijau terakhir</th>
+          </tr>
+        </thead>
+        <tbody id="tabel-status-jalur">
+          <tr>
+            <td>
+              <span class="sel-jalur">
+                <span class="titik-lampu is-merah" aria-label="Lampu merah"></span>
+                <span>Utara</span>
+              </span>
+            </td>
+            <td>8 <span class="sel-smp">(9,5)</span></td>
+            <td class="sel-hijau-terakhir">15 dtk</td>
+          </tr>
+          <tr>
+            <td>
+              <span class="sel-jalur">
+                <span class="titik-lampu is-merah" aria-label="Lampu merah"></span>
+                <span>Timur</span>
+              </span>
+            </td>
+            <td>8 <span class="sel-smp">(9,5)</span></td>
+            <td class="sel-hijau-terakhir">15 dtk</td>
+          </tr>
+          <tr>
+            <td>
+              <span class="sel-jalur">
+                <span class="titik-lampu is-merah" aria-label="Lampu merah"></span>
+                <span>Selatan</span>
+              </span>
+            </td>
+            <td>7 <span class="sel-smp">(8,2)</span></td>
+            <td class="sel-hijau-terakhir">15 dtk</td>
+          </tr>
+          <tr>
+            <td>
+              <span class="sel-jalur">
+                <span class="titik-lampu is-hijau" aria-label="Lampu hijau"></span>
+                <span>Barat</span>
+              </span>
+            </td>
+            <td>0 <span class="sel-smp">(0,0)</span></td>
+            <td class="sel-hijau-terakhir">12,5 dtk</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- Tautan Gulir Halus ke Riwayat & Komparasi (Pojok Kiri Bawah) -->
+    <a href="#bagian-riwayat" class="tautan-gulir-riwayat">
+      <span>Komparasi dan riwayat</span>
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polyline points="5 8 10 13 15 8" />
+      </svg>
+    </a>
+
+    <!-- Wadah Dispatser Ambulans Melayang (Tengah Bawah) -->
+    <div id="wadah-dispatser"></div>
+  </section>
+
+  <!-- Area Bawah Kanvas / Below the Fold: Komparasi & Riwayat Sesi -->
+  <main id="bagian-riwayat">
+    <div class="wadah-riwayat">
+      <header class="header-bagian">
+        <div>
+          <h2 class="judul-bagian">Evaluasi performa dan riwayat sesi</h2>
+          <p class="subjudul-bagian">Perbandingan langsung antara kendali lampu statis dan kendali responsif adaptif</p>
+        </div>
+      </header>
+
+      <!-- Kartu Komparasi Head-to-Head -->
+      <section class="kartu-panel" aria-label="Perbandingan langsung mode statis dan responsif">
+        <div class="kartu-panel-header">
+          <div>
+            <h3 class="kartu-panel-judul">Perbandingan langsung</h3>
+            <p class="kartu-panel-deskripsi">Rata-rata waktu tunggu kendaraan berdasarkan seluruh sesi tersimpan</p>
+          </div>
+        </div>
+
+        <div class="grid-komparasi">
+          <!-- Kolom Mode Statis -->
+          <div class="kolom-komparasi">
+            <div class="komparasi-kepala">
+              <span class="komparasi-nama">Mode Statis</span>
+              <span class="komparasi-meta">2 sesi tersimpan</span>
+            </div>
+            <div class="daftar-metrik-komparasi">
+              <div class="kartu-metrik-komparasi">
+                <span class="metrik-label">Rata-rata tunggu</span>
+                <span id="comp-awt-statis" class="metrik-nilai">17,2 dtk</span>
+              </div>
+              <div class="kartu-metrik-komparasi">
+                <span class="metrik-label">Kendaraan lewat</span>
+                <span class="metrik-nilai">46,5 / sesi</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Kolom Mode Responsif -->
+          <div class="kolom-komparasi is-unggul">
+            <div class="komparasi-kepala">
+              <span class="komparasi-nama">Mode Responsif</span>
+              <span class="komparasi-meta">1 sesi tersimpan</span>
+            </div>
+            <div class="daftar-metrik-komparasi">
+              <div class="kartu-metrik-komparasi">
+                <span class="metrik-label">Rata-rata tunggu</span>
+                <span id="comp-awt-responsif" class="metrik-nilai">11,4 dtk</span>
+              </div>
+              <div class="kartu-metrik-komparasi">
+                <span class="metrik-label">Kendaraan lewat</span>
+                <span class="metrik-nilai">64,0 / sesi</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="ringkasan-selisih">
+          <p class="teks-selisih">Selisih efisiensi waktu tunggu mode responsif terhadap mode statis</p>
+          <div class="grup-badge-selisih">
+            <span id="comp-selisih-persen" class="badge-selisih is-positif">33,7% lebih cepat</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tabel Riwayat 10 Sesi Terakhir -->
+      <section class="kartu-panel" aria-label="Tabel riwayat sesi simulasi">
+        <div class="kartu-panel-header">
+          <div>
+            <h3 class="kartu-panel-judul">Riwayat 10 sesi terakhir</h3>
+            <p class="kartu-panel-deskripsi">Klik tombol detail untuk melihat catatan waktu respons ambulans pada sesi terkait</p>
+          </div>
+        </div>
+
+        <div class="pembungkus-tabel">
+          <table class="tabel-riwayat">
+            <thead>
+              <tr>
+                <th>Waktu simpan</th>
+                <th>Mode</th>
+                <th>Preset</th>
+                <th class="kolom-angka">Durasi</th>
+                <th class="kolom-angka">Rata-rata tunggu</th>
+                <th class="kolom-angka">Kendaraan lewat</th>
+                <th class="kolom-aksi">Log darurat</th>
+              </tr>
+            </thead>
+            <tbody id="tabel-riwayat-sesi">
+              <!-- Baris 1: Responsif dengan 2 log darurat (detail aktif) -->
+              <tr class="baris-sesi">
+                <td class="angka-tabular">09 Des 2026, 12.38</td>
+                <td><span class="badge-mode mode-responsif">Responsif</span></td>
+                <td>Padat asimetris</td>
+                <td class="kolom-angka">03:00</td>
+                <td class="kolom-angka">11,4 dtk</td>
+                <td class="kolom-angka">64</td>
+                <td class="kolom-aksi">
+                  <button
+                    type="button"
+                    class="tombol-detail-log btn-detail-darurat"
+                    data-target="detail-sesi-1"
+                    aria-controls="detail-sesi-1"
+                    aria-expanded="false"
+                  >
+                    <span class="label-detail">2 darurat</span>
+                    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <polyline points="5 8 10 13 15 8" />
+                    </svg>
+                  </button>
+                </td>
+              </tr>
+              <tr id="detail-sesi-1" class="baris-detail-darurat">
+                <td colspan="7">
+                  <div class="laci-log-darurat">
+                    <div class="laci-log-header">
+                      <span class="laci-log-judul">Rincian respons kendaraan darurat</span>
+                      <span class="laci-log-jumlah">2 kejadian tercatat</span>
+                    </div>
+                    <table class="tabel-log-darurat">
+                      <thead>
+                        <tr>
+                          <th>Urutan</th>
+                          <th>Jalur asal</th>
+                          <th>Waktu deteksi</th>
+                          <th>Waktu melintas</th>
+                          <th>Durasi respons</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr>
+                          <td>1</td>
+                          <td>Barat</td>
+                          <td>00:52</td>
+                          <td>00:56</td>
+                          <td>4,2 dtk</td>
+                        </tr>
+                        <tr>
+                          <td>2</td>
+                          <td>Utara</td>
+                          <td>02:08</td>
+                          <td>02:13</td>
+                          <td>5,1 dtk</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </td>
+              </tr>
+
+              <!-- Baris 2: Statis dengan 1 log darurat -->
+              <tr class="baris-sesi">
+                <td class="angka-tabular">09 Des 2026, 12.24</td>
+                <td><span class="badge-mode mode-statis">Statis</span></td>
+                <td>Padat asimetris</td>
+                <td class="kolom-angka">03:00</td>
+                <td class="kolom-angka">19,8 dtk</td>
+                <td class="kolom-angka">51</td>
+                <td class="kolom-aksi">
+                  <button
+                    type="button"
+                    class="tombol-detail-log btn-detail-darurat"
+                    data-target="detail-sesi-2"
+                    aria-controls="detail-sesi-2"
+                    aria-expanded="false"
+                  >
+                    <span class="label-detail">1 darurat</span>
+                    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <polyline points="5 8 10 13 15 8" />
+                    </svg>
+                  </button>
+                </td>
+              </tr>
+              <tr id="detail-sesi-2" class="baris-detail-darurat">
+                <td colspan="7">
+                  <div class="laci-log-darurat">
+                    <div class="laci-log-header">
+                      <span class="laci-log-judul">Rincian respons kendaraan darurat</span>
+                      <span class="laci-log-jumlah">1 kejadian tercatat</span>
+                    </div>
+                    <table class="tabel-log-darurat">
+                      <thead>
+                        <tr>
+                          <th>Urutan</th>
+                          <th>Jalur asal</th>
+                          <th>Waktu deteksi</th>
+                          <th>Waktu melintas</th>
+                          <th>Durasi respons</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr>
+                          <td>1</td>
+                          <td>Selatan</td>
+                          <td>01:34</td>
+                          <td>01:47</td>
+                          <td>12,6 dtk</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </td>
+              </tr>
+
+              <!-- Baris 3: Statis dengan 0 darurat tanpa tombol detail -->
+              <tr class="baris-sesi">
+                <td class="angka-tabular">09 Des 2026, 12.10</td>
+                <td><span class="badge-mode mode-statis">Statis</span></td>
+                <td>Normal</td>
+                <td class="kolom-angka">02:30</td>
+                <td class="kolom-angka">14,6 dtk</td>
+                <td class="kolom-angka">42</td>
+                <td class="kolom-aksi">
+                  <span class="teks-tanpa-darurat">0 darurat</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script type="module">
+    import { RendererKanvas } from './js/view/RendererKanvas.js';
+    import { Motor } from './js/entities/Motor.js';
+    import { Mobil } from './js/entities/Mobil.js';
+    import { Truk } from './js/entities/Truk.js';
+    import { Ambulans } from './js/entities/Ambulans.js';
+    import { DispatserDarurat } from './js/ui/DispatserDarurat.js';
+    import { PengelolaUI } from './js/ui/PengelolaUI.js';
+
+    // 1. Inisialisasi RendererKanvas dengan skenario awal yang hidup di 2 sub-lajur
+    const skenarioLampuAwal = {
+      UTARA: { status: 'MERAH', sisaWaktu: 0, isHold: false },
+      TIMUR: { status: 'MERAH', sisaWaktu: 0, isHold: false },
+      SELATAN: { status: 'MERAH', sisaWaktu: 0, isHold: false },
+      BARAT: { status: 'HIJAU', sisaWaktu: 12.45, isHold: false },
+    };
+
+    const posisi = RendererKanvas.getPosisiKendaraan;
+
+    const kendaraanContoh = [
+      // Lengan Barat (Hijau): melaju lurus ke Timur pada sub-lajur KIRI & KANAN
+      new Truk({ ...posisi('BARAT', 'KIRI', 45, 'MASUK'), warna: '#d8cbb8' }),
+      new Mobil({ ...posisi('BARAT', 'KIRI', 165, 'MASUK'), warna: '#f28d52' }),
+      new Motor({ ...posisi('BARAT', 'KIRI', 262, 'MASUK'), warna: '#7aa5c2', warnaHelm: '#f4f1ea' }),
+      new Mobil({ ...posisi('BARAT', 'KIRI', 448, 'MASUK'), warna: '#eb635b' }),
+
+      new Mobil({ ...posisi('BARAT', 'KANAN', 98, 'MASUK'), warna: '#5aa9a2' }),
+      new Motor({ ...posisi('BARAT', 'KANAN', 205, 'MASUK'), warna: '#f2be5c', warnaHelm: '#586573' }),
+      new Ambulans({ ...posisi('BARAT', 'KANAN', 376, 'MASUK'), faseStrobo: true }),
+
+      // Lajur keluar menuju Timur
+      new Mobil({ ...posisi('TIMUR', 'KIRI', 590, 'KELUAR'), warna: '#f5be58' }),
+      new Motor({ ...posisi('TIMUR', 'KIRI', 710, 'KELUAR'), warna: '#e8806a', warnaHelm: '#f4f1ea' }),
+      new Mobil({ ...posisi('TIMUR', 'KANAN', 545, 'KELUAR'), warna: '#7aa5c2' }),
+      new Truk({ ...posisi('TIMUR', 'KANAN', 672, 'KELUAR'), warna: '#7eb09b' }),
+
+      // Lengan Utara (Merah): antrean 2 baris
+      new Motor({ ...posisi('UTARA', 'KIRI', 289, 'MASUK'), warna: '#5aa9a2', warnaHelm: '#f5be58' }),
+      new Mobil({ ...posisi('UTARA', 'KIRI', 238, 'MASUK'), warna: '#7aa5c2' }),
+      new Truk({ ...posisi('UTARA', 'KIRI', 166, 'MASUK'), warna: '#d8cbb8' }),
+      new Mobil({ ...posisi('UTARA', 'KIRI', 94, 'MASUK'), warna: '#f5be58' }),
+
+      new Mobil({ ...posisi('UTARA', 'KANAN', 280, 'MASUK'), warna: '#eb635b' }),
+      new Motor({ ...posisi('UTARA', 'KANAN', 229, 'MASUK'), warna: '#9c89b8', warnaHelm: '#f4f1ea' }),
+      new Mobil({ ...posisi('UTARA', 'KANAN', 176, 'MASUK'), warna: '#f28d52' }),
+      new Truk({ ...posisi('UTARA', 'KANAN', 104, 'MASUK'), warna: '#e07a6c' }),
+
+      // Lengan Timur (Merah): antrean 2 baris
+      new Mobil({ ...posisi('TIMUR', 'KIRI', 520, 'MASUK'), warna: '#eb635b' }),
+      new Truk({ ...posisi('TIMUR', 'KIRI', 592, 'MASUK'), warna: '#7eb09b' }),
+      new Motor({ ...posisi('TIMUR', 'KIRI', 655, 'MASUK'), warna: '#e8806a', warnaHelm: '#f4f1ea' }),
+      new Mobil({ ...posisi('TIMUR', 'KIRI', 706, 'MASUK'), warna: '#7aa5c2' }),
+
+      new Motor({ ...posisi('TIMUR', 'KANAN', 511, 'MASUK'), warna: '#5aa9a2', warnaHelm: '#f5be58' }),
+      new Mobil({ ...posisi('TIMUR', 'KANAN', 562, 'MASUK'), warna: '#f5be58' }),
+      new Mobil({ ...posisi('TIMUR', 'KANAN', 622, 'MASUK'), warna: '#5aa9a2' }),
+      new Truk({ ...posisi('TIMUR', 'KANAN', 696, 'MASUK'), warna: '#f5be58' }),
+
+      // Lengan Selatan (Merah): antrean 2 baris
+      new Mobil({ ...posisi('SELATAN', 'KIRI', 520, 'MASUK'), warna: '#f28d52' }),
+      new Truk({ ...posisi('SELATAN', 'KIRI', 592, 'MASUK'), warna: '#e07a6c' }),
+      new Mobil({ ...posisi('SELATAN', 'KIRI', 664, 'MASUK'), warna: '#5aa9a2' }),
+
+      new Motor({ ...posisi('SELATAN', 'KANAN', 511, 'MASUK'), warna: '#f2be5c', warnaHelm: '#586573' }),
+      new Mobil({ ...posisi('SELATAN', 'KANAN', 562, 'MASUK'), warna: '#7aa5c2' }),
+      new Motor({ ...posisi('SELATAN', 'KANAN', 613, 'MASUK'), warna: '#7aa5c2', warnaHelm: '#eb635b' }),
+      new Truk({ ...posisi('SELATAN', 'KANAN', 676, 'MASUK'), warna: '#d8cbb8' }),
+    ];
+
+    const kanvas = document.getElementById('kanvas-simulasi');
+    const renderer = new RendererKanvas(kanvas, { autoResize: true });
+    renderer.render(skenarioLampuAwal, kendaraanContoh);
+
+    // Helper sinkronisasi input radio mode dan speed agar selalu konsisten dengan state PengelolaUI
+    function sinkronkanRadio(namaGrup, nilaiAktif) {
+      const daftarRadio = document.querySelectorAll(`input[type="radio"][name="${namaGrup}"]`);
+      for (const radio of daftarRadio) {
+        radio.checked = String(radio.value) === String(nilaiAktif);
+      }
+    }
+
+    // 2. Inisialisasi PengelolaUI dan DispatserDarurat
+    let dispatser = null;
+
+    const pengelolaUI = new PengelolaUI({
+      sidebarTerbukaAwal: true,
+      onModeChange(mode) {
+        sinkronkanRadio('mode', mode);
+      },
+      onSpeedChange(kecepatan) {
+        sinkronkanRadio('speed', kecepatan);
+      },
+      onReset() {
+        sinkronkanRadio('mode', 'STATIS');
+        sinkronkanRadio('speed', '1');
+        dispatser?.resetCooldown();
+      },
+    });
+
+    const namaJalurLokal = {
+      BARAT: 'barat',
+      UTARA: 'utara',
+      TIMUR: 'timur',
+      SELATAN: 'selatan',
+    };
+
+    const wadahDispatser = document.getElementById('wadah-dispatser');
+    dispatser = new DispatserDarurat(wadahDispatser, {
+      onDispatch(jalur) {
+        const arah = namaJalurLokal[jalur] || String(jalur).toLowerCase();
+        pengelolaUI.tampilkanToast(`Ambulans dikirim dari jalur ${arah}`, 'info');
+      },
+    });
+  </script>
+</body>
+</html>

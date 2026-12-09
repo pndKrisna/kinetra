@@ -1,0 +1,563 @@
+/**
+ * TrafficSense — Section 4: Dispatser Ambulans Darurat
+ * Gaya visual Mini Motorways: floating morph carousel tanpa kotak pembungkus berat.
+ */
+
+/* ==========================================================================
+   1. Kontainer Utama (Floating Dock di Tengah Bawah Layar)
+   ========================================================================== */
+
+.dispatser-dock {
+  --dispatser-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --dispatser-warna-aktif: #3B3E47;
+  --dispatser-warna-aktif-hover: #2F323A;
+  --dispatser-warna-nonaktif: #8C9099;
+  --dispatser-warna-nonaktif-hover: #7B808A;
+  --dispatser-warna-peek: #8C9099;
+  --dispatser-warna-darurat: #EF4444;
+  --dispatser-tooltip-bg: #FFFFFF;
+  --dispatser-tooltip-text: #1F2937;
+  --dispatser-tooltip-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+  --dispatser-drag-x: 0px;
+
+  position: fixed;
+  bottom: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  pointer-events: auto;
+
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: pan-y;
+}
+
+/* Lintasan carousel: ruang interaksi drag/swipe tanpa latar pembungkus */
+.dispatser-track {
+  position: relative;
+  width: 268px;
+  height: 92px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  overflow: visible;
+}
+
+.dispatser-dock.is-dragging .dispatser-track {
+  cursor: grabbing;
+}
+
+/* ==========================================================================
+   2. Slot Carousel & Animasi Morph (Wajik <-> Lingkaran <-> Mengintip)
+   ========================================================================== */
+
+.dispatser-slot {
+  --slot-x: 0px;
+  --slot-rotasi: 0deg;
+  --slot-skala: 1;
+  --cooldown-progress: 0;
+
+  position: absolute;
+  top: 50%;
+  left: 50%;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  margin: 0;
+  border: none;
+  outline: none;
+  appearance: none;
+  -webkit-appearance: none;
+  -webkit-tap-highlight-color: transparent;
+
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background-color: var(--dispatser-warna-nonaktif);
+  color: #FFFFFF;
+
+  transform: translate(-50%, -50%)
+    translateX(calc(var(--slot-x) + var(--dispatser-drag-x)))
+    rotate(var(--slot-rotasi))
+    scale(var(--slot-skala));
+
+  transition:
+    transform 0.36s var(--dispatser-ease),
+    width 0.36s var(--dispatser-ease),
+    height 0.36s var(--dispatser-ease),
+    border-radius 0.32s ease,
+    background-color 0.25s ease,
+    opacity 0.25s ease,
+    box-shadow 0.25s ease;
+
+  will-change: transform, width, height, border-radius;
+  overflow: visible;
+  cursor: pointer;
+}
+
+/* Saat sedang digeser langsung (live drag), hapus jeda transisi transform agar responsif */
+.dispatser-dock.is-dragging .dispatser-slot {
+  transition:
+    width 0.28s var(--dispatser-ease),
+    height 0.28s var(--dispatser-ease),
+    border-radius 0.28s ease,
+    background-color 0.22s ease,
+    opacity 0.22s ease,
+    box-shadow 0.22s ease;
+}
+
+/* --- Slot Aktif (Tengah): Wajik bersudut tumpul 45 derajat --- */
+.dispatser-slot[data-offset="0"] {
+  --slot-x: 0px;
+  --slot-rotasi: 45deg;
+  --slot-skala: 1;
+
+  width: 60px;
+  height: 60px;
+  border-radius: 16px;
+  background-color: var(--dispatser-warna-aktif);
+  z-index: 3;
+  opacity: 1;
+  box-shadow:
+    0 10px 24px rgba(24, 27, 34, 0.28),
+    0 3px 8px rgba(24, 27, 34, 0.16);
+}
+
+/* --- Slot Tetangga Langsung (Kiri & Kanan): Lingkaran penuh ±76px --- */
+.dispatser-slot[data-offset="-1"] {
+  --slot-x: -76px;
+  --slot-rotasi: 0deg;
+  --slot-skala: 1;
+
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background-color: var(--dispatser-warna-nonaktif);
+  z-index: 2;
+  opacity: 0.96;
+  box-shadow:
+    0 6px 14px rgba(34, 38, 46, 0.18),
+    0 2px 4px rgba(34, 38, 46, 0.10);
+}
+
+.dispatser-slot[data-offset="1"] {
+  --slot-x: 76px;
+  --slot-rotasi: 0deg;
+  --slot-skala: 1;
+
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background-color: var(--dispatser-warna-nonaktif);
+  z-index: 2;
+  opacity: 0.96;
+  box-shadow:
+    0 6px 14px rgba(34, 38, 46, 0.18),
+    0 2px 4px rgba(34, 38, 46, 0.10);
+}
+
+/* --- Slot Mengintip (Ujung Kiri & Kanan): Lingkaran kecil ±104px di balik tetangga --- */
+.dispatser-slot[data-offset="-2"] {
+  --slot-x: -104px;
+  --slot-rotasi: 0deg;
+  --slot-skala: 1;
+
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background-color: var(--dispatser-warna-peek);
+  z-index: 1;
+  opacity: 0.84;
+  box-shadow: 0 3px 8px rgba(34, 38, 46, 0.14);
+}
+
+.dispatser-slot[data-offset="2"] {
+  --slot-x: 104px;
+  --slot-rotasi: 0deg;
+  --slot-skala: 1;
+
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background-color: var(--dispatser-warna-peek);
+  z-index: 1;
+  opacity: 0.84;
+  box-shadow: 0 3px 8px rgba(34, 38, 46, 0.14);
+}
+
+/* --- Slot di Luar Jangkauan (Tersembunyi) --- */
+.dispatser-slot[data-offset="hidden"],
+.dispatser-slot:not([data-offset="-2"]):not([data-offset="-1"]):not([data-offset="0"]):not([data-offset="1"]):not([data-offset="2"]) {
+  --slot-x: 0px;
+  --slot-rotasi: 0deg;
+  --slot-skala: 0.5;
+
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  z-index: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Aksesibilitas fokus keyboard */
+.dispatser-slot:focus-visible {
+  box-shadow:
+    0 0 0 3px rgba(255, 255, 255, 0.85),
+    0 0 0 5px rgba(59, 62, 71, 0.65),
+    0 10px 24px rgba(24, 27, 34, 0.25);
+}
+
+/* ==========================================================================
+   3. Kompensasi Rotasi Ikon Dalam (.dispatser-ikon-wrap)
+   ========================================================================== */
+
+.dispatser-ikon-wrap {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+
+  transform: rotate(0deg);
+  transition:
+    transform 0.36s var(--dispatser-ease),
+    opacity 0.25s ease;
+  pointer-events: none;
+}
+
+/* Rotasi balik -45deg saat slot aktif berbentuk wajik agar ikon ambulans tetap tegak lurus */
+.dispatser-slot[data-offset="0"] .dispatser-ikon-wrap {
+  transform: rotate(-45deg);
+}
+
+.dispatser-ikon {
+  width: 28px;
+  height: 28px;
+  display: block;
+  fill: currentColor;
+  transition:
+    transform 0.32s var(--dispatser-ease),
+    opacity 0.25s ease;
+}
+
+.dispatser-slot[data-offset="0"] .dispatser-ikon {
+  width: 30px;
+  height: 30px;
+  opacity: 1;
+}
+
+.dispatser-slot[data-offset="-1"] .dispatser-ikon,
+.dispatser-slot[data-offset="1"] .dispatser-ikon {
+  width: 24px;
+  height: 24px;
+  opacity: 0.9;
+}
+
+/* Pada lingkaran mengintip kecil, sembunyikan ikon agar siluet tumpukan bersih */
+.dispatser-slot[data-offset="-2"] .dispatser-ikon-wrap,
+.dispatser-slot[data-offset="2"] .dispatser-ikon-wrap {
+  opacity: 0;
+  transform: scale(0.65);
+}
+
+/* Label arah ringkas opsional di bawah dock (tanpa kotak latar berat) */
+.dispatser-label-aktif {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #3B3E47;
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.72);
+  line-height: 1;
+  pointer-events: none;
+  transition: opacity 0.22s ease;
+}
+
+/* ==========================================================================
+   4. Efek Interaksi (Hover & Press Feedback)
+   ========================================================================== */
+
+@media (hover: hover) {
+  .dispatser-slot[data-offset="0"]:not(.is-cooldown):hover {
+    --slot-skala: 1.05;
+    background-color: var(--dispatser-warna-aktif-hover);
+    box-shadow:
+      0 12px 28px rgba(24, 27, 34, 0.34),
+      0 4px 10px rgba(24, 27, 34, 0.18);
+  }
+
+  .dispatser-slot[data-offset="-1"]:hover,
+  .dispatser-slot[data-offset="1"]:hover {
+    --slot-skala: 1.06;
+    background-color: var(--dispatser-warna-nonaktif-hover);
+  }
+
+  .dispatser-slot[data-offset="-2"]:hover,
+  .dispatser-slot[data-offset="2"]:hover {
+    opacity: 0.94;
+  }
+}
+
+/* Efek tekan (press feedback) saat tombol aktif di tengah diklik */
+.dispatser-slot[data-offset="0"]:not(.is-cooldown):active,
+.dispatser-slot[data-offset="0"]:not(.is-cooldown).is-pressed {
+  --slot-skala: 0.91;
+  background-color: #262930;
+  box-shadow:
+    0 4px 12px rgba(24, 27, 34, 0.30),
+    0 1px 4px rgba(24, 27, 34, 0.20);
+  transition-duration: 0.1s;
+}
+
+/* Efek denyut singkat saat ambulans berhasil dikirim */
+.dispatser-slot[data-offset="0"].is-dispatched {
+  animation: dispatser-kirim-pulse 0.38s var(--dispatser-ease);
+}
+
+@keyframes dispatser-kirim-pulse {
+  0% {
+    box-shadow:
+      0 0 0 0 rgba(239, 68, 68, 0.55),
+      0 10px 24px rgba(24, 27, 34, 0.28);
+  }
+  100% {
+    box-shadow:
+      0 0 0 16px rgba(239, 68, 68, 0),
+      0 10px 24px rgba(24, 27, 34, 0.28);
+  }
+}
+
+/* ==========================================================================
+   5. Status Cooldown 3 Detik (.is-cooldown)
+   ========================================================================== */
+
+/* Meredupkan slot saat cooldown tanpa mengganggu transform/animasi geser carousel */
+.dispatser-slot.is-cooldown {
+  filter: saturate(0.65);
+}
+
+.dispatser-slot[data-offset="0"].is-cooldown {
+  background-color: #545863;
+  cursor: not-allowed;
+  box-shadow:
+    0 6px 14px rgba(24, 27, 34, 0.20),
+    0 2px 5px rgba(24, 27, 34, 0.12);
+}
+
+.dispatser-slot[data-offset="-1"].is-cooldown,
+.dispatser-slot[data-offset="1"].is-cooldown {
+  opacity: 0.72;
+}
+
+.dispatser-slot.is-cooldown .dispatser-ikon {
+  opacity: 0.38;
+}
+
+/* Indikator sisa jeda tipis berbasis overlay radial/progres di latar tombol */
+.dispatser-slot.is-cooldown::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  background: conic-gradient(
+    rgba(255, 255, 255, 0.26) calc(var(--cooldown-progress, 1) * 360deg),
+    transparent 0deg
+  );
+  pointer-events: none;
+}
+
+/* Kompensasi sudut awal progres pada tombol aktif wajik agar putaran dimulai tegak dari atas */
+.dispatser-slot[data-offset="0"].is-cooldown::before {
+  background: conic-gradient(
+    from -45deg,
+    rgba(255, 255, 255, 0.26) calc(var(--cooldown-progress, 1) * 360deg),
+    transparent 0deg
+  );
+}
+
+/* Garis indikator tipis di bagian bawah tombol aktif selama cooldown 3 detik */
+.dispatser-cooldown-bar {
+  position: absolute;
+  left: 16%;
+  right: 16%;
+  bottom: 8px;
+  height: 3px;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.22);
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.dispatser-cooldown-bar::after {
+  content: "";
+  display: block;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(255, 255, 255, 0.9);
+  border-radius: inherit;
+  transform-origin: left center;
+  transform: scaleX(var(--cooldown-progress, 0));
+  transition: transform 0.08s linear;
+}
+
+.dispatser-slot[data-offset="0"].is-cooldown .dispatser-cooldown-bar {
+  opacity: 1;
+}
+
+/* Teks hitung mundur jeda tipis di tengah tombol (ikut tegak lurus dalam .dispatser-ikon-wrap) */
+.dispatser-cooldown-teks {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: "SFMono-Regular", ui-monospace, Menlo, Consolas, monospace;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #FFFFFF;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.dispatser-slot[data-offset="0"].is-cooldown .dispatser-cooldown-teks {
+  opacity: 1;
+}
+
+/* ==========================================================================
+   6. Custom Tooltip Kapsul Terang (.dispatser-tooltip)
+   ========================================================================== */
+
+.dispatser-tooltip {
+  --tooltip-rotasi: 0deg;
+  --tooltip-y-hidden: -33px;
+  --tooltip-y-visible: -40px;
+  --tooltip-y: var(--tooltip-y-hidden);
+
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 12;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 12px;
+  border: none;
+  border-radius: 999px;
+  background-color: var(--dispatser-tooltip-bg);
+  color: var(--dispatser-tooltip-text);
+  box-shadow: var(--dispatser-tooltip-shadow);
+
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+
+  transform-origin: 0 0;
+  transform:
+    rotate(var(--tooltip-rotasi))
+    scale(calc(1 / var(--slot-skala, 1)))
+    translate(-50%, -100%)
+    translateY(var(--tooltip-y));
+
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+
+  /* Exit lebih cepat daripada enter agar perpindahan antar-tombol terasa responsif */
+  transition:
+    opacity 0.14s ease,
+    transform 0.16s ease,
+    visibility 0s linear 0.16s;
+}
+
+/* Kompensasi rotasi -45deg saat berada pada tombol aktif berbentuk wajik */
+.dispatser-slot[data-offset="0"] > .dispatser-tooltip {
+  --tooltip-rotasi: -45deg;
+  --tooltip-y-hidden: -42px;
+  --tooltip-y-visible: -49px;
+}
+
+/* Jaga agar tidak terjadi rotasi ganda bila tooltip diletakkan di dalam .dispatser-ikon-wrap */
+.dispatser-slot[data-offset="0"] .dispatser-ikon-wrap .dispatser-tooltip {
+  --tooltip-rotasi: 0deg;
+  --tooltip-y-hidden: -42px;
+  --tooltip-y-visible: -49px;
+}
+
+/* Penyesuaian tinggi ambang untuk tombol lingkaran mengintip di ujung kiri/kanan */
+.dispatser-slot[data-offset="-2"] .dispatser-tooltip,
+.dispatser-slot[data-offset="2"] .dispatser-tooltip {
+  --tooltip-y-hidden: -24px;
+  --tooltip-y-visible: -31px;
+}
+
+/* Tampilkan tooltip dengan animasi halus saat hover maupun fokus keyboard */
+.dispatser-slot:hover .dispatser-tooltip,
+.dispatser-slot:focus-visible .dispatser-tooltip {
+  --tooltip-y: var(--tooltip-y-visible);
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 0.2s var(--dispatser-ease),
+    transform 0.24s var(--dispatser-ease),
+    visibility 0s linear 0s;
+}
+
+/* Sembunyikan tooltip saat drag aktif atau slot berada di luar jangkauan */
+.dispatser-dock.is-dragging .dispatser-tooltip,
+.dispatser-slot[data-offset="hidden"] .dispatser-tooltip {
+  opacity: 0;
+  visibility: hidden;
+}
+
+/* ==========================================================================
+   7. Responsivitas Layar Kecil & Preferensi Gerak
+   ========================================================================== */
+
+@media (max-width: 480px) {
+  .dispatser-dock {
+    bottom: 20px;
+  }
+
+  .dispatser-track {
+    width: 248px;
+    height: 86px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dispatser-slot,
+  .dispatser-ikon-wrap,
+  .dispatser-ikon,
+  .dispatser-tooltip {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

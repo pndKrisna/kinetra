@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TrafficSense — Pratinjau Section 4 (Dispatser Ambulans Darurat)</title>
+  <link rel="stylesheet" href="./css/dispatser-darurat.css" />
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #cbe0ac;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+
+    /* Latar persimpangan jalan raya gaya Mini Motorways */
+    .latar-persimpangan {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+      overflow: hidden;
+    }
+
+    .latar-persimpangan svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Toast / Log notifikasi sementara di bagian atas layar */
+    .toast-dispatser {
+      position: fixed;
+      top: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-14px);
+      z-index: 40;
+
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 18px;
+      border-radius: 12px;
+      background-color: #3B3E47;
+      color: #FFFFFF;
+      font-size: 13.5px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+      box-shadow:
+        0 10px 26px rgba(24, 27, 34, 0.24),
+        0 2px 6px rgba(24, 27, 34, 0.14);
+
+      opacity: 0;
+      pointer-events: none;
+      transition:
+        opacity 0.26s ease,
+        transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .toast-dispatser.is-visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .toast-indikator {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background-color: #EF4444;
+      box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.28);
+      flex-shrink: 0;
+    }
+
+    .toast-teks strong {
+      color: #F5BE58;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <!-- Latar visual jalan raya persimpangan Mini Motorways (hijau sage #cbe0ac & jalan krem #f3f1eb) -->
+  <div class="latar-persimpangan" aria-hidden="true">
+    <svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+      <!-- Rumput dasar hijau sage -->
+      <rect width="1600" height="900" fill="#cbe0ac" />
+
+      <!-- Gundukan organik hijau sage tua di kuadran rumput -->
+      <path d="M0,0 L460,0 C430,130 300,150 210,235 C125,315 80,350 0,365 Z" fill="#8bb09c" />
+      <path d="M1600,0 L1210,0 C1245,115 1340,165 1410,255 C1475,338 1530,360 1600,385 Z" fill="#8bb09c" />
+      <path d="M0,900 L420,900 C385,785 280,745 195,655 C115,570 70,535 0,515 Z" fill="#8bb09c" />
+      <path d="M1600,900 L1140,900 C1180,780 1295,755 1390,665 C1475,585 1535,560 1600,535 Z" fill="#8bb09c" />
+
+      <!-- Tepian trotoar jalan persimpangan -->
+      <path
+        d="M718,0 H882 V348 Q882,368 902,368 H1600 V532 H902 Q882,532 882,552 V900 H718 V552 Q718,532 698,532 H0 V368 H698 Q718,368 718,348 Z"
+        fill="#dcd6c6"
+      />
+
+      <!-- Badan aspal krem hangat (#f3f1eb) -->
+      <path
+        d="M720,0 H880 V348 Q880,370 902,370 H1600 V530 H902 Q880,530 880,552 V900 H720 V552 Q720,530 698,530 H0 V370 H698 Q720,370 720,348 Z"
+        fill="#f3f1eb"
+      />
+
+      <!-- Garis pembatas tengah solid tipis (#d6d0c0) -->
+      <g stroke="#d6d0c0" stroke-width="2.5" stroke-linecap="butt">
+        <line x1="800" y1="0" x2="800" y2="360" />
+        <line x1="800" y1="540" x2="800" y2="900" />
+        <line x1="0" y1="450" x2="710" y2="450" />
+        <line x1="890" y1="450" x2="1600" y2="450" />
+      </g>
+
+      <!-- Marka putus-putus pemisah 2 sub-lajur per arah (#d6d0c0) -->
+      <g stroke="#d6d0c0" stroke-width="1.8" stroke-dasharray="12 14">
+        <line x1="760" y1="0" x2="760" y2="354" />
+        <line x1="840" y1="0" x2="840" y2="354" />
+        <line x1="760" y1="546" x2="760" y2="900" />
+        <line x1="840" y1="546" x2="840" y2="900" />
+        <line x1="0" y1="410" x2="704" y2="410" />
+        <line x1="0" y1="490" x2="704" y2="490" />
+        <line x1="896" y1="410" x2="1600" y2="410" />
+        <line x1="896" y1="490" x2="1600" y2="490" />
+      </g>
+    </svg>
+  </div>
+
+  <!-- Pesan log / toast sementara di bagian atas layar -->
+  <div id="toast-dispatser" class="toast-dispatser" role="status" aria-live="polite">
+    <span class="toast-indikator" aria-hidden="true"></span>
+    <span id="toast-teks" class="toast-teks"></span>
+  </div>
+
+  <!-- Kontainer komponen Section 4 -->
+  <div id="wadah-dispatser"></div>
+
+  <script type="module">
+    import { DispatserDarurat } from './js/ui/DispatserDarurat.js';
+
+    const toastEl = document.getElementById('toast-dispatser');
+    const toastTeksEl = document.getElementById('toast-teks');
+    let timerToast = null;
+
+    function tampilkanToastDispatch(jalur) {
+      toastTeksEl.innerHTML = `Ambulans dipicu dari jalur: <strong>${jalur}</strong> (Cooldown 3s)`;
+      toastEl.classList.add('is-visible');
+
+      if (timerToast !== null) {
+        clearTimeout(timerToast);
+      }
+
+      timerToast = setTimeout(() => {
+        toastEl.classList.remove('is-visible');
+        timerToast = null;
+      }, 3000);
+    }
+
+    const wadahDispatser = document.getElementById('wadah-dispatser');
+    const dispatser = new DispatserDarurat(wadahDispatser, {
+      onDispatch(jalur) {
+        tampilkanToastDispatch(jalur);
+      },
+    });
+
+    // Ekspos ke window untuk memudahkan inspeksi di DevTools bila diperlukan
+    window.dispatserDarurat = dispatser;
+  </script>
+</body>
+</html>
