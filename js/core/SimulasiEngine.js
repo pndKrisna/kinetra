@@ -104,9 +104,10 @@ export class SimulasiEngine {
   }
 
   picuAmbulansManual(namaJalur) {
+    const nama = String(namaJalur).toUpperCase();
     const batas = this.#rendererKanvas?.getBatasLogis?.()
       ?? this.#rendererKanvas.getBatasDunia();
-    const jalur = this.#daftarJalur.get(namaJalur);
+    const jalur = this.#daftarJalur.get(nama);
     if (!jalur) return false;
 
     const subLajur = jalur.pilihSubLajurTersedia(batas);
@@ -116,7 +117,7 @@ export class SimulasiEngine {
     const spawn = jalur.getKoordinatSpawn(batas, subLajur);
     const ambulans = new Ambulans({
       id: this.#nextKendaraanId += 1,
-      jalur: namaJalur,
+      jalur: nama,
       subLajur,
       x: spawn.x,
       y: spawn.y,

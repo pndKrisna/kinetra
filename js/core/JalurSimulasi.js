@@ -35,6 +35,10 @@ export class JalurSimulasi {
     }
   }
 
+  setDurasiHijauTerakhir(durasi) {
+    this.#durasiHijauTerakhir = durasi;
+  }
+
   #koordinatSpawn(subLajur, batasDunia) {
     const lateral = this.#konfig.subLajur[subLajur];
     if (this.#konfig.sumbu === 'y') {

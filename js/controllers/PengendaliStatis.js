@@ -21,6 +21,10 @@ export class PengendaliStatis extends PengendaliLampu {
     this.#sisaWaktuFase -= dt;
     if (this.#sisaWaktuFase <= 0) {
       if (this.#faseAktif === 'HIJAU') {
+        const jalurAktifObj = daftarJalur.get(jalurAktif);
+        if (jalurAktifObj) {
+          jalurAktifObj.setDurasiHijauTerakhir(TIMER_LAMPU.STATIS_HIJAU);
+        }
         this.#faseAktif = 'KUNING';
         this.#sisaWaktuFase = TIMER_LAMPU.STATIS_KUNING;
       } else if (this.#faseAktif === 'KUNING') {

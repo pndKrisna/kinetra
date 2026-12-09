@@ -28,7 +28,7 @@ export class PengendaliLampu {
     statusFase,
     sisaWaktu = 0,
     isHold = false,
-    durasiHijau = 0,
+    durasiHijau = null,
   ) {
     for (const nama of URUTAN_ROTASI) {
       const jalur = daftarJalur.get(nama);

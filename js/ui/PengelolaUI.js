@@ -733,6 +733,274 @@ export class PengelolaUI {
     return { ...this.state };
   }
 
+  /* ========================================================================
+     6. Pembaruan Telemetri Live & Riwayat Komparasi
+     ======================================================================== */
+
+  /**
+   * Format angka dengan koma Indonesia (contoh: 14,2 dtk).
+   * @param {number} angka
+   * @param {number} [desimal=1]
+   * @returns {string}
+   */
+  _formatAngka(angka, desimal = 1) {
+    const nilai = Number.isFinite(angka) ? angka : 0;
+    return nilai.toFixed(desimal).replace('.', ',');
+  }
+
+  /**
+   * Format durasi detik menjadi MM:SS.
+   * @param {number} detik
+   * @returns {string}
+   */
+  _formatDurasi(detik) {
+    const total = Math.max(0, Math.floor(Number(detik) || 0));
+    const menit = Math.floor(total / 60).toString().padStart(2, '0');
+    const detikSisa = (total % 60).toString().padStart(2, '0');
+    return `${menit}:${detikSisa}`;
+  }
+
+  /**
+   * Format rata-rata respons darurat ('-') jika belum ada data.
+   * @param {number|null} avgResponsDarurat
+   * @returns {string}
+   */
+  _formatResponsDarurat(avgResponsDarurat) {
+    if (avgResponsDarurat === null || avgResponsDarurat === undefined) return '-';
+    return `${this._formatAngka(avgResponsDarurat)} dtk`;
+  }
+
+  /**
+   * Memperbarui semua nilai telemetri live dari snapshot engine.
+   * @param {Object} snapshot
+   */
+  perbaruiTelemetri(snapshot) {
+    if (!snapshot) return;
+
+    // Badge mode aktif
+    if (this.badgeModeAktif) {
+      const mode = String(snapshot.infoPengendali?.mode || 'STATIS').toUpperCase();
+      const isResponsif = mode === 'RESPONSIF';
+      this.badgeModeAktif.textContent = isResponsif ? 'Responsif' : 'Statis';
+      this.badgeModeAktif.classList.toggle('mode-responsif', isResponsif);
+      this.badgeModeAktif.classList.toggle('mode-statis', !isResponsif);
+    }
+
+    // Durasi sesi
+    const elDurasi = document.getElementById('out-durasi-sesi');
+    if (elDurasi) {
+      elDurasi.textContent = this._formatDurasi(snapshot.waktuSimulasi);
+    }
+
+    // Rata-rata tunggu (AWT)
+    const elAwat = document.getElementById('out-awt-utama');
+    if (elAwat) {
+      elAwat.textContent = `${this._formatAngka(snapshot.awtDetik)} dtk`;
+    }
+
+    // Throughput
+    const elThroughput = document.getElementById('out-throughput');
+    if (elThroughput) {
+      elThroughput.textContent = String(Math.floor(Number(snapshot.totalThroughput) || 0));
+    }
+
+    // Rata-rata respons darurat
+    const elRespons = document.getElementById('out-avg-respons-darurat');
+    if (elRespons) {
+      elRespons.textContent = this._formatResponsDarurat(snapshot.avgResponsDarurat);
+    }
+
+    // Antrean aktif
+    const elAntrean = document.getElementById('out-antrean-aktif');
+    if (elAntrean) {
+      elAntrean.textContent = `${Number(snapshot.totalAntreanAktif) || 0} kendaraan`;
+    }
+
+    // Tabel status keempat jalur
+    const tbody = document.getElementById('tabel-status-jalur');
+    if (!tbody || !Array.isArray(snapshot.statusPerJalur)) return;
+
+    const barisLama = Array.from(tbody.querySelectorAll('tr'));
+    const statusByJalur = new Map();
+    for (const s of snapshot.statusPerJalur) {
+      statusByJalur.set(String(s.namaJalur).toUpperCase(), s);
+    }
+
+    const urutanJalur = ['UTARA', 'TIMUR', 'SELATAN', 'BARAT'];
+    const labelJalur = {
+      UTARA: 'Utara',
+      TIMUR: 'Timur',
+      SELATAN: 'Selatan',
+      BARAT: 'Barat',
+    };
+
+    for (let i = 0; i < barisLama.length; i += 1) {
+      const baris = barisLama[i];
+      const namaJalur = urutanJalur[i];
+      const status = statusByJalur.get(namaJalur);
+      if (!status) continue;
+
+      const selLampu = baris.querySelector('.titik-lampu');
+      if (selLampu) {
+        selLampu.className = 'titik-lampu';
+        const isHijau = status.statusLampu === 'HIJAU';
+        const isKuning = status.statusLampu === 'KUNING';
+        selLampu.classList.add(
+          isHijau ? 'is-hijau' : isKuning ? 'is-kuning' : 'is-merah'
+        );
+        const labelAkses =
+          isHijau ? 'Lampu hijau' : isKuning ? 'Lampu kuning' : 'Lampu merah';
+        selLampu.setAttribute('aria-label', labelAkses);
+      }
+
+      const selAntrean = baris.querySelector('.angka-tabular');
+      if (selAntrean) {
+        const smpTeks = status.totalSmp !== undefined
+          ? ` (${this._formatAngka(status.totalSmp, 2)})`
+          : '';
+        selAntrean.textContent = `${Number(status.jumlahAntrean) || 0}${smpTeks}`;
+      }
+
+      const selHijau = baris.querySelector('.sel-hijau-terakhir');
+      if (selHijau) {
+        const durasi = Number(status.durasiHijauTerakhir) || 0;
+        selHijau.textContent = `${this._formatAngka(durasi)} dtk`;
+      }
+    }
+  }
+
+  /**
+   * Mengisi kartu komparasi head-to-head dan tabel riwayat sesi dari server.
+   * @param {Object} data
+   * @param {Object} data.komparasi
+   * @param {Object[]} data.riwayat
+   */
+  perbaruiRiwayatDanKomparasi(data) {
+    const komparasi = data?.komparasi ?? {};
+    const riwayat = Array.isArray(data?.riwayat) ? data.riwayat : [];
+
+    // Kartu komparasi mode Statis
+    const elStatis = document.getElementById('comp-awt-statis');
+    if (elStatis && komparasi.STATIS) {
+      elStatis.textContent = `${this._formatAngka(komparasi.STATIS.rata_awt, 2)} dtk`;
+    }
+
+    // Kartu komparasi mode Responsif
+    const elResponsif = document.getElementById('comp-awt-responsif');
+    if (elResponsif && komparasi.RESPONSIF) {
+      elResponsif.textContent = `${this._formatAngka(komparasi.RESPONSIF.rata_awt, 2)} dtk`;
+    }
+
+    // Selisih efisiensi persen
+    const elSelisih = document.getElementById('comp-selisih-persen');
+    if (elSelisih) {
+      const selisih = komparasi.selisih_awt_persen;
+      if (selisih === null || selisih === undefined) {
+        elSelisih.textContent = 'Belum cukup data';
+      } else {
+        elSelisih.textContent = `${this._formatAngka(selisih, 2)}% lebih efisien`;
+      }
+    }
+
+    // Tabel riwayat sesi
+    const tbody = document.getElementById('tabel-riwayat-sesi');
+    if (!tbody) return;
+    tbody.innerHTML = '';
+
+    for (const sesi of riwayat) {
+      const baris = document.createElement('tr');
+      baris.className = 'baris-sesi';
+
+      const waktu = sesi.dibuat_pada ? new Date(sesi.dibuat_pada).toLocaleString('id-ID', {
+        day: '2-digit', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit',
+      }) : '-';
+
+      baris.innerHTML = `
+        <td class="angka-tabular">${waktu}</td>
+        <td><span class="badge-mode mode-${String(sesi.mode_pengendali).toLowerCase()}">${sesi.mode_pengendali === 'RESPONSIF' ? 'Responsif' : 'Statis'}</span></td>
+        <td>${String(sesi.preset_kepadatan || '-').charAt(0).toUpperCase() + String(sesi.preset_kepadatan || '-').slice(1).toLowerCase()}</td>
+        <td class="kolom-angka">${this._formatDurasi(sesi.durasi_detik)}</td>
+        <td class="kolom-angka">${this._formatAngka(sesi.awt_detik, 2)} dtk</td>
+        <td class="kolom-angka">${Number(sesi.throughput) || 0}</td>
+        <td class="kolom-aksi"></td>
+      `;
+
+      const selAksi = baris.querySelector('.kolom-aksi');
+      if (Number(sesi.jumlah_darurat) > 0 && selAksi) {
+        const idDetail = `detail-sesi-${sesi.id}`;
+        const tombol = document.createElement('button');
+        tombol.type = 'button';
+        tombol.className = 'tombol-detail-log btn-detail-darurat';
+        tombol.dataset.target = `#${idDetail}`;
+        tombol.setAttribute('aria-controls', idDetail);
+        tombol.setAttribute('aria-expanded', 'false');
+        tombol.innerHTML = `
+          <span class="label-detail">${Number(sesi.jumlah_darurat)} darurat</span>
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="5 8 10 13 15 8" />
+          </svg>
+        `;
+        selAksi.appendChild(tombol);
+
+        const barisDetail = document.createElement('tr');
+        barisDetail.id = idDetail;
+        barisDetail.className = 'baris-detail-darurat';
+        barisDetail.setAttribute('colspan', '7');
+
+        const wadah = document.createElement('div');
+        wadah.className = 'laci-log-darurat';
+
+        const header = document.createElement('div');
+        header.className = 'laci-log-header';
+        header.innerHTML = `
+          <span class="laci-log-judul">Rincian respons kendaraan darurat</span>
+          <span class="laci-log-jumlah">${Array.isArray(sesi.log_darurat) ? sesi.log_darurat.length : 0} kejadian tercatat</span>
+        `;
+
+        const tabel = document.createElement('table');
+        tabel.className = 'tabel-log-darurat';
+        tabel.innerHTML = `
+          <thead>
+            <tr>
+              <th scope="col">Urutan</th>
+              <th scope="col">Jalur asal</th>
+              <th scope="col">Waktu deteksi</th>
+              <th scope="col">Waktu melintas</th>
+              <th scope="col">Durasi respons</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${Array.isArray(sesi.log_darurat)
+              .map((log, idx) => `
+                <tr>
+                  <td>${idx + 1}</td>
+                  <td>${log.jalur_asal}</td>
+                  <td>${this._formatDurasi(log.waktu_deteksi_detik)}</td>
+                  <td>${this._formatDurasi(log.waktu_melintas_detik)}</td>
+                  <td>${this._formatAngka(log.durasi_respons_detik, 2)} dtk</td>
+                </tr>
+              `).join('')}
+          </tbody>
+        `;
+
+        wadah.appendChild(header);
+        wadah.appendChild(tabel);
+        barisDetail.appendChild(wadah);
+
+        tbody.appendChild(baris);
+        tbody.appendChild(barisDetail);
+      } else if (selAksi) {
+        const teks = document.createElement('span');
+        teks.className = 'teks-tanpa-darurat';
+        teks.textContent = '0 darurat';
+        selAksi.appendChild(teks);
+        tbody.appendChild(baris);
+      } else {
+        tbody.appendChild(baris);
+      }
+    }
+  }
+
   /**
    * Melepas seluruh event listener dan timer aktif.
    */

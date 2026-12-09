@@ -128,8 +128,9 @@ trafficsense/
 1. **Penentuan Durasi Hijau Adaptif (Berbasis Total SMP Zona Sensor):**
    * Menghitung total bobot SMP seluruh kendaraan di dalam zona sensor (`240 px`) pada lengan yang akan mendapat giliran:
      $$\text{SMP}_{\text{jalur}} = 0.5 \cdot N_{\text{motor}} + 1.0 \cdot N_{\text{mobil}} + 2.5 \cdot N_{\text{truk}}$$
-   * Durasi hijau dihitung proporsional dengan batas aman:
-     $$T_{\text{hijau}} = \text{clamp}\left(6.0 + 1.6 \cdot \text{SMP}_{\text{jalur}},\; 6.0,\; 24.0\right)\text{ detik}$$
+   * Durasi hijau dihitung proporsional dengan kapasitas pelepasan 2 sub-lajur paralel
+     dan start-up lost time 4.0 detik:
+     $$T_{\text{hijau}} = \text{clamp}\left(4.0 + \frac{\text{SMP}_{\text{jalur}}}{2} \cdot 1.5,\; 6.0,\; 24.0\right)\text{ detik}$$
    * **Early Cut-Off (Pemotongan Hijau Dini):** Setelah hijau berjalan minimal `5.0` detik, jika zona sensor dan antrean pada lengan tersebut sudah kosong sepenuhnya sementara lengan lain memiliki antrean, lampu langsung beralih ke `KUNING`.
    * **Starvation Guard:** Lengan yang memiliki antrean tidak boleh menunggu lebih dari `45.0` detik tanpa mendapat giliran hijau.
 2. **Preemption Kendaraan Darurat (Antrean FIFO):**

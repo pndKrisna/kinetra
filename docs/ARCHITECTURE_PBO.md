@@ -187,7 +187,8 @@ Seluruh objek konstanta dibekukan dengan `Object.freeze`:
 
 #### `PengendaliStatis` & `PengendaliResponsif`
 
-* Mengimplementasikan seluruh aturan pada PRD §4.1 (siklus tetap `15.0` dtk hijau, `2.5` dtk kuning, `1.0` dtk all-red) dan PRD §4.2 (durasi SMP $\text{clamp}(6.0 + 1.6 \times \text{SMP}, 6.0, 24.0)$, early cut-off `5.0` dtk, starvation guard `45.0` dtk, serta preemption FIFO dengan mode `Hold`).
+* Mengimplementasikan seluruh aturan pada PRD §4.1 (siklus tetap `15.0` dtk hijau, `2.5` dtk kuning, `1.0` dtk all-red) dan PRD §4.2 (durasi adaptif
+     $\text{clamp}(4.0 + \frac{\text{SMP}}{2} \times 1.5,\; 6.0,\; 24.0)$, early cut-off `6.0` dtk, starvation guard `45.0` dtk, serta preemption FIFO dengan mode `Hold`).
 
 ### 3.5 `js/core/SimulasiEngine.js`, `js/services/ApiService.js`, & `js/main.js`
 

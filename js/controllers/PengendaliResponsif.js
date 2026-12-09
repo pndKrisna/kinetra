@@ -13,6 +13,8 @@ export class PengendaliResponsif extends PengendaliLampu {
   #isHold = false;
   #durasiHijauTerakhir = TIMER_LAMPU.RESPONSIF_HIJAU_DASAR;
   #antreanDarurat = [];
+  #waktuMulaiHijau = 0;
+  #lenganTerlayaniPutaran = new Set();
 
   constructor() {
     super('RESPONSIF');
@@ -20,12 +22,9 @@ export class PengendaliResponsif extends PengendaliLampu {
 
   hitungDurasiHijau(jalur) {
     const smp = jalur.hitungTotalSmpSensor();
-    const durasi =
-      TIMER_LAMPU.RESPONSIF_HIJAU_DASAR +
-      TIMER_LAMPU.RESPONSIF_PER_SMP * smp;
     return Math.min(
       TIMER_LAMPU.RESPONSIF_HIJAU_MAKS,
-      Math.max(TIMER_LAMPU.RESPONSIF_HIJAU_MIN, durasi),
+      Math.max(TIMER_LAMPU.RESPONSIF_HIJAU_MIN, 4.0 + (smp / 2) * 1.5),
     );
   }
 
@@ -37,7 +36,11 @@ export class PengendaliResponsif extends PengendaliLampu {
     this.#durasiHijauTerakhir = durasi;
     this.#isHold = false;
     this.#waktuTungguJalur.set(namaJalur, 0);
-    this.terapkanStatusSemuaJalur(daftarJalur, namaJalur, 'HIJAU', durasi, false, durasi);
+    this.#lenganTerlayaniPutaran.add(namaJalur);
+    if (this.#lenganTerlayaniPutaran.size >= URUTAN_ROTASI.length) {
+      this.#lenganTerlayaniPutaran.clear();
+    }
+    this.terapkanStatusSemuaJalur(daftarJalur, namaJalur, 'HIJAU', durasi, false);
   }
 
   #perbaruiAntreanDarurat(daftarJalur) {
@@ -72,16 +75,53 @@ export class PengendaliResponsif extends PengendaliLampu {
       }
     }
 
-    // Pilih target lengan berikutnya (darurat FIFO > starvation guard > lengan berikutnya berurutan).
-    const indeksLanjut = (this.#indeksJalurAktif + 1) % URUTAN_ROTASI.length;
-    let targetNama = URUTAN_ROTASI[indeksLanjut];
+    // Pilih target lengan berikutnya: darurat FIFO > starvation >= 45s >
+    // lengan belum dilayani putaran ini yang punya antrean aktif & SMP tertinggi >
+    // lengan berikutnya berurutan.
+    let targetNama = URUTAN_ROTASI[(this.#indeksJalurAktif + 1) % URUTAN_ROTASI.length];
     if (targetDarurat) {
       targetNama = targetDarurat;
     } else {
+      let starvationDitemukan = false;
       for (const nama of URUTAN_ROTASI) {
         if ((this.#waktuTungguJalur.get(nama) || 0) >= TIMER_LAMPU.RESPONSIF_STARVATION_MAKS) {
           targetNama = nama;
+          starvationDitemukan = true;
           break;
+        }
+      }
+      if (!starvationDitemukan) {
+        // Prioritaskan lengan belum dilayani pada putaran ini.
+        let smpTertinggi = -1;
+        let pilihanDariPutaran = null;
+        for (const nama of URUTAN_ROTASI) {
+          if (nama === jalurAktif) continue;
+          const jalurCek = daftarJalur.get(nama);
+          if (jalurCek.hitungAntreanAktif() > 0 && !this.#lenganTerlayaniPutaran.has(nama)) {
+            const smp = jalurCek.hitungTotalSmpSensor();
+            if (smp > smpTertinggi) {
+              smpTertinggi = smp;
+              pilihanDariPutaran = nama;
+            }
+          }
+        }
+        if (pilihanDariPutaran !== null) {
+          targetNama = pilihanDariPutaran;
+        } else {
+          // Semua lengan berantrean sudah dilayani; mulai putaran baru.
+          this.#lenganTerlayaniPutaran.clear();
+          smpTertinggi = -1;
+          for (const nama of URUTAN_ROTASI) {
+            if (nama === jalurAktif) continue;
+            const jalurCek = daftarJalur.get(nama);
+            if (jalurCek.hitungAntreanAktif() > 0) {
+              const smp = jalurCek.hitungTotalSmpSensor();
+              if (smp > smpTertinggi) {
+                smpTertinggi = smp;
+                targetNama = nama;
+              }
+            }
+          }
         }
       }
     }
@@ -92,6 +132,7 @@ export class PengendaliResponsif extends PengendaliLampu {
         this.#faseAktif = 'KUNING';
         this.#sisaWaktuFase = TIMER_LAMPU.DARURAT_KUNING;
         this.#isHold = false;
+        jalurObj.setDurasiHijauTerakhir(this.#durasiHijauTerakhir - this.#sisaWaktuFase);
         this.terapkanStatusSemuaJalur(
           daftarJalur,
           jalurAktif,
@@ -104,50 +145,42 @@ export class PengendaliResponsif extends PengendaliLampu {
 
       this.#sisaWaktuFase -= dt;
 
+      const waktuBerjalan = this.#durasiHijauTerakhir - this.#sisaWaktuFase;
+
       // Hijau habis namun ambulans masih aktif di lengan -> Hold (hijau terbuka).
-      if (this.#sisaWaktuFase <= 0 && jalurObj.adaAmbulansAktif()) {
+      if (waktuBerjalan < this.#durasiHijauTerakhir && jalurObj.adaAmbulansAktif() && this.#sisaWaktuFase <= 0) {
         this.#faseAktif = 'HOLD';
         this.#sisaWaktuFase = 0;
         this.#isHold = true;
+        jalurObj.setDurasiHijauTerakhir(waktuBerjalan);
         this.terapkanStatusSemuaJalur(
           daftarJalur,
           jalurAktif,
           'HIJAU',
           0,
           true,
-          this.#durasiHijauTerakhir,
         );
         return;
       }
 
-      if (this.#sisaWaktuFase <= 0) {
-        const telahBerjalan = this.#durasiHijauTerakhir - this.#sisaWaktuFase;
-        const kosong =
-          jalurObj.hitungAntreanAktif() === 0 && !jalurObj.adaAmbulansAktif();
-        const lainAntrean = URUTAN_ROTASI.some(
-          (nama) =>
-            nama !== jalurAktif && daftarJalur.get(nama).hitungAntreanAktif() > 0,
-        );
-        if (
-          telahBerjalan >= TIMER_LAMPU.RESPONSIF_EARLY_CUTOFF_MIN &&
-          kosong &&
-          lainAntrean
-        ) {
-          this.#faseAktif = 'KUNING';
-          this.#sisaWaktuFase = TIMER_LAMPU.RESPONSIF_KUNING;
-          this.#isHold = false;
-          this.terapkanStatusSemuaJalur(
-            daftarJalur,
-            jalurAktif,
-            'KUNING',
-            this.#sisaWaktuFase,
-            false,
-          );
-          return;
-        }
+      // Early cut-off: hijau >= 6.0s, tidak ada ambulans, antrean lengan kosong,
+      // minimal 1 lengan lain punya antrean.
+      const kosong =
+        jalurObj.hitungAntreanAktif() === 0 && !jalurObj.adaAmbulansAktif();
+      const lainAntrean = URUTAN_ROTASI.some(
+        (nama) =>
+          nama !== jalurAktif && daftarJalur.get(nama).hitungAntreanAktif() > 0,
+      );
+      const earlyCutoff =
+        waktuBerjalan >= TIMER_LAMPU.RESPONSIF_HIJAU_MIN &&
+        kosong &&
+        lainAntrean;
+
+      if (earlyCutoff || this.#sisaWaktuFase <= 0) {
         this.#faseAktif = 'KUNING';
         this.#sisaWaktuFase = TIMER_LAMPU.RESPONSIF_KUNING;
         this.#isHold = false;
+        jalurObj.setDurasiHijauTerakhir(waktuBerjalan);
         this.terapkanStatusSemuaJalur(
           daftarJalur,
           jalurAktif,
