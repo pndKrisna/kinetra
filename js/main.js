@@ -6,7 +6,6 @@ import { RendererKanvas } from './view/RendererKanvas.js';
 import { SimulasiEngine } from './core/SimulasiEngine.js';
 import { ApiService } from './services/ApiService.js';
 import { PengelolaUI } from './ui/PengelolaUI.js';
-import { DispatserDarurat } from './ui/DispatserDarurat.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   const kanvas = document.getElementById('kanvas-simulasi');
@@ -14,8 +13,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const engine = new SimulasiEngine(renderer);
   const apiService = new ApiService('api/sesi.php');
+
   const pengelolaUI = new PengelolaUI({
     sidebarTerbukaAwal: true,
+    dispatserContainer: '#wadah-dispatser',
+    onDispatch(jalur) {
+      const berhasil = engine.picuAmbulansManual(jalur);
+      if (!berhasil) {
+        pengelolaUI.tampilkanToast('Jalur masuk sedang penuh', 'info');
+      }
+    },
     onModeChange(mode) {
       engine.setPengendali(mode);
     },
@@ -32,22 +39,9 @@ document.addEventListener('DOMContentLoaded', () => {
     },
     onReset() {
       engine.reset();
-      dispatser.resetCooldown();
     },
     onSimpanSesi() {
       simpanSesiKeBackend();
-    },
-  });
-
-  let dispatser = null;
-
-  const wadahDispatser = document.getElementById('wadah-dispatser');
-  dispatser = new DispatserDarurat(wadahDispatser, {
-    onDispatch(jalur) {
-      const berhasil = engine.picuAmbulansManual(jalur);
-      if (!berhasil) {
-        pengelolaUI.tampilkanToast('Jalur masuk sedang penuh', 'info');
-      }
     },
   });
 
