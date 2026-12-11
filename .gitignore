@@ -1,0 +1,27 @@
+# Dokumentasi, spesifikasi teknis, dan catatan internal
+*.md
+docs/
+!README.md
+
+# Konfigurasi AI coding agent & editor
+.claude/
+.vscode/
+.idea/
+
+# File uji coba kalibrasi sementara & cadangan
+test-*.html
+*.bak
+*.tmp
+*.orig
+
+# Konfigurasi lingkungan lokal & log server (Laragon / PHP)
+.env
+.env.*
+*.log
+api/config.local.php
+
+# File bawaan sistem operasi (Windows & macOS)
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+.DS_Store
