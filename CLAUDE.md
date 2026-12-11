@@ -1,38 +1,26 @@
-# CLAUDE.md — Panduan Pengembangan TrafficSense
+# CLAUDE.md - Panduan Pengembangan TrafficSense v2.0
 
-## 1. Sumber Kebenaran Spesifikasi
-- Selalu baca **`PRD.md`** sebelum menulis atau mengubah kode untuk memastikan kesesuaian koordinat kanvas, rumus fisika, algoritma lampu, ID DOM, dan kontrak API.
-- Jika terdapat file dokumentasi arsitektur di folder `docs/`, gunakan sebagai acuan struktur modul tanpa bertentangan dengan `PRD.md`.
+## Ringkasan Proyek
+TrafficSense v2.0 adalah aplikasi web simulasi lalu lintas SPA berbasis **HTML5 Canvas 2D**, **Vanilla JavaScript (ES6+ OOP Modules tanpa bundler)**, **CSS**, **PHP 8+ (PDO)**, dan **MySQL** (Laragon). Aplikasi ini memodelkan **Simpang Empat Jl. Udayana – Plaza Undiksha – Gerbang Rektorat (Gde Manik)** dengan konfigurasi lajur kiri Indonesia asimetris **2-2-2-1**.
 
-## 2. Perlindungan Antarmuka yang Sudah Selesai
-File berikut sudah melalui tahap desain akhir dan **dilarang dirombak tampilan maupun gayanya**:
-- `css/style.css` dan `css/dispatser-darurat.css` (jangan ubah palet Layered Neutral `#F4F5F7` + `#FFFFFF`, Charcoal `#272A30`, Cobalt Blue hero card, font `Poppins`, maupun animasinya).
-- `js/ui/DispatserDarurat.js` (pertahankan komponen carousel dan callback `onDispatch`).
-- `index.html` (jangan ubah tata letak maupun ID DOM yang sudah ada; perubahan pada `index.html` hanya diperbolehkan untuk mengganti `<script type="module">` pratinjau menjadi pemanggilan `./js/main.js`).
+## Arsitektur Modul (L0 - L6)
+- `js/config/Konstanta.js` (L0): Konstanta aturan lajur 2-2-2-1, spesifikasi kendaraan, timer lampu, motor sejajar, dan 5 skenario kampus.
+- `js/config/GeometriSimpang.js` (L0): Satu-satunya sumber kebenaran (*single source of truth*) untuk koordinat kanvas logis `1600 x 900`, poligon badan jalan, kapsul median, zebra cross, garis henti, batang sinyal, dan 15 kurva Cubic Bezier (`KURVA_LINTASAN`).
+- `js/entities/Kendaraan.js` (L1): Superclass `Kendaraan` dan subclass `Motor`, `Mobil`, `Truk`, `Ambulans` dengan pergerakan kurva Bezier dan antrean motor sejajar.
+- `js/controllers/PengendaliLampu.js` (L2): `PengendaliStatis` dan `PengendaliResponsif` (adaptif SMP + *preemption* ambulans FIFO dengan fase `Hold`).
+- `js/core/JalurSimulasi.js` & `js/core/SimulasiEngine.js` (L3): Manajemen antrean per lengan, sensor SMP, loop simulasi, dan telemetri.
+- `js/view/RendererKanvas.js` (L4): Rendering hybrid citra satelit HD (`assets/img/simpang-udayana-hd.png`) + lapisan jalan vektor gaya SUMO.
+- `js/services/ApiService.js` (L5) & `js/ui/PengelolaUI.js` (L6): Integrasi REST API `api/sesi.php` dan antarmuka kontrol.
 
-## 3. Arsitektur PBO & Standar Kode
-- **Stack:** JavaScript ES6+ OOP Modules murni (`type="module"`), HTML5 Canvas 2D, Vanilla CSS, PHP 8+ PDO, dan MySQL.
-- **Pilar PBO:** Terapkan enkapsulasi properti/method privat (`#`), pewarisan (`Kendaraan` dan `PengendaliLampu`), serta polimorfisme secara nyata.
-- **Hirarki Modul (DAG L0 ke L6):**
-  - `L0`: `js/config/Konstanta.js`
-  - `L1`: `js/entities/{Kendaraan,Motor,Mobil,Truk,Ambulans}.js`
-  - `L2`: `js/controllers/{PengendaliLampu,PengendaliStatis,PengendaliResponsif}.js`
-  - `L3`: `js/core/{JalurSimulasi,SimulasiEngine}.js`
-  - `L4`: `js/view/RendererKanvas.js`, `js/services/ApiService.js`
-  - `L5`: `js/ui/{DispatserDarurat,PengelolaUI}.js`
-  - `L6`: `js/main.js`
-- **Konvensi Penamaan:** Gunakan Bahasa Indonesia yang konsisten dengan file yang sudah ada (`RendererKanvas`, `PengelolaUI`, `DispatserDarurat`).
-- **Teks UI Dinamis (Anti-AI-Slop):** Gunakan *sentence case* yang singkat dan alami untuk seluruh teks status, balon ambulans, dan toast. Dilarang memakai huruf kapital semua (`ALL CAPS`), tanda hubung panjang (`--`), atau format `Label: NILAI` dengan warna mencolok.
+## Aturan Ketat Modifikasi Geometri & Visual Kanvas
+1. **Sinkronisasi `GeometriSimpang.js` dan `RendererKanvas.js`**: Setiap pergeseran koordinat jalan, median, zebra cross, atau garis henti wajib memperbarui titik `p0` / `p3` yang relevan pada `KURVA_LINTASAN` di `GeometriSimpang.js` agar kendaraan tetap berhenti dan berbelok tepat pada marka.
+2. **Bagian Terkunci (JANGAN DIUBAH)**: Kemiringan lengan `SELATAN` (Gerbang Rektorat) serta posisi trotoar/kereb sudut tenggara (pertemuan lengan `SELATAN` dan `TIMUR`) sudah presisi. Jangan mengubah koordinat sudut tenggara maupun arah sumbu lengan `SELATAN` kecuali diminta secara eksplisit.
+3. **Anatomi Visual Jalan Gaya SUMO**:
+   - Latar utama: `assets/img/simpang-udayana-hd.png` penuh `1600 x 900` px tanpa celah tepi.
+   - Tepi luar jalan: Aspal hitam pekat (`#050505`), dibingkai **kereb putih tipis** (`~1.5-2 px`), lalu **trotoar abu-abu** (`~6-7 px`) di sisi terluar. Sudut pertemuan lengan Selatan memakai sambungan tajam (`miter`).
+   - Median tengah jalan (`BARAT`, `TIMUR`, `UTARA`): Kapsul berujung setengah lingkaran dengan bagian dalam berlubang (menampilkan taman satelit asli) dan dibingkai **kereb putih tipis saja** (tanpa trotoar abu-abu).
+   - Zebra cross: Bilah putih melintasi area leher median sehingga median tampak terpotong rapi oleh garis penyeberangan, menyisakan ujung setengah lingkaran median di sisi persimpangan.
+4. **Kontrak Ekspor**: Jangan pernah menghapus atau mengubah nama named exports yang sudah ada di `GeometriSimpang.js` maupun `RendererKanvas.js`.
 
-## 4. Larangan Keras (Hard Prohibitions)
-1. **Dilarang** membuat fitur belok kiri/kanan atau pindah sub-lajur di tengah persimpangan.
-2. **Dilarang** membuat simulasi tabrakan fisik (*crash*/*collision damage*); pergerakan wajib memakai model *1D longitudinal car-following* dengan jarak aman pengereman.
-3. **Dilarang** menambahkan AI/ML, IoT, autentikasi pengguna (*login*/*register*), efek suara/audio, atau library/CDN eksternal (Tailwind, Bootstrap, React, jQuery, Chart.js, ikon CDN).
-
-## 5. Backend PHP & Database MySQL (Laragon)
-- Database MySQL bernama `trafficsense` dengan tabel `sesi_simulasi` dan `log_darurat` (`sql/schema.sql`).
-- Endpoint REST berada di `api/sesi.php` menggunakan PHP PDO dengan *prepared statements* dan respons JSON `{ "sukses": boolean, "pesan": string, "data": ... }`.
-- Validasi server wajib menolak penyimpanan sesi (`HTTP 422`) jika `throughput < 5`.
-
-## 6. Pengujian Lokal
-- Jalankan server lokal dengan PHP built-in server (`php -S localhost:8000`) atau Laragon (`http://localhost/trafficsense/`). Jangan membuka aplikasi lewat protokol `file:///`.
+## Verifikasi Perubahan
+Setiap perubahan pada file JS diverifikasi dengan melakukan Hard Reload (`Ctrl + Shift + R`) pada `http://trafficsense.test` di browser dan memastikan tidak ada error di DevTools Console.

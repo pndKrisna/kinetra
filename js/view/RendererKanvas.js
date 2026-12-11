@@ -1,1259 +1,814 @@
 /**
- * RendererKanvas — Renderer visualisasi 2D fullscreen responsif bergaya Mini Motorways
- * + sinyal lalu lintas SUMO untuk simulasi persimpangan TrafficSense (Lajur Kiri Indonesia).
+ * RendererKanvas.js — Renderer visualisasi hybrid 2D gaya SUMO (L4) TrafficSense v2.0
+ * Studi kasus: Simpang Empat Jl. Udayana – Plaza Undiksha – Gerbang Rektorat (Gde Manik)
  *
- * Sistem koordinat:
- * - Kanvas menyesuaikan penuh ukuran layar (window.innerWidth x window.innerHeight) dengan dukungan devicePixelRatio.
- * - Titik pusat persimpangan logis (400, 400) selalu dipetakan tepat ke tengah layar (lebar / 2, tinggi / 2).
- * - Seluruh bentangan jalan, marka, latar rumput, dan ornamen memanjang dinamis hingga tepi monitor.
- * - Setiap arah (MASUK / KELUAR) selebar 80 px dibagi garis putus-putus menjadi 2 sub-lajur sejajar (KIRI & KANAN, masing-masing 40 px).
+ * Urutan Lapisan Rendering (1600 x 900 px logis, HiDPI):
+ * 1. Foto Satelit HD penuh ('assets/img/simpang-udayana-hd.png') dengan fallback hijau natural.
+ * 2. Badan jalan luar berlapis tajam (lineJoin miter, miterLimit 10):
+ *    trotoar abu-abu (#8e939b, tampak ~4.75 px), kereb putih tipis (#f1f5f9, tampak 1.75 px),
+ *    dan aspal hitam pekat solid (#050505).
+ * 3. Median tengah jalan berlubang (ctx.clip + redraw foto satelit HD) dengan kereb putih tipis
+ *    (#f1f5f9, 1.8 px) saja tanpa trotoar abu-abu.
+ * 4. Zebra cross utuh (bilah 3.5 px, jarak 3.5 px) memotong ujung median serta marka lajur
+ *    (garis putus-putus putih sub-lajur dan garis kuning pemisah arah Selatan).
+ * 5. Batang lampu lalu lintas gaya SUMO (5 px, HIJAU/KUNING/MERAH) lengkap dengan badge hitung
+ *    mundur / 'HOLD', seluruh kendaraan aktif (kendaraan.gambar(ctx)), serta overlay modeDebug.
+ */
+
+import { URUTAN_ROTASI } from '../config/Konstanta.js';
+import {
+  BENTUK_JALAN,
+  DIMENSI_KANVAS,
+  GEOMETRI_LENGAN,
+  KURVA_LINTASAN,
+  hitungArahBezier,
+  hitungTitikBezier,
+} from '../config/GeometriSimpang.js';
+
+const URL_PETA_SATELIT_DEFAULT = 'assets/img/simpang-udayana-hd.png';
+
+const UKURAN_VISUAL = Object.freeze({
+  TEBAL_STROKE_TROTOAR_LUAR: 24,
+  TEBAL_STROKE_KEREB_LUAR: 3.5,
+  TEBAL_KEREB_MEDIAN: 1.8,
+  MITER_LIMIT_TROTOAR: 10,
+  LEBAR_BILAH_ZEBRA: 3.5,
+  JARAK_BILAH_ZEBRA: 3.5,
+  TEBAL_BATANG_SINYAL: 5,
+});
+
+const STATUS_GAMBAR = Object.freeze({
+  MEMUAT: 'MEMUAT',
+  SIAP: 'SIAP',
+  GAGAL: 'GAGAL',
+});
+
+const PALET_VISUAL = Object.freeze({
+  FALLBACK_HIJAU_ATAS: '#5d7c4f',
+  FALLBACK_HIJAU_BAWAH: '#4a683e',
+  FALLBACK_TAMAN_MEDIAN: '#4f7343',
+
+  ASPAL_PEKAT: '#050505',
+  TROTOAR_ABU: '#8e939b',
+  KEREB_PUTIH: '#f1f5f9',
+
+  ZEBRA_PUTIH: '#ffffff',
+  MARKA_PUTUS_PUTIH: '#f1f5f9',
+  MARKA_KUNING: '#facc15',
+
+  LAMPU: Object.freeze({
+    MERAH: Object.freeze({
+      warna: '#ef4444',
+      inti: 'rgba(255, 232, 232, 0.58)',
+      glow: 'rgba(239, 68, 68, 0.72)',
+    }),
+    KUNING: Object.freeze({
+      warna: '#facc15',
+      inti: 'rgba(255, 251, 224, 0.62)',
+      glow: 'rgba(250, 204, 21, 0.72)',
+    }),
+    HIJAU: Object.freeze({
+      warna: '#22c55e',
+      inti: 'rgba(232, 255, 240, 0.58)',
+      glow: 'rgba(34, 197, 94, 0.72)',
+    }),
+  }),
+
+  DEBUG: Object.freeze({
+    LURUS: '#38bdf8',
+    BELOK_KIRI: '#34d399',
+    BELOK_KANAN: '#fbbf24',
+    SENSOR_ISI: 'rgba(56, 189, 248, 0.18)',
+    SENSOR_GARIS: 'rgba(56, 189, 248, 0.90)',
+    SENSOR_DARURAT_ISI: 'rgba(239, 68, 68, 0.24)',
+    SENSOR_DARURAT_GARIS: 'rgba(248, 113, 113, 0.95)',
+  }),
+});
+
+/**
+ * RendererKanvas — Mengelola rendering hybrid citra satelit HD + vektor SUMO Canvas 2D
+ * untuk TrafficSense v2.0 pada sistem koordinat logis 1600 x 900 px.
  */
 export class RendererKanvas {
-  static DIMENSI = Object.freeze({
-    PUSAT: 400,
-    LEBAR_JALAN: 160,
-    LEBAR_ARAH: 80,
-    LEBAR_SUB_LAJUR: 40,
-    OFFSET_SUB_LAJUR: 20, // Jarak dari garis putus-putus tengah arah ke pusat sub-lajur kiri/kanan
-    KOTAK_MIN: 320,
-    KOTAK_MAKS: 480,
-    RADIUS_FILLET: 22,
-  });
+  #kanvas;
+  #ctx;
+  #autoResize;
+  #modeDebug;
+  #urlPetaSatelit;
 
-  static PALET = Object.freeze({
-    RUMPUT: '#cbe0ac',
-    GUNDUKAN: '#8bb09c',
-    JALAN: '#f3f1eb',
-    TEPI_TROTOAR: '#dcd6c6',
-    MARKA: '#d6d0c0',
-    SENSOR_TEPI: 'rgba(174, 166, 146, 0.48)',
-    BAYANGAN_DATAR: 'rgba(44, 58, 50, 0.16)',
-    BAYANGAN_POHON: 'rgba(44, 58, 50, 0.14)',
-    LAMPU: Object.freeze({
-      MERAH: { warna: '#f24957', glow: 'rgba(242, 73, 87, 0.55)' },
-      KUNING: { warna: '#f59e0b', glow: 'rgba(245, 158, 11, 0.55)' },
-      HIJAU: { warna: '#2eb866', glow: 'rgba(46, 184, 102, 0.50)' },
-    }),
-  });
+  #gambarSatelit;
+  #statusGambarLatar;
 
-  static URUTAN_LAJUR = Object.freeze(['UTARA', 'TIMUR', 'SELATAN', 'BARAT']);
+  #lebarTampil;
+  #tinggiTampil;
+  #dpr;
+  #skalaTampil;
+
+  #pernahRender;
+  #stateTerakhir;
+  #onResizeHandler;
+  #resizeObserver;
 
   /**
-   * Konstanta koordinat & offset 2 sub-lajur sejajar (KIRI = sisi bahu jalan/luar, KANAN = sisi pembatas tengah/dalam
-   * dari perspektif pengemudi pada aturan Lajur Kiri Indonesia).
-   *
-   * - Untuk UTARA & SELATAN: nilai KIRI/KANAN adalah koordinat sumbu X.
-   * - Untuk TIMUR & BARAT:   nilai KIRI/KANAN adalah koordinat sumbu Y.
-   * - offsetKiri / offsetKanan adalah selisih relatif terhadap pusat persimpangan (400).
-   */
-  static SUB_LAJUR = Object.freeze({
-    UTARA: Object.freeze({
-      sumbu: 'x',
-      arahMasuk: Math.PI / 2,
-      arahKeluar: -Math.PI / 2,
-      garisHenti: 310,
-      MASUK: Object.freeze({
-        KIRI: 460,
-        KANAN: 420,
-        offsetKiri: 60,
-        offsetKanan: 20,
-        tengahPemisah: 440,
-      }),
-      KELUAR: Object.freeze({
-        KIRI: 340,
-        KANAN: 380,
-        offsetKiri: -60,
-        offsetKanan: -20,
-        tengahPemisah: 360,
-      }),
-    }),
-    TIMUR: Object.freeze({
-      sumbu: 'y',
-      arahMasuk: Math.PI,
-      arahKeluar: 0,
-      garisHenti: 490,
-      MASUK: Object.freeze({
-        KIRI: 460,
-        KANAN: 420,
-        offsetKiri: 60,
-        offsetKanan: 20,
-        tengahPemisah: 440,
-      }),
-      KELUAR: Object.freeze({
-        KIRI: 340,
-        KANAN: 380,
-        offsetKiri: -60,
-        offsetKanan: -20,
-        tengahPemisah: 360,
-      }),
-    }),
-    SELATAN: Object.freeze({
-      sumbu: 'x',
-      arahMasuk: -Math.PI / 2,
-      arahKeluar: Math.PI / 2,
-      garisHenti: 490,
-      MASUK: Object.freeze({
-        KIRI: 340,
-        KANAN: 380,
-        offsetKiri: -60,
-        offsetKanan: -20,
-        tengahPemisah: 360,
-      }),
-      KELUAR: Object.freeze({
-        KIRI: 460,
-        KANAN: 420,
-        offsetKiri: 60,
-        offsetKanan: 20,
-        tengahPemisah: 440,
-      }),
-    }),
-    BARAT: Object.freeze({
-      sumbu: 'y',
-      arahMasuk: 0,
-      arahKeluar: Math.PI,
-      garisHenti: 310,
-      MASUK: Object.freeze({
-        KIRI: 340,
-        KANAN: 380,
-        offsetKiri: -60,
-        offsetKanan: -20,
-        tengahPemisah: 360,
-      }),
-      KELUAR: Object.freeze({
-        KIRI: 460,
-        KANAN: 420,
-        offsetKiri: 60,
-        offsetKanan: 20,
-        tengahPemisah: 440,
-      }),
-    }),
-  });
-
-  /**
-   * Geometri batang sinyal SUMO & jangkar balon hitung mundur tiap lengan.
-   * - tertutup: melintang tegak lurus menutup penuh kedua sub-lajur masuk.
-   * - terbuka:  berputar 90° menempel sejajar tepi luar bahu jalan lajur masuk.
-   */
-  static KONFIG_SINYAL = Object.freeze({
-    UTARA: Object.freeze({
-      tertutup: { x1: 404, y1: 310, x2: 476, y2: 310 },
-      terbuka: { x1: 478, y1: 310, x2: 478, y2: 238 },
-      balon: { x: 478, y: 274, arahEkor: 'KIRI' },
-    }),
-    TIMUR: Object.freeze({
-      tertutup: { x1: 490, y1: 404, x2: 490, y2: 476 },
-      terbuka: { x1: 490, y1: 478, x2: 562, y2: 478 },
-      balon: { x: 526, y: 478, arahEkor: 'ATAS' },
-    }),
-    SELATAN: Object.freeze({
-      tertutup: { x1: 324, y1: 490, x2: 396, y2: 490 },
-      terbuka: { x1: 322, y1: 490, x2: 322, y2: 562 },
-      balon: { x: 322, y: 526, arahEkor: 'KANAN' },
-    }),
-    BARAT: Object.freeze({
-      tertutup: { x1: 310, y1: 324, x2: 310, y2: 396 },
-      terbuka: { x1: 310, y1: 322, x2: 238, y2: 322 },
-      balon: { x: 274, y: 322, arahEkor: 'BAWAH' },
-    }),
-  });
-
-  /**
-   * Zona terlarang untuk balon waktu lampu (dengan padding aman) agar rumah/pohon tidak pernah menutupi balon.
-   */
-  static ZONA_BALON = Object.freeze([
-    { xMin: 476, xMax: 616, yMin: 228, yMax: 320 }, // UTARA
-    { xMin: 476, xMax: 602, yMin: 480, yMax: 566 }, // TIMUR
-    { xMin: 184, xMax: 324, yMin: 480, yMax: 572 }, // SELATAN
-    { xMin: 198, xMax: 324, yMin: 234, yMax: 320 }, // BARAT
-  ]);
-
-  /**
-   * Penyebaran rumah minimalis bergaya Mini Motorways untuk area inti maupun layar lebar (widescreen).
-   * Seluruh koordinat bebas dari jalan [320..480] dan zona balon waktu.
-   */
-  static DAFTAR_RUMAH = Object.freeze([
-    // --- Kuadran Kiri Atas (NW) ---
-    { x: 118, y: 138, w: 38, h: 34, warna: '#eb635b', teduh: '#d4524b', orientasi: 'H' },
-    { x: 218, y: 92, w: 36, h: 34, warna: '#f5be58', teduh: '#dea743', orientasi: 'V' },
-    { x: 84, y: 232, w: 38, h: 32, warna: '#7aa5c2', teduh: '#6691ae', orientasi: 'H' },
-    { x: -65, y: 185, w: 38, h: 34, warna: '#f5be58', teduh: '#dea743', orientasi: 'H' },
-    { x: -170, y: 96, w: 38, h: 34, warna: '#eb635b', teduh: '#d4524b', orientasi: 'V' },
-    { x: -295, y: 224, w: 36, h: 32, warna: '#7aa5c2', teduh: '#6691ae', orientasi: 'H' },
-    { x: -415, y: 132, w: 38, h: 34, warna: '#eb635b', teduh: '#d4524b', orientasi: 'H' },
-    { x: 165, y: -35, w: 38, h: 34, warna: '#7aa5c2', teduh: '#6691ae', orientasi: 'V' },
-    { x: -125, y: -48, w: 36, h: 34, warna: '#f5be58', teduh: '#dea743', orientasi: 'H' },
-
-    // --- Kuadran Kanan Atas (NE) ---
-    { x: 638, y: 108, w: 38, h: 34, warna: '#7aa5c2', teduh: '#6691ae', orientasi: 'V' },
-    { x: 564, y: 168, w: 36, h: 34, warna: '#eb635b', teduh: '#d4524b', orientasi: 'H' },
-    { x: 712, y: 224, w: 38, h: 34, warna: '#f5be58', teduh: '#dea743', orientasi: 'V' },
-    { x: 845, y: 146, w: 38, h: 34, warna: '#eb635b', teduh: '#d4524b', orientasi: 'H' },
-    { x: 952, y: 236, w: 36, h: 32, warna: '#7aa5c2', teduh: '#6691ae', orientasi: 'V' },
-    { x: 1068, y: 118, w: 38, h: 34, warna: '#f5be58', teduh: '#dea743', orientasi: 'H' },
-    { x: 1195, y: 205, w: 38, h: 34, warna: '#eb635b', teduh: '#d4524b', orientasi: 'V' },
-    { x: 612, y: -38, w: 38, h: 34, warna: '#f5be58', teduh: '#dea743', orientasi: 'H' },
-    { x: 895, y: -24, w: 36, h: 34, warna: '#7aa5c2', teduh: '#6691ae', orientasi: 'V' },
-
-    // --- Kuadran Kiri Bawah (SW) ---
-    { x: 106, y: 588, w: 38, h: 34, warna: '#f5be58', teduh: '#dea743', orientasi: 'H' },
-    { x: 228, y: 658, w: 38, h: 34, warna: '#eb635b', teduh: '#d4524b', orientasi: 'V' },
-    { x: 122, y: 712, w: 36, h: 32, warna: '#7aa5c2', teduh: '#6691ae', orientasi: 'H' },
-    { x: -48, y: 628, w: 38, h: 34, warna: '#eb635b', teduh: '#d4524b', orientasi: 'V' },
-    { x: -168, y: 568, w: 38, h: 34, warna: '#7aa5c2', teduh: '#6691ae', orientasi: 'H' },
-    { x: -272, y: 698, w: 36, h: 34, warna: '#f5be58', teduh: '#dea743', orientasi: 'V' },
-    { x: -396, y: 602, w: 38, h: 34, warna: '#eb635b', teduh: '#d4524b', orientasi: 'H' },
-    { x: 202, y: 824, w: 38, h: 34, warna: '#f5be58', teduh: '#dea743', orientasi: 'H' },
-    { x: -92, y: 818, w: 36, h: 34, warna: '#7aa5c2', teduh: '#6691ae', orientasi: 'V' },
-
-    // --- Kuadran Kanan Bawah (SE) ---
-    { x: 672, y: 578, w: 38, h: 34, warna: '#eb635b', teduh: '#d4524b', orientasi: 'V' },
-    { x: 586, y: 672, w: 38, h: 34, warna: '#7aa5c2', teduh: '#6691ae', orientasi: 'H' },
-    { x: 722, y: 702, w: 36, h: 34, warna: '#f5be58', teduh: '#dea743', orientasi: 'V' },
-    { x: 842, y: 622, w: 38, h: 34, warna: '#7aa5c2', teduh: '#6691ae', orientasi: 'H' },
-    { x: 962, y: 566, w: 38, h: 34, warna: '#eb635b', teduh: '#d4524b', orientasi: 'V' },
-    { x: 1078, y: 686, w: 36, h: 34, warna: '#f5be58', teduh: '#dea743', orientasi: 'H' },
-    { x: 1208, y: 594, w: 38, h: 34, warna: '#7aa5c2', teduh: '#6691ae', orientasi: 'V' },
-    { x: 636, y: 822, w: 38, h: 34, warna: '#eb635b', teduh: '#d4524b', orientasi: 'H' },
-    { x: 918, y: 814, w: 36, h: 34, warna: '#f5be58', teduh: '#dea743', orientasi: 'V' },
-  ]);
-
-  /**
-   * Kumpulan kanopi pohon bulat bertumpuk tersebar asimetris di seluruh area rumput inti & widescreen.
-   */
-  static KELOMPOK_POHON = Object.freeze([
-    // --- Kuadran Kiri Atas (NW) ---
-    [
-      { x: 46, y: 62, r: 22, warna: '#4f9a85' },
-      { x: 74, y: 48, r: 17, warna: '#68b099' },
-      { x: 62, y: 82, r: 15, warna: '#68b099' },
-    ],
-    [
-      { x: 260, y: 174, r: 19, warna: '#4f9a85' },
-      { x: 274, y: 152, r: 14, warna: '#68b099' },
-    ],
-    [
-      { x: 172, y: 186, r: 16, warna: '#4f9a85' },
-      { x: 190, y: 176, r: 12, warna: '#68b099' },
-    ],
-    [
-      { x: -18, y: 252, r: 19, warna: '#4f9a85' },
-      { x: 4, y: 260, r: 14, warna: '#68b099' },
-    ],
-    [
-      { x: -120, y: 44, r: 23, warna: '#4f9a85' },
-      { x: -96, y: 34, r: 16, warna: '#68b099' },
-      { x: -108, y: 66, r: 15, warna: '#68b099' },
-    ],
-    [
-      { x: -225, y: 165, r: 18, warna: '#4f9a85' },
-      { x: -202, y: 154, r: 14, warna: '#68b099' },
-    ],
-    [
-      { x: -355, y: 72, r: 24, warna: '#4f9a85' },
-      { x: -332, y: 60, r: 17, warna: '#68b099' },
-      { x: -344, y: 94, r: 15, warna: '#68b099' },
-    ],
-    [
-      { x: -460, y: 238, r: 20, warna: '#4f9a85' },
-      { x: -438, y: 246, r: 15, warna: '#68b099' },
-    ],
-    [
-      { x: 24, y: -46, r: 20, warna: '#4f9a85' },
-      { x: 48, y: -56, r: 14, warna: '#68b099' },
-    ],
-
-    // --- Kuadran Kanan Atas (NE) ---
-    [
-      { x: 742, y: 66, r: 24, warna: '#4f9a85' },
-      { x: 716, y: 52, r: 17, warna: '#68b099' },
-      { x: 758, y: 92, r: 16, warna: '#68b099' },
-    ],
-    [
-      { x: 544, y: 68, r: 18, warna: '#4f9a85' },
-      { x: 562, y: 82, r: 14, warna: '#68b099' },
-    ],
-    [
-      { x: 656, y: 256, r: 18, warna: '#4f9a85' },
-      { x: 676, y: 262, r: 14, warna: '#68b099' },
-    ],
-    [
-      { x: 796, y: 238, r: 17, warna: '#4f9a85' },
-      { x: 818, y: 248, r: 13, warna: '#68b099' },
-    ],
-    [
-      { x: 918, y: 86, r: 23, warna: '#4f9a85' },
-      { x: 942, y: 74, r: 16, warna: '#68b099' },
-      { x: 932, y: 108, r: 15, warna: '#68b099' },
-    ],
-    [
-      { x: 1024, y: 186, r: 18, warna: '#4f9a85' },
-      { x: 1044, y: 174, r: 13, warna: '#68b099' },
-    ],
-    [
-      { x: 1136, y: 62, r: 22, warna: '#4f9a85' },
-      { x: 1160, y: 74, r: 16, warna: '#68b099' },
-      { x: 1122, y: 84, r: 14, warna: '#68b099' },
-    ],
-    [
-      { x: 1255, y: 248, r: 20, warna: '#4f9a85' },
-      { x: 1276, y: 238, r: 15, warna: '#68b099' },
-    ],
-    [
-      { x: 765, y: -44, r: 19, warna: '#4f9a85' },
-      { x: 790, y: -34, r: 14, warna: '#68b099' },
-    ],
-
-    // --- Kuadran Kiri Bawah (SW) ---
-    [
-      { x: 52, y: 742, r: 23, warna: '#4f9a85' },
-      { x: 78, y: 754, r: 16, warna: '#68b099' },
-      { x: 38, y: 718, r: 15, warna: '#68b099' },
-    ],
-    [
-      { x: 46, y: 544, r: 18, warna: '#4f9a85' },
-      { x: 68, y: 536, r: 13, warna: '#68b099' },
-    ],
-    [
-      { x: 256, y: 732, r: 18, warna: '#4f9a85' },
-      { x: 270, y: 710, r: 13, warna: '#68b099' },
-    ],
-    [
-      { x: 162, y: 626, r: 15, warna: '#4f9a85' },
-      { x: 176, y: 642, r: 12, warna: '#68b099' },
-    ],
-    [
-      { x: -112, y: 708, r: 24, warna: '#4f9a85' },
-      { x: -88, y: 720, r: 17, warna: '#68b099' },
-      { x: -124, y: 686, r: 15, warna: '#68b099' },
-    ],
-    [
-      { x: -224, y: 626, r: 18, warna: '#4f9a85' },
-      { x: -204, y: 616, r: 14, warna: '#68b099' },
-    ],
-    [
-      { x: -336, y: 558, r: 21, warna: '#4f9a85' },
-      { x: -314, y: 548, r: 15, warna: '#68b099' },
-      { x: -348, y: 580, r: 14, warna: '#68b099' },
-    ],
-    [
-      { x: -452, y: 714, r: 22, warna: '#4f9a85' },
-      { x: -428, y: 726, r: 16, warna: '#68b099' },
-    ],
-    [
-      { x: 42, y: 842, r: 20, warna: '#4f9a85' },
-      { x: 68, y: 834, r: 14, warna: '#68b099' },
-    ],
-
-    // --- Kuadran Kanan Bawah (SE) ---
-    [
-      { x: 744, y: 756, r: 23, warna: '#4f9a85' },
-      { x: 718, y: 764, r: 16, warna: '#68b099' },
-      { x: 762, y: 732, r: 15, warna: '#68b099' },
-    ],
-    [
-      { x: 752, y: 544, r: 18, warna: '#4f9a85' },
-      { x: 728, y: 536, r: 13, warna: '#68b099' },
-    ],
-    [
-      { x: 544, y: 742, r: 18, warna: '#4f9a85' },
-      { x: 530, y: 720, r: 13, warna: '#68b099' },
-    ],
-    [
-      { x: 646, y: 636, r: 15, warna: '#4f9a85' },
-      { x: 630, y: 624, r: 12, warna: '#68b099' },
-    ],
-    [
-      { x: 804, y: 718, r: 22, warna: '#4f9a85' },
-      { x: 826, y: 728, r: 16, warna: '#68b099' },
-      { x: 792, y: 696, r: 14, warna: '#68b099' },
-    ],
-    [
-      { x: 902, y: 674, r: 18, warna: '#4f9a85' },
-      { x: 922, y: 662, r: 14, warna: '#68b099' },
-    ],
-    [
-      { x: 1024, y: 606, r: 22, warna: '#4f9a85' },
-      { x: 1046, y: 594, r: 16, warna: '#68b099' },
-      { x: 1012, y: 628, r: 15, warna: '#68b099' },
-    ],
-    [
-      { x: 1148, y: 728, r: 21, warna: '#4f9a85' },
-      { x: 1172, y: 716, r: 15, warna: '#68b099' },
-    ],
-    [
-      { x: 1262, y: 664, r: 19, warna: '#4f9a85' },
-      { x: 1282, y: 676, r: 14, warna: '#68b099' },
-    ],
-    [
-      { x: 764, y: 838, r: 20, warna: '#4f9a85' },
-      { x: 790, y: 828, r: 15, warna: '#68b099' },
-    ],
-  ]);
-
-  /**
-   * Helper statis untuk mengambil koordinat lateral (X untuk UTARA/SELATAN, Y untuk TIMUR/BARAT)
-   * dari salah satu dari 2 sub-lajur sejajar ('KIRI' atau 'KANAN').
-   *
-   * @param {'UTARA'|'TIMUR'|'SELATAN'|'BARAT'} idLajur
-   * @param {'KIRI'|'KANAN'} [baris='KIRI'] - 'KIRI' (sisi bahu jalan) atau 'KANAN' (sisi pembatas tengah).
-   * @param {'MASUK'|'KELUAR'} [tipe='MASUK'] - Lajur menuju persimpangan atau meninggalkan persimpangan.
-   * @returns {number}
-   */
-  static getKoordinatSubLajur(idLajur, baris = 'KIRI', tipe = 'MASUK') {
-    const info = RendererKanvas.SUB_LAJUR[String(idLajur).toUpperCase()];
-    if (!info) {
-      throw new Error(`ID lajur tidak dikenal: ${idLajur}`);
-    }
-    const grup = info[String(tipe).toUpperCase()] ?? info.MASUK;
-    return String(baris).toUpperCase() === 'KANAN' ? grup.KANAN : grup.KIRI;
-  }
-
-  /**
-   * Helper statis untuk menyusun koordinat { x, y, arah } kendaraan pada sub-lajur tertentu.
-   *
-   * @param {'UTARA'|'TIMUR'|'SELATAN'|'BARAT'} idLajur
-   * @param {'KIRI'|'KANAN'} [baris='KIRI']
-   * @param {number} [posisiSepanjangLajur=0] - Koordinat Y (untuk UTARA/SELATAN) atau X (untuk TIMUR/BARAT).
-   * @param {'MASUK'|'KELUAR'} [tipe='MASUK']
-   * @returns {{ x: number, y: number, arah: number }}
-   */
-  static getPosisiKendaraan(idLajur, baris = 'KIRI', posisiSepanjangLajur = 0, tipe = 'MASUK') {
-    const kunci = String(idLajur).toUpperCase();
-    const info = RendererKanvas.SUB_LAJUR[kunci];
-    if (!info) {
-      throw new Error(`ID lajur tidak dikenal: ${idLajur}`);
-    }
-
-    const tipeNorm = String(tipe).toUpperCase() === 'KELUAR' ? 'KELUAR' : 'MASUK';
-    const lateral = RendererKanvas.getKoordinatSubLajur(kunci, baris, tipeNorm);
-    const arah = tipeNorm === 'KELUAR' ? info.arahKeluar : info.arahMasuk;
-
-    if (info.sumbu === 'x') {
-      return { x: lateral, y: posisiSepanjangLajur, arah };
-    }
-    return { x: posisiSepanjangLajur, y: lateral, arah };
-  }
-
-  /**
-   * @param {HTMLCanvasElement|CanvasRenderingContext2D} kanvasAtauCtx
+   * @param {HTMLCanvasElement|CanvasRenderingContext2D} elemenKanvas
    * @param {Object} [opsi={}]
-   * @param {boolean} [opsi.autoResize=true] - Otomatis menyesuaikan ukuran kanvas saat jendela diubah ukurannya.
+   * @param {boolean} [opsi.autoResize=true] - Otomatis menyesuaikan skala HiDPI saat kontainer berubah
+   * @param {boolean} [opsi.modeDebug=false] - Tampilkan 15 kurva Bezier & 4 zona sensor SMP
+   * @param {string} [opsi.urlPetaSatelit='assets/img/simpang-udayana-hd.png'] - Path foto satelit HD
+   * @param {string} [opsi.srcPetaSatelit] - Alias opsional untuk urlPetaSatelit
    */
-  constructor(kanvasAtauCtx, { autoResize = true } = {}) {
-    if (kanvasAtauCtx instanceof CanvasRenderingContext2D) {
-      this.ctx = kanvasAtauCtx;
-      this.kanvas = kanvasAtauCtx.canvas;
-    } else if (kanvasAtauCtx && typeof kanvasAtauCtx.getContext === 'function') {
-      this.kanvas = kanvasAtauCtx;
-      this.ctx = kanvasAtauCtx.getContext('2d');
+  constructor(elemenKanvas, opsi = {}) {
+    if (
+      typeof CanvasRenderingContext2D !== 'undefined' &&
+      elemenKanvas instanceof CanvasRenderingContext2D
+    ) {
+      this.#ctx = elemenKanvas;
+      this.#kanvas = elemenKanvas.canvas;
+    } else if (elemenKanvas && typeof elemenKanvas.getContext === 'function') {
+      this.#kanvas = elemenKanvas;
+      this.#ctx = elemenKanvas.getContext('2d');
     } else {
-      throw new Error('RendererKanvas membutuhkan elemen <canvas> atau CanvasRenderingContext2D yang valid.');
+      throw new Error(
+        'RendererKanvas membutuhkan elemen <canvas> atau CanvasRenderingContext2D yang valid.',
+      );
     }
 
-    this.lebar = 800;
-    this.tinggi = 800;
-    this.dpr = 1;
+    this.#autoResize = opsi.autoResize !== false;
+    this.#modeDebug = opsi.modeDebug === true;
+    this.#urlPetaSatelit =
+      opsi.urlPetaSatelit || opsi.srcPetaSatelit || URL_PETA_SATELIT_DEFAULT;
 
-    this._pernahRender = false;
-    this._terakhirDaftarLajur = [];
-    this._terakhirDaftarKendaraan = [];
+    this.#gambarSatelit = null;
+    this.#statusGambarLatar = STATUS_GAMBAR.MEMUAT;
 
-    this._onResize = () => {
-      this.resize();
-      if (this._pernahRender) {
-        this.render(this._terakhirDaftarLajur, this._terakhirDaftarKendaraan);
-      }
+    this.#lebarTampil = DIMENSI_KANVAS.LEBAR;
+    this.#tinggiTampil = DIMENSI_KANVAS.TINGGI;
+    this.#dpr = 1;
+    this.#skalaTampil = 1;
+
+    this.#pernahRender = false;
+    this.#stateTerakhir = null;
+    this.#resizeObserver = null;
+
+    this.#onResizeHandler = () => {
+      this.sesuaikanUkuran();
+      this.#renderUlangJikaAdaState();
     };
 
-    this.resize();
+    this.sesuaikanUkuran();
+    this.#pasangListenerUkuran();
+    this.#muatGambarSatelit();
+  }
 
-    if (autoResize && typeof window !== 'undefined') {
-      window.addEventListener('resize', this._onResize);
-    }
+  // ==================== GETTER PUBLIK ====================
+
+  get kanvas() {
+    return this.#kanvas;
+  }
+
+  get ctx() {
+    return this.#ctx;
+  }
+
+  get modeDebug() {
+    return this.#modeDebug;
+  }
+
+  get statusGambarLatar() {
+    return this.#statusGambarLatar;
+  }
+
+  get dimensiLogis() {
+    return DIMENSI_KANVAS;
+  }
+
+  get skalaTampil() {
+    return this.#skalaTampil;
+  }
+
+  get dpr() {
+    return this.#dpr;
+  }
+
+  // ==================== KONTROL DEBUG, UKURAN & SIKLUS HIDUP ====================
+
+  /**
+   * Mengaktifkan atau menonaktifkan mode debug (15 kurva Bezier & 4 zona sensor SMP).
+   *
+   * @param {boolean} aktif
+   * @returns {boolean}
+   */
+  aturModeDebug(aktif) {
+    this.#modeDebug = Boolean(aktif);
+    this.#renderUlangJikaAdaState();
+    return this.#modeDebug;
   }
 
   /**
-   * Mengatur ulang resolusi kanvas agar memenuhi layar secara penuh dan tajam sesuai devicePixelRatio.
+   * Membalik status mode debug saat ini.
    *
-   * @param {number} [lebar] - Opsional lebar CSS px (default: window.innerWidth).
-   * @param {number} [tinggi] - Opsional tinggi CSS px (default: window.innerHeight).
+   * @returns {boolean}
+   */
+  toggleDebug() {
+    return this.aturModeDebug(!this.#modeDebug);
+  }
+
+  /**
+   * Menyesuaikan ukuran tampilan kanvas terhadap kontainer secara responsif (rasio 16:9)
+   * sambil mempertahankan resolusi internal HiDPI (devicePixelRatio) untuk koordinat logis 1600 x 900.
+   *
+   * @param {number} [lebarTarget]
+   * @param {number} [tinggiTarget]
+   * @returns {{ lebar: number, tinggi: number, dpr: number, skala: number }}
+   */
+  sesuaikanUkuran(lebarTarget, tinggiTarget) {
+    const rasioLogis = DIMENSI_KANVAS.LEBAR / DIMENSI_KANVAS.TINGGI;
+    const kontainer = this.#kanvas.parentElement;
+
+    let lebarWadah =
+      typeof lebarTarget === 'number' && lebarTarget > 0 ? lebarTarget : 0;
+    let tinggiWadah =
+      typeof tinggiTarget === 'number' && tinggiTarget > 0 ? tinggiTarget : 0;
+
+    if ((lebarWadah <= 0 || tinggiWadah <= 0) && kontainer) {
+      const rect = kontainer.getBoundingClientRect();
+      if (lebarWadah <= 0) {
+        lebarWadah = rect.width || kontainer.clientWidth || 0;
+      }
+      if (tinggiWadah <= 0) {
+        tinggiWadah = rect.height || kontainer.clientHeight || 0;
+      }
+    }
+
+    if (lebarWadah <= 0) {
+      lebarWadah =
+        typeof window !== 'undefined' && window.innerWidth > 0
+          ? window.innerWidth
+          : DIMENSI_KANVAS.LEBAR;
+    }
+
+    if (tinggiWadah <= 0) {
+      tinggiWadah = lebarWadah / rasioLogis;
+    }
+
+    let lebarTampil = lebarWadah;
+    let tinggiTampil = lebarWadah / rasioLogis;
+
+    if (tinggiTampil > tinggiWadah) {
+      tinggiTampil = tinggiWadah;
+      lebarTampil = tinggiWadah * rasioLogis;
+    }
+
+    lebarTampil = Math.max(320, Math.round(lebarTampil));
+    tinggiTampil = Math.max(180, Math.round(tinggiTampil));
+
+    const dpr =
+      typeof window !== 'undefined'
+        ? Math.max(1, Math.min(3, window.devicePixelRatio || 1))
+        : 1;
+
+    this.#lebarTampil = lebarTampil;
+    this.#tinggiTampil = tinggiTampil;
+    this.#dpr = dpr;
+    this.#skalaTampil = lebarTampil / DIMENSI_KANVAS.LEBAR;
+
+    const lebarBuffer = Math.round(lebarTampil * dpr);
+    const tinggiBuffer = Math.round(tinggiTampil * dpr);
+
+    if (this.#kanvas.width !== lebarBuffer) {
+      this.#kanvas.width = lebarBuffer;
+    }
+    if (this.#kanvas.height !== tinggiBuffer) {
+      this.#kanvas.height = tinggiBuffer;
+    }
+
+    this.#kanvas.style.width = '100%';
+    this.#kanvas.style.height = '100%';
+    this.#kanvas.style.display = 'block';
+
+    return {
+      lebar: this.#lebarTampil,
+      tinggi: this.#tinggiTampil,
+      dpr: this.#dpr,
+      skala: this.#skalaTampil,
+    };
+  }
+
+  /**
+   * Alias kompatibilitas untuk sesuaikanUkuran(lebar, tinggi).
+   *
+   * @param {number} [lebar]
+   * @param {number} [tinggi]
    */
   resize(lebar, tinggi) {
-    const targetLebar =
-      typeof lebar === 'number' && lebar > 0
-        ? lebar
-        : typeof window !== 'undefined'
-          ? window.innerWidth
-          : this.kanvas.width || 800;
-
-    const targetTinggi =
-      typeof tinggi === 'number' && tinggi > 0
-        ? tinggi
-        : typeof window !== 'undefined'
-          ? window.innerHeight
-          : this.kanvas.height || 800;
-
-    const dpr = typeof window !== 'undefined' ? Math.max(1, window.devicePixelRatio || 1) : 1;
-
-    this.lebar = targetLebar;
-    this.tinggi = targetTinggi;
-    this.dpr = dpr;
-
-    this.kanvas.width = Math.round(targetLebar * dpr);
-    this.kanvas.height = Math.round(targetTinggi * dpr);
-    this.kanvas.style.width = `${targetLebar}px`;
-    this.kanvas.style.height = `${targetTinggi}px`;
-    this.kanvas.style.display = 'block';
+    return this.sesuaikanUkuran(lebar, tinggi);
   }
 
   /**
-   * Melepas event listener resize bila instance tidak lagi digunakan.
+   * Mengonversi koordinat pointer layar (clientX, clientY) ke koordinat logis 1600 x 900 px.
+   *
+   * @param {number} clientX
+   * @param {number} clientY
+   * @returns {{ x: number, y: number }}
+   */
+  konversiKoordinatLayarKeLogis(clientX, clientY) {
+    const rect = this.#kanvas.getBoundingClientRect();
+    const lebar = rect.width || this.#lebarTampil || DIMENSI_KANVAS.LEBAR;
+    const tinggi = rect.height || this.#tinggiTampil || DIMENSI_KANVAS.TINGGI;
+
+    return {
+      x: ((clientX - rect.left) / lebar) * DIMENSI_KANVAS.LEBAR,
+      y: ((clientY - rect.top) / tinggi) * DIMENSI_KANVAS.TINGGI,
+    };
+  }
+
+  /**
+   * Melepas seluruh listener dan observer saat renderer tidak lagi digunakan.
+   */
+  hancurkan() {
+    if (typeof window !== 'undefined' && this.#onResizeHandler) {
+      window.removeEventListener('resize', this.#onResizeHandler);
+    }
+    if (this.#resizeObserver) {
+      this.#resizeObserver.disconnect();
+      this.#resizeObserver = null;
+    }
+    this.#stateTerakhir = null;
+  }
+
+  /**
+   * Alias kompatibilitas untuk hancurkan().
    */
   destroy() {
-    if (typeof window !== 'undefined') {
-      window.removeEventListener('resize', this._onResize);
-    }
+    this.hancurkan();
   }
 
-  /**
-   * Mengembalikan batas area pandang saat ini dalam sistem koordinat logis (pusat persimpangan di 400, 400).
-   * @returns {{ kiri: number, kanan: number, atas: number, bawah: number, lebar: number, tinggi: number, offsetX: number, offsetY: number }}
-   */
-  getBatasDunia() {
-    const { PUSAT } = RendererKanvas.DIMENSI;
-    const offsetX = this.lebar / 2 - PUSAT;
-    const offsetY = this.tinggi / 2 - PUSAT;
-
-    return {
-      kiri: -offsetX,
-      kanan: this.lebar - offsetX,
-      atas: -offsetY,
-      bawah: this.tinggi - offsetY,
-      lebar: this.lebar,
-      tinggi: this.tinggi,
-      offsetX,
-      offsetY,
-    };
-  }
+  // ==================== PIPELINE RENDER 5 LAPISAN ====================
 
   /**
-   * Mengembalikan batas logis area pandang dalam koordinat dunia (tanpa translasi tengah layar).
-   * @returns {{ kiri: number, kanan: number, atas: number, bawah: number }}
-   */
-  getBatasLogis() {
-    return {
-      kiri: -this.offsetX,
-      kanan: this.lebar - this.offsetX,
-      atas: -this.offsetY,
-      bawah: this.tinggi - this.offsetY,
-    };
-  }
-
-  /**
-   * Alias instance untuk mengambil koordinat sub-lajur ('KIRI' atau 'KANAN').
-   */
-  getKoordinatSubLajur(idLajur, baris = 'KIRI', tipe = 'MASUK') {
-    return RendererKanvas.getKoordinatSubLajur(idLajur, baris, tipe);
-  }
-
-  /**
-   * Alias instance untuk menyusun objek { x, y, arah } kendaraan pada sub-lajur tertentu.
-   */
-  getPosisiKendaraan(idLajur, baris = 'KIRI', posisiSepanjangLajur = 0, tipe = 'MASUK') {
-    return RendererKanvas.getPosisiKendaraan(idLajur, baris, posisiSepanjangLajur, tipe);
-  }
-
-  /**
-   * Method render utama: menggambar latar rumput & gundukan organik penuh layar,
-   * bentangan jalan persimpangan, marka 2 sub-lajur, rumah & pohon, lampu SUMO,
-   * lalu setiap entitas kendaraan.
+   * Menggambar satu frame penuh ke kanvas logis 1600 x 900 px.
+   * Mendukung format v2.0 `render(stateSimulasi)` maupun kompatibilitas `render(statusLajur, kendaraan)`.
    *
-   * @param {Array<Object>|Object} [daftarLajur=[]]
-   * @param {Array<Object>} [daftarKendaraan=[]]
+   * @param {Object|Array|Map} stateSimulasi
+   * @param {Array<Object>|null} [daftarKendaraanOpsional=null]
    */
-  render(daftarLajur = [], daftarKendaraan = []) {
-    this._pernahRender = true;
-    this._terakhirDaftarLajur = daftarLajur;
-    this._terakhirDaftarKendaraan = daftarKendaraan;
+  render(stateSimulasi = {}, daftarKendaraanOpsional = null) {
+    const state = this.#normalisasiStateRender(stateSimulasi, daftarKendaraanOpsional);
+    this.#pernahRender = true;
+    this.#stateTerakhir = state;
 
-    const ctx = this.ctx;
-    const batas = this.getBatasDunia();
-    const petaLajur = this._normalisasiDaftarLajur(daftarLajur);
+    const ctx = this.#ctx;
+    const skalaX = this.#kanvas.width / DIMENSI_KANVAS.LEBAR;
+    const skalaY = this.#kanvas.height / DIMENSI_KANVAS.TINGGI;
 
     ctx.save();
-    // Reset transformasi ke skala DPR untuk rendering tajam di seluruh layar
-    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    ctx.clearRect(0, 0, this.lebar, this.tinggi);
+    ctx.setTransform(skalaX, 0, 0, skalaY, 0, 0);
+    ctx.clearRect(0, 0, DIMENSI_KANVAS.LEBAR, DIMENSI_KANVAS.TINGGI);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
 
-    // Posisikan titik pusat persimpangan (400, 400) tepat di tengah layar (lebar/2, tinggi/2)
-    ctx.translate(batas.offsetX, batas.offsetY);
+    // Lapisan 1: Foto Satelit HD Penuh (1600 x 900) atau fallback hijau natural
+    this.#gambarLapisanSatelitPenuh(ctx);
 
-    // 1. Latar rumput penuh layar + gundukan organik asimetris, aspal jalan, dan marka
-    this._gambarLatarRumput(ctx, batas);
-    this._gambarPersimpangan(ctx, batas);
-    this._gambarMarkaJalan(ctx, batas);
+    // Lapisan 2: Badan Jalan Hitam Pekat + Kereb Putih Tipis + Trotoar Abu-Abu (Tepi Luar)
+    this.#gambarLapisanAspalDanTrotoar(ctx);
 
-    // 2. Ornamen rumah minimalis dan kumpulan pohon bulat
-    this._gambarSemuaRumah(ctx, batas);
-    this._gambarSemuaPohon(ctx, batas);
+    // Lapisan 3: Median Tengah Jalan (Potongan Foto Satelit HD + Kereb Putih Tipis Saja)
+    this.#gambarLapisanMedianSatelit(ctx);
 
-    // 3. Lampu lalu lintas gaya SUMO & balon hitung mundur/Hold
-    this._gambarSemuaLampu(ctx, daftarLajur);
+    // Lapisan 4: Zebra Cross Memotong Median & Marka Jalan (Sub-Lajur Putus-Putus + Kuning Selatan)
+    this.#gambarMarkaPembagiArah(ctx);
+    this.#gambarMarkaPutusSubLajur(ctx);
+    this.#gambarZebraCross(ctx);
 
-    // 4. Entitas kendaraan (polimorfisme gambar(ctx)) dan balon status darurat
-    if (Array.isArray(daftarKendaraan)) {
-      for (const kendaraan of daftarKendaraan) {
-        if (kendaraan && typeof kendaraan.gambar === 'function') {
-          kendaraan.gambar(ctx);
-        }
-        if (kendaraan && kendaraan.sedangDiZonaPrioritas === true) {
-          this.#gambarBalonAmbulans(ctx, kendaraan, petaLajur);
-        }
+    // Lapisan 5: Batang Lampu SUMO (5 px) + Badge Hitung Mundur/HOLD, Kendaraan & Overlay Debug
+    this.#gambarSemuaSinyalSumo(ctx, state.petaLampu);
+    if (this.#modeDebug) {
+      this.#gambarZonaSensorDebug(ctx, state.petaLampu);
+    }
+    this.#gambarSemuaKendaraan(ctx, state.kendaraan, state.petaLampu);
+    if (this.#modeDebug) {
+      this.#gambarKurvaBezierDebug(ctx);
+      this.#gambarLabelDebugAtas(ctx, state.petaLampu);
+    }
+
+    ctx.restore();
+  }
+
+  // ==================== LAPISAN 1: FOTO SATELIT HD PENUH ====================
+
+  #apakahSatelitSiap() {
+    return (
+      this.#statusGambarLatar === STATUS_GAMBAR.SIAP &&
+      this.#gambarSatelit !== null &&
+      this.#gambarSatelit.complete &&
+      this.#gambarSatelit.naturalWidth > 0
+    );
+  }
+
+  #muatGambarSatelit() {
+    if (typeof Image === 'undefined') {
+      this.#statusGambarLatar = STATUS_GAMBAR.GAGAL;
+      return;
+    }
+
+    const img = new Image();
+    img.decoding = 'async';
+
+    img.onload = () => {
+      this.#gambarSatelit = img;
+      this.#statusGambarLatar = STATUS_GAMBAR.SIAP;
+      if (this.#pernahRender && this.#stateTerakhir) {
+        this.render(this.#stateTerakhir);
+      } else {
+        this.render({});
       }
-    }
-
-    ctx.restore();
-  }
-
-  /**
-   * Menggambar latar rumput hijau sage lembut memenuhi seluruh viewport
-   * serta gundukan hijau sage tua (#8bb09c) yang organik dan asimetris di keempat kuadran.
-   *
-   * @param {CanvasRenderingContext2D} ctx
-   * @param {Object} batas
-   */
-  _gambarLatarRumput(ctx, batas) {
-    const { KOTAK_MIN, KOTAK_MAKS } = RendererKanvas.DIMENSI;
-    const { RUMPUT, GUNDUKAN } = RendererKanvas.PALET;
-
-    // Latar rumput dasar penuh hingga seluruh tepi layar
-    ctx.fillStyle = RUMPUT;
-    ctx.fillRect(batas.kiri - 2, batas.atas - 2, batas.lebar + 4, batas.tinggi + 4);
-
-    // Ukuran ruang rumput dinamis pada masing-masing kuadran
-    const wKiri = Math.max(120, KOTAK_MIN - batas.kiri);
-    const wKanan = Math.max(120, batas.kanan - KOTAK_MAKS);
-    const hAtas = Math.max(120, KOTAK_MIN - batas.atas);
-    const hBawah = Math.max(120, batas.bawah - KOTAK_MAKS);
-
-    ctx.fillStyle = GUNDUKAN;
-
-    // 1. Kuadran Kiri Atas (NW): Punggung bukit landai melebar di sisi atas dengan lekukan S lembut
-    ctx.beginPath();
-    ctx.moveTo(batas.kiri - 2, batas.atas - 2);
-    ctx.lineTo(batas.kiri + wKiri * 0.76, batas.atas - 2);
-    ctx.bezierCurveTo(
-      batas.kiri + wKiri * 0.72,
-      batas.atas + hAtas * 0.28,
-      batas.kiri + wKiri * 0.50,
-      batas.atas + hAtas * 0.24,
-      batas.kiri + wKiri * 0.36,
-      batas.atas + hAtas * 0.44
-    );
-    ctx.bezierCurveTo(
-      batas.kiri + wKiri * 0.24,
-      batas.atas + hAtas * 0.62,
-      batas.kiri + wKiri * 0.14,
-      batas.atas + hAtas * 0.48,
-      batas.kiri - 2,
-      batas.atas + hAtas * 0.56
-    );
-    ctx.closePath();
-    ctx.fill();
-
-    // Bukit kecil terpisah lembut di sisi kiri jauh NW (muncul alami di layar lebar)
-    if (wKiri > 360) {
-      ctx.beginPath();
-      ctx.ellipse(
-        batas.kiri + wKiri * 0.18,
-        batas.atas + hAtas * 0.80,
-        Math.min(115, wKiri * 0.14),
-        Math.min(48, hAtas * 0.15),
-        -0.18,
-        0,
-        Math.PI * 2
-      );
-      ctx.fill();
-    }
-
-    // 2. Kuadran Kanan Atas (NE): Tanjung organik memanjang di sisi kanan, lebih ramping di sisi atas
-    ctx.beginPath();
-    ctx.moveTo(batas.kanan + 2, batas.atas - 2);
-    ctx.lineTo(batas.kanan - wKanan * 0.48, batas.atas - 2);
-    ctx.bezierCurveTo(
-      batas.kanan - wKanan * 0.44,
-      batas.atas + hAtas * 0.22,
-      batas.kanan - wKanan * 0.32,
-      batas.atas + hAtas * 0.36,
-      batas.kanan - wKanan * 0.26,
-      batas.atas + hAtas * 0.52
-    );
-    ctx.bezierCurveTo(
-      batas.kanan - wKanan * 0.20,
-      batas.atas + hAtas * 0.68,
-      batas.kanan - wKanan * 0.10,
-      batas.atas + hAtas * 0.72,
-      batas.kanan + 2,
-      batas.atas + hAtas * 0.80
-    );
-    ctx.closePath();
-    ctx.fill();
-
-    // Tambahan kontur melengkung landai di tepi atas tengah NE untuk layar lebar
-    if (wKanan > 360) {
-      ctx.beginPath();
-      ctx.moveTo(batas.kanan - wKanan * 0.74, batas.atas - 2);
-      ctx.bezierCurveTo(
-        batas.kanan - wKanan * 0.68,
-        batas.atas + hAtas * 0.24,
-        batas.kanan - wKanan * 0.52,
-        batas.atas + hAtas * 0.18,
-        batas.kanan - wKanan * 0.44,
-        batas.atas - 2
-      );
-      ctx.closePath();
-      ctx.fill();
-    }
-
-    // 3. Kuadran Kiri Bawah (SW): Dataran organik membulat asimetris menjorok dari sudut kiri-bawah
-    ctx.beginPath();
-    ctx.moveTo(batas.kiri - 2, batas.bawah + 2);
-    ctx.lineTo(batas.kiri + wKiri * 0.64, batas.bawah + 2);
-    ctx.bezierCurveTo(
-      batas.kiri + wKiri * 0.58,
-      batas.bawah - hBawah * 0.20,
-      batas.kiri + wKiri * 0.42,
-      batas.bawah - hBawah * 0.24,
-      batas.kiri + wKiri * 0.30,
-      batas.bawah - hBawah * 0.42
-    );
-    ctx.bezierCurveTo(
-      batas.kiri + wKiri * 0.18,
-      batas.bawah - hBawah * 0.60,
-      batas.kiri + wKiri * 0.12,
-      batas.bawah - hBawah * 0.70,
-      batas.kiri - 2,
-      batas.bawah - hBawah * 0.74
-    );
-    ctx.closePath();
-    ctx.fill();
-
-    // 4. Kuadran Kanan Bawah (SE): Kontur lembah bergelombang melebar di bawah, pendek di tepi kanan
-    ctx.beginPath();
-    ctx.moveTo(batas.kanan + 2, batas.bawah + 2);
-    ctx.lineTo(batas.kanan - wKanan * 0.80, batas.bawah + 2);
-    ctx.bezierCurveTo(
-      batas.kanan - wKanan * 0.74,
-      batas.bawah - hBawah * 0.24,
-      batas.kanan - wKanan * 0.56,
-      batas.bawah - hBawah * 0.16,
-      batas.kanan - wKanan * 0.40,
-      batas.bawah - hBawah * 0.34
-    );
-    ctx.bezierCurveTo(
-      batas.kanan - wKanan * 0.24,
-      batas.bawah - hBawah * 0.52,
-      batas.kanan - wKanan * 0.14,
-      batas.bawah - hBawah * 0.38,
-      batas.kanan + 2,
-      batas.bawah - hBawah * 0.48
-    );
-    ctx.closePath();
-    ctx.fill();
-
-    // Gundukan organik halus di sisi kanan atas SE untuk variasi layar lebar
-    if (wKanan > 360) {
-      ctx.beginPath();
-      ctx.ellipse(
-        batas.kanan - wKanan * 0.16,
-        batas.bawah - hBawah * 0.76,
-        Math.min(110, wKanan * 0.13),
-        Math.min(44, hBawah * 0.14),
-        0.22,
-        0,
-        Math.PI * 2
-      );
-      ctx.fill();
-    }
-  }
-
-  /**
-   * Menggambar badan jalan persimpangan 4 lengan simetris (lebar total 160 px)
-   * memanjang penuh sampai seluruh tepi layar dengan sudut tikungan membulat halus.
-   *
-   * @param {CanvasRenderingContext2D} ctx
-   * @param {Object} batas
-   */
-  _gambarPersimpangan(ctx, batas) {
-    const { KOTAK_MIN, KOTAK_MAKS, RADIUS_FILLET: R } = RendererKanvas.DIMENSI;
-    const { JALAN, TEPI_TROTOAR } = RendererKanvas.PALET;
-
-    const kiri = Math.min(batas.kiri - 6, KOTAK_MIN - R - 10);
-    const kanan = Math.max(batas.kanan + 6, KOTAK_MAKS + R + 10);
-    const atas = Math.min(batas.atas - 6, KOTAK_MIN - R - 10);
-    const bawah = Math.max(batas.bawah + 6, KOTAK_MAKS + R + 10);
-
-    const bangunPathJalan = () => {
-      ctx.beginPath();
-      ctx.moveTo(KOTAK_MIN, atas);
-      ctx.lineTo(KOTAK_MAKS, atas);
-
-      // Fillet Kanan-Atas -> lengan Timur
-      ctx.lineTo(KOTAK_MAKS, KOTAK_MIN - R);
-      ctx.arcTo(KOTAK_MAKS, KOTAK_MIN, KOTAK_MAKS + R, KOTAK_MIN, R);
-      ctx.lineTo(kanan, KOTAK_MIN);
-      ctx.lineTo(kanan, KOTAK_MAKS);
-
-      // Fillet Kanan-Bawah -> lengan Selatan
-      ctx.lineTo(KOTAK_MAKS + R, KOTAK_MAKS);
-      ctx.arcTo(KOTAK_MAKS, KOTAK_MAKS, KOTAK_MAKS, KOTAK_MAKS + R, R);
-      ctx.lineTo(KOTAK_MAKS, bawah);
-      ctx.lineTo(KOTAK_MIN, bawah);
-
-      // Fillet Kiri-Bawah -> lengan Barat
-      ctx.lineTo(KOTAK_MIN, KOTAK_MAKS + R);
-      ctx.arcTo(KOTAK_MIN, KOTAK_MAKS, KOTAK_MIN - R, KOTAK_MAKS, R);
-      ctx.lineTo(kiri, KOTAK_MAKS);
-      ctx.lineTo(kiri, KOTAK_MIN);
-
-      // Fillet Kiri-Atas -> lengan Utara
-      ctx.lineTo(KOTAK_MIN - R, KOTAK_MIN);
-      ctx.arcTo(KOTAK_MIN, KOTAK_MIN, KOTAK_MIN, KOTAK_MIN - R, R);
-      ctx.closePath();
     };
 
+    img.onerror = () => {
+      this.#gambarSatelit = null;
+      this.#statusGambarLatar = STATUS_GAMBAR.GAGAL;
+      if (this.#pernahRender && this.#stateTerakhir) {
+        this.render(this.#stateTerakhir);
+      } else {
+        this.render({});
+      }
+    };
+
+    this.#statusGambarLatar = STATUS_GAMBAR.MEMUAT;
+    img.src = this.#urlPetaSatelit;
+  }
+
+  #gambarLapisanSatelitPenuh(ctx) {
+    const { LEBAR, TINGGI } = DIMENSI_KANVAS;
+
+    if (this.#apakahSatelitSiap()) {
+      const img = this.#gambarSatelit;
+      const skala = Math.max(LEBAR / img.naturalWidth, TINGGI / img.naturalHeight);
+      const lebarGambar = img.naturalWidth * skala;
+      const tinggiGambar = img.naturalHeight * skala;
+      ctx.drawImage(img, (LEBAR - lebarGambar) / 2, (TINGGI - tinggiGambar) / 2, lebarGambar, tinggiGambar);
+      return;
+    }
+
+    const grad = ctx.createLinearGradient(0, 0, LEBAR, TINGGI);
+    grad.addColorStop(0, PALET_VISUAL.FALLBACK_HIJAU_ATAS);
+    grad.addColorStop(1, PALET_VISUAL.FALLBACK_HIJAU_BAWAH);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, LEBAR, TINGGI);
+  }
+
+  // ==================== LAPISAN 2: ASPAL PEKAT + KEREB PUTIH + TROTOAR ABU ====================
+
+  #gambarLapisanAspalDanTrotoar(ctx) {
+    const titikAspal = BENTUK_JALAN?.poligonAspal || BENTUK_JALAN?.poligonBadanJalan;
+    if (!Array.isArray(titikAspal) || titikAspal.length < 3) return;
+
     ctx.save();
-    bangunPathJalan();
-    ctx.strokeStyle = TEPI_TROTOAR;
-    ctx.lineWidth = 4;
-    ctx.lineJoin = 'round';
+    ctx.globalAlpha = 1.0;
+    ctx.lineJoin = 'miter';
+    ctx.miterLimit = UKURAN_VISUAL.MITER_LIMIT_TROTOAR;
+
+    this.#buatPathPoligon(ctx, titikAspal);
+
+    // 1. Stroke luar trotoar abu-abu (24 px -> 12 px di luar tepi aspal, menyisakan ~10 px setelah kereb 3.5 px)
+    ctx.strokeStyle = PALET_VISUAL.TROTOAR_ABU;
+    ctx.lineWidth = UKURAN_VISUAL.TEBAL_STROKE_TROTOAR_LUAR;
     ctx.stroke();
 
-    ctx.fillStyle = JALAN;
+    // 2. Stroke kereb putih tipis (3.5 px -> menyisakan 1.75 px menempel tepat di tepi luar aspal)
+    ctx.strokeStyle = PALET_VISUAL.KEREB_PUTIH;
+    ctx.lineWidth = UKURAN_VISUAL.TEBAL_STROKE_KEREB_LUAR;
+    ctx.stroke();
+
+    // 3. Isi aspal hitam pekat solid (#050505) memotong sisi dalam kedua stroke secara tajam
+    ctx.fillStyle = PALET_VISUAL.ASPAL_PEKAT;
     ctx.fill();
+
     ctx.restore();
   }
 
-  /**
-   * Menggambar marka jalan memanjang penuh hingga tepi layar:
-   * 1. Penanda zona sensor berupa garis putus-putus tipis HANYA di tepi samping (tanpa garis melintang pemotong jalan).
-   * 2. Garis pembatas tengah solid tipis pemisah arah berlawanan.
-   * 3. Garis putus-putus pemisah 2 sub-lajur sejajar (baris kiri & kanan) di setiap arah masuk maupun keluar.
-   *
-   * @param {CanvasRenderingContext2D} ctx
-   * @param {Object} batas
-   */
-  _gambarMarkaJalan(ctx, batas) {
-    const { PUSAT } = RendererKanvas.DIMENSI;
-    const { MARKA, SENSOR_TEPI } = RendererKanvas.PALET;
+  // ==================== LAPISAN 3: MEDIAN TENGAH (SATELIT ASLI + KEREB PUTIH TIPIS) ====================
+
+  #gambarLapisanMedianSatelit(ctx) {
+    const daftarMedian = Array.isArray(BENTUK_JALAN?.poligonMedian)
+      ? BENTUK_JALAN.poligonMedian
+      : [];
+    if (daftarMedian.length === 0) return;
+
+    const { LEBAR, TINGGI } = DIMENSI_KANVAS;
+    const satelitSiap = this.#apakahSatelitSiap();
+
+    for (let i = 0; i < daftarMedian.length; i += 1) {
+      const median = daftarMedian[i];
+      const titik = Array.isArray(median) ? median : median?.titik;
+      if (!Array.isArray(titik) || titik.length < 3) continue;
+
+      // 1. Klip area poligon/kapsul median lalu gambar ulang potongan foto satelit HD di dalamnya
+      ctx.save();
+      this.#buatPathPoligon(ctx, titik);
+      ctx.clip();
+
+      if (satelitSiap) {
+        ctx.drawImage(this.#gambarSatelit, 0, 0, LEBAR, TINGGI);
+      } else {
+        ctx.fillStyle = PALET_VISUAL.FALLBACK_TAMAN_MEDIAN;
+        ctx.fillRect(0, 0, LEBAR, TINGGI);
+      }
+      ctx.restore();
+
+      // 2. Kereb putih tipis (#f1f5f9, 1.8 px) saja di keliling median tanpa trotoar abu-abu
+      ctx.save();
+      this.#buatPathPoligon(ctx, titik);
+      ctx.strokeStyle = PALET_VISUAL.KEREB_PUTIH;
+      ctx.lineWidth = UKURAN_VISUAL.TEBAL_KEREB_MEDIAN;
+      ctx.lineJoin = 'miter';
+      ctx.miterLimit = UKURAN_VISUAL.MITER_LIMIT_TROTOAR;
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // ==================== LAPISAN 4: MARKA JALAN & ZEBRA CROSS MENEMBUS MEDIAN ====================
+
+  #gambarMarkaPembagiArah(ctx) {
+    const daftarGaris =
+      BENTUK_JALAN?.markaPembagiArah ||
+      BENTUK_JALAN?.markaJalan?.garisKuningTengah ||
+      [];
+    if (!Array.isArray(daftarGaris) || daftarGaris.length === 0) return;
 
     ctx.save();
-
-    // 1. Penanda zona sensor: HANYA garis putus-putus tipis di kedua tepi samping lajur masuk
-    // (tidak ada garis melintang yang memotong badan jalan di ujung depan maupun belakang zona sensor)
-    ctx.strokeStyle = SENSOR_TEPI;
-    ctx.lineWidth = 1.4;
-    ctx.setLineDash([6, 6]);
-    ctx.beginPath();
-
-    // UTARA (lajur masuk x ∈ [400, 480], zona sensor y ∈ [70, 310])
-    ctx.moveTo(405, 70);
-    ctx.lineTo(405, 308);
-    ctx.moveTo(475, 70);
-    ctx.lineTo(475, 308);
-
-    // SELATAN (lajur masuk x ∈ [320, 400], zona sensor y ∈ [490, 730])
-    ctx.moveTo(325, 492);
-    ctx.lineTo(325, 730);
-    ctx.moveTo(395, 492);
-    ctx.lineTo(395, 730);
-
-    // TIMUR (lajur masuk y ∈ [400, 480], zona sensor x ∈ [490, 730])
-    ctx.moveTo(492, 405);
-    ctx.lineTo(730, 405);
-    ctx.moveTo(492, 475);
-    ctx.lineTo(730, 475);
-
-    // BARAT (lajur masuk y ∈ [320, 400], zona sensor x ∈ [70, 310])
-    ctx.moveTo(70, 325);
-    ctx.lineTo(308, 325);
-    ctx.moveTo(70, 395);
-    ctx.lineTo(308, 395);
-    ctx.stroke();
-
-    // 2. Garis pembatas tengah solid tipis (memanjang hingga ujung tepi layar)
-    ctx.strokeStyle = MARKA;
-    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = PALET_VISUAL.MARKA_KUNING;
+    ctx.lineWidth = 3;
     ctx.lineCap = 'butt';
     ctx.setLineDash([]);
     ctx.beginPath();
-    // Utara & Selatan (sumbu x = 400)
-    ctx.moveTo(PUSAT, 310);
-    ctx.lineTo(PUSAT, batas.atas);
-    ctx.moveTo(PUSAT, 490);
-    ctx.lineTo(PUSAT, batas.bawah);
-    // Barat & Timur (sumbu y = 400)
-    ctx.moveTo(310, PUSAT);
-    ctx.lineTo(batas.kiri, PUSAT);
-    ctx.moveTo(490, PUSAT);
-    ctx.lineTo(batas.kanan, PUSAT);
-    ctx.stroke();
 
-    // 3. Marka garis putus-putus pemisah 2 sub-lajur sejajar (KIRI & KANAN) di tiap arah
-    // Ditarik keluar dari dekat mulut persimpangan hingga tepi layar agar ritme dash simetris
-    ctx.strokeStyle = MARKA;
-    ctx.lineWidth = 1.8;
-    ctx.setLineDash([12, 14]);
+    for (let i = 0; i < daftarGaris.length; i += 1) {
+      const g = daftarGaris[i];
+      if (!g) continue;
+      ctx.moveTo(g.x1, g.y1);
+      ctx.lineTo(g.x2, g.y2);
+    }
+
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  #gambarMarkaPutusSubLajur(ctx) {
+    const daftarGaris =
+      BENTUK_JALAN?.markaPutusSubLajur ||
+      BENTUK_JALAN?.markaJalan?.garisPutusPutus ||
+      [];
+    if (!Array.isArray(daftarGaris) || daftarGaris.length === 0) return;
+
+    ctx.save();
+    ctx.strokeStyle = PALET_VISUAL.MARKA_PUTUS_PUTIH;
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'butt';
+    ctx.setLineDash([12, 12]);
     ctx.beginPath();
 
-    // Lengan Utara: x = 360 (keluar: sub-lajur 340 & 380), x = 440 (masuk: sub-lajur 420 & 460)
-    ctx.moveTo(360, 304);
-    ctx.lineTo(360, batas.atas);
-    ctx.moveTo(440, 304);
-    ctx.lineTo(440, batas.atas);
+    for (let i = 0; i < daftarGaris.length; i += 1) {
+      const g = daftarGaris[i];
+      if (!g) continue;
+      ctx.moveTo(g.x1, g.y1);
+      ctx.lineTo(g.x2, g.y2);
+    }
 
-    // Lengan Selatan: x = 360 (masuk: sub-lajur 340 & 380), x = 440 (keluar: sub-lajur 420 & 460)
-    ctx.moveTo(360, 496);
-    ctx.lineTo(360, batas.bawah);
-    ctx.moveTo(440, 496);
-    ctx.lineTo(440, batas.bawah);
-
-    // Lengan Barat: y = 360 (masuk: sub-lajur 340 & 380), y = 440 (keluar: sub-lajur 420 & 460)
-    ctx.moveTo(304, 360);
-    ctx.lineTo(batas.kiri, 360);
-    ctx.moveTo(304, 440);
-    ctx.lineTo(batas.kiri, 440);
-
-    // Lengan Timur: y = 360 (keluar: sub-lajur 340 & 380), y = 440 (masuk: sub-lajur 420 & 460)
-    ctx.moveTo(496, 360);
-    ctx.lineTo(batas.kanan, 360);
-    ctx.moveTo(496, 440);
-    ctx.lineTo(batas.kanan, 440);
     ctx.stroke();
-
     ctx.restore();
   }
 
-  /**
-   * Memeriksa apakah sebuah objek ornamen aman dari aspal jalan dan balon waktu lampu.
-   * @param {number} x
-   * @param {number} y
-   * @param {number} margin
-   * @returns {boolean}
-   */
-  _apakahAmanUntukOrnamen(x, y, margin = 20) {
-    const { KOTAK_MIN, KOTAK_MAKS } = RendererKanvas.DIMENSI;
-    const jarakJalan = 10 + margin;
+  #gambarZebraCross(ctx) {
+    const grupZebra = BENTUK_JALAN?.zebraCross;
+    const pulauMedian = BENTUK_JALAN?.pulauMedian;
+    if (!grupZebra || typeof grupZebra !== 'object') return;
 
-    if (x > KOTAK_MIN - jarakJalan && x < KOTAK_MAKS + jarakJalan) return false;
-    if (y > KOTAK_MIN - jarakJalan && y < KOTAK_MAKS + jarakJalan) return false;
+    for (let i = 0; i < URUTAN_ROTASI.length; i += 1) {
+      const namaLengan = URUTAN_ROTASI[i];
+      const daftarZebra = grupZebra[namaLengan];
+      if (!Array.isArray(daftarZebra)) continue;
 
-    for (const zona of RendererKanvas.ZONA_BALON) {
-      if (
-        x + margin > zona.xMin &&
-        x - margin < zona.xMax &&
-        y + margin > zona.yMin &&
-        y - margin < zona.yMax
-      ) {
-        return false;
-      }
-    }
-    return true;
-  }
+      for (let j = 0; j < daftarZebra.length; j += 1) {
+        const z = daftarZebra[j];
+        if (!z) continue;
 
-  /**
-   * Menggambar seluruh rumah persegi minimalis yang berada dalam area pandang layar.
-   * @param {CanvasRenderingContext2D} ctx
-   * @param {Object} batas
-   */
-  _gambarSemuaRumah(ctx, batas) {
-    const pad = 45;
-    for (const rumah of RendererKanvas.DAFTAR_RUMAH) {
-      if (
-        rumah.x < batas.kiri - pad ||
-        rumah.x > batas.kanan + pad ||
-        rumah.y < batas.atas - pad ||
-        rumah.y > batas.bawah + pad
-      ) {
-        continue;
-      }
-      if (!this._apakahAmanUntukOrnamen(rumah.x, rumah.y, Math.max(rumah.w, rumah.h) / 2)) {
-        continue;
-      }
-      this._gambarRumah(ctx, rumah);
-    }
-  }
+        // Kotak batas zebra cross dalam koordinat kanvas (xMin, yMin, lebar, tinggi)
+        let xMinAbs, yMinAbs, tx, ty, rotasi = 0;
 
-  /**
-   * Menggambar satu unit rumah minimalis (dual-tone roof + drop shadow datar tipis).
-   * @param {CanvasRenderingContext2D} ctx
-   * @param {Object} rumah
-   */
-  _gambarRumah(ctx, { x, y, w, h, warna, teduh, orientasi }) {
-    const kiri = x - w / 2;
-    const atas = y - h / 2;
-    const radius = 5;
+        if (z.pusat && Number.isFinite(z.pusat.x) && Number.isFinite(z.pusat.y)) {
+          tx = z.pusat.x;
+          ty = z.pusat.y;
+          if (z.sudut) rotasi = z.sudut;
+          xMinAbs = z.pusat.x - z.lebar / 2;
+          yMinAbs = z.pusat.y - z.tinggi / 2;
+        } else if (Number.isFinite(z.x) && Number.isFinite(z.y)) {
+          tx = z.x;
+          ty = z.y;
+          if (z.sudut) {
+            tx += z.lebar / 2;
+            ty += z.tinggi / 2;
+            rotasi = z.sudut;
+          }
+          xMinAbs = z.x;
+          yMinAbs = z.y;
+        } else {
+          continue;
+        }
 
-    ctx.save();
+        ctx.save();
+        ctx.translate(tx, ty);
+        if (rotasi) ctx.rotate(rotasi);
 
-    // Drop shadow datar tipis ke kanan-bawah
-    ctx.fillStyle = RendererKanvas.PALET.BAYANGAN_DATAR;
-    this._buatPathPersegiMembulat(ctx, kiri + 4, atas + 5, w, h, radius);
-    ctx.fill();
+        const xMin = xMinAbs - tx;
+        const yMin = yMinAbs - ty;
 
-    // Bentuk utama rumah + klip atap dua nada
-    this._buatPathPersegiMembulat(ctx, kiri, atas, w, h, radius);
-    ctx.fillStyle = warna;
-    ctx.fill();
+        // Lapis 1 — Alas aspal hitam (#050505) menutup area bawah zebra cross
+        ctx.fillStyle = PALET_VISUAL.ASPAL_PEKAT;
+        ctx.fillRect(xMin, yMin, z.lebar, z.tinggi);
 
-    ctx.save();
-    ctx.clip();
+        // Lapis 2 — Garis kereb putih penutup potongan median (BARAT, TIMUR, UTARA)
+        const m = pulauMedian && pulauMedian[namaLengan];
+        if (m && !rotasi) {
+          const mxLeft = m.x - tx;
+          const mxRight = m.x + m.lebar - tx;
+          const myTop = m.y - ty;
+          const myBottom = m.y + m.tinggi - ty;
 
-    ctx.fillStyle = teduh;
-    if (orientasi === 'V') {
-      ctx.fillRect(x, atas, w / 2, h);
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
-      ctx.fillRect(x - 0.8, atas, 1.6, h);
-    } else {
-      ctx.fillRect(kiri, y, w, h / 2);
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
-      ctx.fillRect(kiri, y - 0.8, w, 1.6);
-    }
+          let iris = false;
+          if (namaLengan === 'UTARA') {
+            iris = yMin < myBottom && yMin + z.tinggi > myTop;
+          } else {
+            iris = xMin < mxRight && xMin + z.lebar > mxLeft;
+          }
 
-    ctx.restore();
-    ctx.restore();
-  }
+          if (iris) {
+            ctx.strokeStyle = PALET_VISUAL.KEREB_PUTIH;
+            ctx.lineWidth = 2;
+            ctx.lineCap = 'butt';
+            ctx.beginPath();
+            if (namaLengan === 'UTARA') {
+              ctx.moveTo(mxLeft, yMin);
+              ctx.lineTo(mxRight, yMin);
+              ctx.moveTo(mxLeft, yMin + z.tinggi);
+              ctx.lineTo(mxRight, yMin + z.tinggi);
+            } else {
+              ctx.moveTo(xMin, myTop);
+              ctx.lineTo(xMin, myBottom);
+              ctx.moveTo(xMin + z.lebar, myTop);
+              ctx.lineTo(xMin + z.lebar, myBottom);
+            }
+            ctx.stroke();
+          }
+        }
 
-  /**
-   * Menggambar seluruh kelompok pohon bulat bertumpuk yang berada dalam area pandang layar.
-   * @param {CanvasRenderingContext2D} ctx
-   * @param {Object} batas
-   */
-  _gambarSemuaPohon(ctx, batas) {
-    const { BAYANGAN_POHON } = RendererKanvas.PALET;
-    const pad = 45;
-
-    const kelompokTerlihat = [];
-    for (const kelompok of RendererKanvas.KELOMPOK_POHON) {
-      const valid = kelompok.filter(
-        (kanopi) =>
-          kanopi.x >= batas.kiri - pad &&
-          kanopi.x <= batas.kanan + pad &&
-          kanopi.y >= batas.atas - pad &&
-          kanopi.y <= batas.bawah + pad &&
-          this._apakahAmanUntukOrnamen(kanopi.x, kanopi.y, kanopi.r)
-      );
-      if (valid.length > 0) {
-        kelompokTerlihat.push(valid);
-      }
-    }
-
-    ctx.save();
-
-    // Pass 1: Bayangan bulat lembut
-    ctx.fillStyle = BAYANGAN_POHON;
-    for (const kelompok of kelompokTerlihat) {
-      for (const kanopi of kelompok) {
-        ctx.beginPath();
-        ctx.arc(kanopi.x + 3.5, kanopi.y + 4.5, kanopi.r, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-
-    // Pass 2: Kanopi bulat bertumpuk + sorotan datar tipis
-    for (const kelompok of kelompokTerlihat) {
-      for (const kanopi of kelompok) {
-        ctx.fillStyle = kanopi.warna;
-        ctx.beginPath();
-        ctx.arc(kanopi.x, kanopi.y, kanopi.r, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
-        ctx.beginPath();
-        ctx.arc(
-          kanopi.x - kanopi.r * 0.22,
-          kanopi.y - kanopi.r * 0.22,
-          kanopi.r * 0.48,
-          0,
-          Math.PI * 2
+        // Lapis 3 — Bilah putih zebra cross di terdepan
+        ctx.fillStyle = PALET_VISUAL.ZEBRA_PUTIH;
+        this.#gambarBilahZebraSumo(
+          ctx,
+          xMin,
+          yMin,
+          z.lebar,
+          z.tinggi,
+          z.orientasi,
         );
-        ctx.fill();
+
+        ctx.restore();
       }
     }
-
-    ctx.restore();
   }
 
   /**
-   * Menggambar sinyal lalu lintas gaya SUMO untuk keempat lengan persimpangan.
-   * @param {CanvasRenderingContext2D} ctx
-   * @param {Array<Object>|Object} daftarLajur
+   * Menggambar bilah-bilah putih zebra cross gaya SUMO dengan lebar 3.5 px
+   * dan jarak antar bilah 3.5 px, terpusat simetris selebar mulut lengan
+   * sehingga melintas utuh memotong ujung kapsul median.
    */
-  _gambarSemuaLampu(ctx, daftarLajur) {
-    const petaLajur = this._normalisasiDaftarLajur(daftarLajur);
+  #gambarBilahZebraSumo(ctx, x, y, lebar, tinggi, orientasi) {
+    const tebalBilah = UKURAN_VISUAL.LEBAR_BILAH_ZEBRA;
+    const jarakBilah = UKURAN_VISUAL.JARAK_BILAH_ZEBRA;
+    const langkah = tebalBilah + jarakBilah;
 
-    for (const idLajur of RendererKanvas.URUTAN_LAJUR) {
-      const dataLajur = petaLajur.get(idLajur) ?? {
-        id: idLajur,
+    if (orientasi === 'HORIZONTAL') {
+      const jumlahBilah = Math.max(2, Math.floor((tinggi + jarakBilah) / langkah));
+      const totalRentang = jumlahBilah * tebalBilah + (jumlahBilah - 1) * jarakBilah;
+      const offsetY = y + (tinggi - totalRentang) / 2;
+
+      for (let k = 0; k < jumlahBilah; k += 1) {
+        ctx.fillRect(x, offsetY + k * langkah, lebar, tebalBilah);
+      }
+    } else {
+      const jumlahBilah = Math.max(2, Math.floor((lebar + jarakBilah) / langkah));
+      const totalRentang = jumlahBilah * tebalBilah + (jumlahBilah - 1) * jarakBilah;
+      const offsetX = x + (lebar - totalRentang) / 2;
+
+      for (let k = 0; k < jumlahBilah; k += 1) {
+        ctx.fillRect(offsetX + k * langkah, y, tebalBilah, tinggi);
+      }
+    }
+  }
+
+  // ==================== LAPISAN 5: BATANG LAMPU SUMO (5 PX) & KENDARAAN ====================
+
+  #gambarSemuaSinyalSumo(ctx, petaLampu) {
+    for (let i = 0; i < URUTAN_ROTASI.length; i += 1) {
+      const namaLengan = URUTAN_ROTASI[i];
+      const dataLampu = petaLampu.get(namaLengan) || {
+        jalur: namaLengan,
         status: 'MERAH',
         sisaWaktu: 0,
         isHold: false,
       };
-      this._gambarLampuLajur(ctx, idLajur, dataLajur);
+      this.#gambarSinyalSatuLengan(ctx, namaLengan, dataLampu);
     }
   }
 
-  /**
-   * Menormalisasi input `daftarLajur` (Array, Map, atau Object berindeks ID lajur).
-   * @param {Array<Object>|Object} daftarLajur
-   * @returns {Map<string, {id: string, status: string, sisaWaktu: number|null, isHold: boolean}>}
-   */
-  _normalisasiDaftarLajur(daftarLajur) {
-    const hasil = new Map();
+  #gambarSinyalSatuLengan(ctx, namaLengan, dataLampu) {
+    const geometri = GEOMETRI_LENGAN[namaLengan];
+    const konfigSinyal = geometri?.batangSinyal || geometri?.sinyalSumo;
+    if (!konfigSinyal) return;
 
-    const simpanEntry = (item, fallbackId) => {
-      if (typeof item === 'string') {
-        const statusStr = item.toUpperCase();
-        const isHold = statusStr === 'HOLD' || statusStr === 'EMERGENCY_HOLD';
-        hasil.set(fallbackId, {
-          id: fallbackId,
-          status: isHold ? 'HIJAU' : statusStr,
-          sisaWaktu: isHold ? 0 : null,
-          isHold,
-        });
-        return;
-      }
-
-      if (!item || typeof item !== 'object') return;
-
-      const id = String(
-        item.id ?? item.jalur ?? item.idJalur ?? item.nama ?? fallbackId ?? ''
-      ).toUpperCase();
-      if (!RendererKanvas.KONFIG_SINYAL[id]) return;
-
-      const rawStatus = String(
-        item.statusLampu ?? item.status ?? item.fase ?? item.lampu ?? 'MERAH'
-      ).toUpperCase();
-
-      const rawSisa = item.sisaWaktu ?? item.waktuTersisa ?? item.sisaDetik ?? item.timer;
-      const sisaWaktu = typeof rawSisa === 'number' && Number.isFinite(rawSisa) ? rawSisa : null;
-
-      const eksplisitHold = item.isHold ?? item.modeHold ?? item.emergencyHold ?? item.isEmergencyHold;
-      const isHold =
-        rawStatus === 'HOLD' ||
-        rawStatus === 'EMERGENCY_HOLD' ||
-        eksplisitHold === true ||
-        (rawStatus === 'HIJAU' && (sisaWaktu === null || (sisaWaktu <= 0 && eksplisitHold !== false)));
-
-      const status =
-        rawStatus === 'HOLD' || rawStatus === 'EMERGENCY_HOLD' ? 'HIJAU' : rawStatus;
-
-      hasil.set(id, { id, status, sisaWaktu, isHold });
-    };
-
-    if (Array.isArray(daftarLajur)) {
-      daftarLajur.forEach((item, idx) => {
-        simpanEntry(item, RendererKanvas.URUTAN_LAJUR[idx]);
-      });
-    } else if (daftarLajur instanceof Map) {
-      for (const [kunci, nilai] of daftarLajur.entries()) {
-        simpanEntry(nilai, String(kunci).toUpperCase());
-      }
-    } else if (daftarLajur && typeof daftarLajur === 'object') {
-      for (const [kunci, nilai] of Object.entries(daftarLajur)) {
-        simpanEntry(nilai, String(kunci).toUpperCase());
-      }
-    }
-
-    return hasil;
-  }
-
-  /**
-   * Menggambar batang lampu SUMO (MERAH, KUNING, HIJAU, HOLD) untuk satu lengan.
-   * @param {CanvasRenderingContext2D} ctx
-   * @param {string} idLajur
-   * @param {{status: string, sisaWaktu: number|null, isHold: boolean}} dataLajur
-   */
-  _gambarLampuLajur(ctx, idLajur, dataLajur) {
-    const konfig = RendererKanvas.KONFIG_SINYAL[idLajur];
-    if (!konfig) return;
-
-    const { status, sisaWaktu, isHold } = dataLajur;
-    const { LAMPU } = RendererKanvas.PALET;
+    const { status, sisaWaktu, isHold } = dataLampu;
+    const { LAMPU } = PALET_VISUAL;
 
     let gaya = LAMPU.MERAH;
-    let segmen = konfig.tertutup;
-    let tampilkanBalon = false;
+    let segmen = konfigSinyal.tertutup;
+    let tampilkanBadge = false;
 
     if (status === 'HIJAU') {
       gaya = LAMPU.HIJAU;
-      segmen = konfig.terbuka;
-      tampilkanBalon = true;
+      segmen = konfigSinyal.terbuka;
+      tampilkanBadge = true;
     } else if (status === 'KUNING') {
       gaya = LAMPU.KUNING;
-      segmen = konfig.tertutup;
+      segmen = konfigSinyal.tertutup;
     } else {
       gaya = LAMPU.MERAH;
-      segmen = konfig.tertutup;
+      segmen = konfigSinyal.tertutup;
     }
 
-    // Batang lampu menyala dengan efek glow lembut
+    if (!segmen) return;
+
+    const sekarangMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const pulsaHold = isHold ? 0.5 + 0.5 * Math.sin(sekarangMs / 135) : 0;
+
     ctx.save();
-    ctx.lineCap = 'round';
+    ctx.lineCap = 'butt';
+
+    // Lapisan casing tipis gelap di bawah batang sinyal agar warna tetap tegas di atas kereb/trotoar
+    ctx.strokeStyle = 'rgba(5, 5, 5, 0.90)';
+    ctx.lineWidth = UKURAN_VISUAL.TEBAL_BATANG_SINYAL + 1.8;
+    ctx.beginPath();
+    ctx.moveTo(segmen.x1, segmen.y1);
+    ctx.lineTo(segmen.x2, segmen.y2);
+    ctx.stroke();
+
+    // Batang sinyal utama gaya SUMO tepat 5 px dengan glow menyala
     ctx.strokeStyle = gaya.warna;
-    ctx.lineWidth = 6;
-    ctx.shadowColor = gaya.glow;
-    ctx.shadowBlur = 12;
-    ctx.shadowOffsetX = 0;
-    ctx.shadowOffsetY = 0;
-
+    ctx.lineWidth = UKURAN_VISUAL.TEBAL_BATANG_SINYAL;
+    ctx.shadowColor = isHold
+      ? `rgba(239, 68, 68, ${(0.6 + pulsaHold * 0.35).toFixed(2)})`
+      : gaya.glow;
+    ctx.shadowBlur = isHold ? 13 + pulsaHold * 9 : 10;
     ctx.beginPath();
     ctx.moveTo(segmen.x1, segmen.y1);
     ctx.lineTo(segmen.x2, segmen.y2);
     ctx.stroke();
 
-    // Inti cahaya halus di tengah batang
+    // Inti cahaya halus di sumbu tengah batang sinyal
     ctx.shadowBlur = 0;
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.32)';
-    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = gaya.inti;
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(segmen.x1, segmen.y1);
     ctx.lineTo(segmen.x2, segmen.y2);
     ctx.stroke();
+
     ctx.restore();
 
-    // Balon hitung mundur hijau atau "Hold" hanya saat HIJAU terbuka
-    if (tampilkanBalon) {
-      const label = isHold ? 'Hold' : `${Math.max(0, sisaWaktu ?? 0).toFixed(2)}s`;
-      this._gambarBalonWaktu(ctx, konfig.balon, label, isHold);
+    // Badge hitung mundur sisa detik lampu hijau atau label 'HOLD' saat ambulans aktif
+    if (tampilkanBadge && konfigSinyal.balon) {
+      const teks = isHold ? 'HOLD' : `${Math.max(0, sisaWaktu ?? 0).toFixed(1)}s`;
+      this.#gambarBadgeSinyal(ctx, konfigSinyal.balon, teks, isHold, pulsaHold);
     }
   }
 
-  /**
-   * Menggambar balon indikator hijau dengan ekor segitiga menunjuk ke garis hijau
-   * dan teks putih tebal tabular-nums (`X.XXs`) atau `"Hold"`.
-   *
-   * @param {CanvasRenderingContext2D} ctx
-   * @param {{x: number, y: number, arahEkor: 'KIRI'|'KANAN'|'ATAS'|'BAWAH'}} jangkar
-   * @param {string} teks
-   * @param {boolean} isHold
-   */
-  _gambarBalonWaktu(ctx, jangkar, teks, isHold) {
-    const warnaBalon = RendererKanvas.PALET.LAMPU.HIJAU.warna;
-    const tinggiBalon = 28;
+  #gambarBadgeSinyal(ctx, jangkar, teks, isHold, pulsaHold) {
+    const tinggiBadge = 28;
     const radius = 8;
-    const jarakDariBatang = 8;
+    const jarakDariBatang = 9;
     const panjangEkor = 7;
     const setengahAlasEkor = 5.5;
 
     ctx.save();
 
     ctx.font = isHold
-      ? '700 13px system-ui, -apple-system, "Segoe UI", sans-serif'
+      ? '800 12.5px system-ui, -apple-system, "Segoe UI", sans-serif'
       : '700 13px "SFMono-Regular", ui-monospace, Menlo, Consolas, monospace';
 
     const lebarTeks = ctx.measureText(teks).width;
-    const lebarBalon = Math.max(60, Math.ceil(lebarTeks + 20));
+    const lebarBadge = Math.max(isHold ? 66 : 58, Math.ceil(lebarTeks + 22));
 
     let boxX = 0;
     let boxY = 0;
@@ -1265,32 +820,32 @@ export class RendererKanvas {
     let alas2Y = 0;
 
     switch (jangkar.arahEkor) {
-      case 'KIRI': // Lengan UTARA -> balon di kanan bahu jalan
+      case 'KIRI': // UTARA -> badge di sisi kanan bahu jalan
         ujungX = jangkar.x + jarakDariBatang;
         ujungY = jangkar.y;
         boxX = ujungX + panjangEkor;
-        boxY = jangkar.y - tinggiBalon / 2;
+        boxY = jangkar.y - tinggiBadge / 2;
         alas1X = boxX + 1;
         alas1Y = jangkar.y - setengahAlasEkor;
         alas2X = boxX + 1;
         alas2Y = jangkar.y + setengahAlasEkor;
         break;
 
-      case 'KANAN': // Lengan SELATAN -> balon di kiri bahu jalan
+      case 'KANAN': // SELATAN -> badge di sisi kiri bahu jalan (aturan lajur kiri Indonesia)
         ujungX = jangkar.x - jarakDariBatang;
         ujungY = jangkar.y;
-        boxX = ujungX - panjangEkor - lebarBalon;
-        boxY = jangkar.y - tinggiBalon / 2;
-        alas1X = boxX + lebarBalon - 1;
+        boxX = ujungX - panjangEkor - lebarBadge;
+        boxY = jangkar.y - tinggiBadge / 2;
+        alas1X = boxX + lebarBadge - 1;
         alas1Y = jangkar.y - setengahAlasEkor;
-        alas2X = boxX + lebarBalon - 1;
+        alas2X = boxX + lebarBadge - 1;
         alas2Y = jangkar.y + setengahAlasEkor;
         break;
 
-      case 'ATAS': // Lengan TIMUR -> balon di bahu rumput bawah
+      case 'ATAS': // TIMUR -> badge di bahu bawah
         ujungX = jangkar.x;
         ujungY = jangkar.y + jarakDariBatang;
-        boxX = jangkar.x - lebarBalon / 2;
+        boxX = jangkar.x - lebarBadge / 2;
         boxY = ujungY + panjangEkor;
         alas1X = jangkar.x - setengahAlasEkor;
         alas1Y = boxY + 1;
@@ -1298,31 +853,43 @@ export class RendererKanvas {
         alas2Y = boxY + 1;
         break;
 
-      case 'BAWAH': // Lengan BARAT -> balon di bahu rumput atas
+      case 'BAWAH': // BARAT -> badge di bahu atas
       default:
         ujungX = jangkar.x;
         ujungY = jangkar.y - jarakDariBatang;
-        boxX = jangkar.x - lebarBalon / 2;
-        boxY = ujungY - panjangEkor - tinggiBalon;
+        boxX = jangkar.x - lebarBadge / 2;
+        boxY = ujungY - panjangEkor - tinggiBadge;
         alas1X = jangkar.x - setengahAlasEkor;
-        alas1Y = boxY + tinggiBalon - 1;
+        alas1Y = boxY + tinggiBadge - 1;
         alas2X = jangkar.x + setengahAlasEkor;
-        alas2Y = boxY + tinggiBalon - 1;
+        alas2Y = boxY + tinggiBadge - 1;
         break;
     }
 
-    ctx.fillStyle = warnaBalon;
-    ctx.shadowColor = 'rgba(32, 62, 44, 0.22)';
-    ctx.shadowBlur = 7;
+    const warnaLatar = isHold
+      ? pulsaHold > 0.45
+        ? '#dc2626'
+        : '#f59e0b'
+      : '#16a34a';
+
+    ctx.fillStyle = warnaLatar;
+    ctx.shadowColor = isHold ? 'rgba(220, 38, 38, 0.50)' : 'rgba(5, 5, 5, 0.55)';
+    ctx.shadowBlur = isHold ? 12 : 8;
     ctx.shadowOffsetX = 0;
     ctx.shadowOffsetY = 2;
 
-    this._buatPathPersegiMembulat(ctx, boxX, boxY, lebarBalon, tinggiBalon, radius);
+    this.#buatPathPersegiMembulat(ctx, boxX, boxY, lebarBadge, tinggiBadge, radius);
     ctx.fill();
 
-    // Ekor segitiga menyatu tanpa garis sambungan
-    ctx.shadowColor = 'transparent';
     ctx.shadowBlur = 0;
+    ctx.shadowColor = 'transparent';
+    ctx.strokeStyle = isHold
+      ? `rgba(255, 255, 255, ${(0.78 + pulsaHold * 0.22).toFixed(2)})`
+      : 'rgba(255, 255, 255, 0.88)';
+    ctx.lineWidth = isHold ? 2 : 1.5;
+    ctx.stroke();
+
+    ctx.fillStyle = warnaLatar;
     ctx.beginPath();
     ctx.moveTo(ujungX, ujungY);
     ctx.lineTo(alas1X, alas1Y);
@@ -1333,87 +900,426 @@ export class RendererKanvas {
     ctx.fillStyle = '#ffffff';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(teks, boxX + lebarBalon / 2, boxY + tinggiBalon / 2 + 0.5);
+    ctx.fillText(teks, boxX + lebarBadge / 2, boxY + tinggiBadge / 2 + 0.5);
 
     ctx.restore();
   }
 
-  /**
-   * Menggambar balon status darurat ringkas di atas koordinat ambulans.
-   * Teks sentence case: 'Jalur dibuka' jika lampu lengan HIJAU, 'Prioritas darurat' jika MERAH/KUNING.
-   * @param {CanvasRenderingContext2D} ctx
-   * @param {Object} kendaraan - Entitas Ambulans yang sedangDiZonaPrioritas.
-   * @param {Map<string, {status: string, sisaWaktu: number|null, isHold: boolean}>} petaLajur
-   */
-  #gambarBalonAmbulans(ctx, kendaraan, petaLajur) {
-    const dataLajur = petaLajur.get(kendaraan.jalur) ?? {};
-    const teks = dataLajur.status === 'HIJAU' ? 'Jalur dibuka' : 'Prioritas darurat';
+  #gambarSemuaKendaraan(ctx, daftarKendaraan, petaLampu) {
+    if (!Array.isArray(daftarKendaraan) || daftarKendaraan.length === 0) return;
 
-    const tinggiBalon = 22;
-    const radius = 6;
-    const jarakDariKendaraan = 10;
-    const panjangEkor = 6;
-    const setengahAlasEkor = 4;
+    const kendaraanReguler = [];
+    const kendaraanDarurat = [];
 
-    const boxX = kendaraan.x - 50 / 2;
-    const boxY = kendaraan.y - tinggiBalon - jarakDariKendaraan;
-    const ujungX = kendaraan.x;
-    const ujungY = kendaraan.y - jarakDariKendaraan;
-    const alas1X = boxX + 50 - 1;
-    const alas1Y = boxY + tinggiBalon - setengahAlasEkor;
-    const alas2X = boxX + 50 - 1;
-    const alas2Y = boxY + tinggiBalon + setengahAlasEkor;
+    for (let i = 0; i < daftarKendaraan.length; i += 1) {
+      const k = daftarKendaraan[i];
+      if (!k || typeof k.gambar !== 'function') continue;
+
+      const darurat =
+        k.isDarurat === true || String(k.jenis || '').toUpperCase() === 'AMBULANS';
+      if (darurat) {
+        kendaraanDarurat.push(k);
+      } else {
+        kendaraanReguler.push(k);
+      }
+    }
+
+    for (let i = 0; i < kendaraanReguler.length; i += 1) {
+      ctx.save();
+      kendaraanReguler[i].gambar(ctx);
+      ctx.restore();
+    }
+
+    for (let i = 0; i < kendaraanDarurat.length; i += 1) {
+      const amb = kendaraanDarurat[i];
+      ctx.save();
+      amb.gambar(ctx);
+      ctx.restore();
+
+      const masihAktifPrioritas =
+        amb.sedangDiZonaPrioritas === true ||
+        amb.faseLintasan === 'MENDEKAT' ||
+        amb.faseLintasan === 'MENYEBERANG_BEZIER';
+
+      if (masihAktifPrioritas) {
+        this.#gambarBadgeAmbulans(ctx, amb, petaLampu);
+      }
+    }
+  }
+
+  #gambarBadgeAmbulans(ctx, ambulans, petaLampu) {
+    if (!Number.isFinite(ambulans.x) || !Number.isFinite(ambulans.y)) return;
+
+    const dataLampu = petaLampu.get(ambulans.jalur) || {};
+    const teks = dataLampu.status === 'HIJAU' ? 'JALUR DIBUKA' : 'PRIORITAS DARURAT';
 
     ctx.save();
+    ctx.font = '700 10.5px system-ui, -apple-system, "Segoe UI", sans-serif';
+    const lebarTeks = ctx.measureText(teks).width;
+    const lebar = Math.ceil(lebarTeks + 16);
+    const tinggi = 20;
+    const jarakAtas = 24;
 
-    ctx.fillStyle = '#ef4444';
-    ctx.shadowColor = 'rgba(32, 62, 44, 0.22)';
-    ctx.shadowBlur = 7;
-    ctx.shadowOffsetX = 0;
+    const x = Math.max(8, Math.min(DIMENSI_KANVAS.LEBAR - lebar - 8, ambulans.x - lebar / 2));
+    const y = Math.max(8, ambulans.y - jarakAtas - tinggi);
+
+    ctx.fillStyle = dataLampu.status === 'HIJAU' ? '#15803d' : '#dc2626';
+    ctx.shadowColor = 'rgba(5, 5, 5, 0.55)';
+    ctx.shadowBlur = 6;
     ctx.shadowOffsetY = 2;
-
-    this._buatPathPersegiMembulat(ctx, boxX, boxY, 50, tinggiBalon, radius);
+    this.#buatPathPersegiMembulat(ctx, x, y, lebar, tinggi, 6);
     ctx.fill();
 
-    ctx.shadowColor = 'transparent';
     ctx.shadowBlur = 0;
-    ctx.beginPath();
-    ctx.moveTo(ujungX, ujungY);
-    ctx.lineTo(alas1X, alas1Y);
-    ctx.lineTo(alas2X, alas2Y);
-    ctx.closePath();
-    ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.90)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
 
     ctx.fillStyle = '#ffffff';
-    ctx.font = '700 11px Poppins, system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(teks, boxX + 25, boxY + tinggiBalon / 2 + 0.5);
+    ctx.fillText(teks, x + lebar / 2, y + tinggi / 2 + 0.5);
+    ctx.restore();
+  }
+
+  // ==================== OVERLAY MODE DEBUG (4 ZONA SENSOR & 15 KURVA BEZIER) ====================
+
+  #gambarZonaSensorDebug(ctx, petaLampu) {
+    ctx.save();
+
+    for (let i = 0; i < URUTAN_ROTASI.length; i += 1) {
+      const nama = URUTAN_ROTASI[i];
+      const zona = GEOMETRI_LENGAN[nama]?.zonaSensor;
+      if (!zona) continue;
+
+      const infoLampu = petaLampu.get(nama);
+      const adaDarurat = infoLampu?.adaAmbulans === true;
+
+      ctx.beginPath();
+      if (Array.isArray(zona.poligon) && zona.poligon.length >= 3) {
+        ctx.moveTo(zona.poligon[0].x, zona.poligon[0].y);
+        for (let p = 1; p < zona.poligon.length; p += 1) {
+          ctx.lineTo(zona.poligon[p].x, zona.poligon[p].y);
+        }
+        ctx.closePath();
+      } else if (zona.kotak) {
+        const { xMin, xMax, yMin, yMax } = zona.kotak;
+        ctx.rect(xMin, yMin, xMax - xMin, yMax - yMin);
+      } else {
+        continue;
+      }
+
+      ctx.fillStyle = adaDarurat
+        ? PALET_VISUAL.DEBUG.SENSOR_DARURAT_ISI
+        : PALET_VISUAL.DEBUG.SENSOR_ISI;
+      ctx.fill();
+
+      ctx.strokeStyle = adaDarurat
+        ? PALET_VISUAL.DEBUG.SENSOR_DARURAT_GARIS
+        : PALET_VISUAL.DEBUG.SENSOR_GARIS;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([7, 5]);
+      ctx.stroke();
+    }
 
     ctx.restore();
   }
 
-  /**
-   * Helper path persegi panjang bersudut membulat.
-   * @param {CanvasRenderingContext2D} ctx
-   * @param {number} x
-   * @param {number} y
-   * @param {number} w
-   * @param {number} h
-   * @param {number} r
-   */
-  _buatPathPersegiMembulat(ctx, x, y, w, h, r) {
-    const rad = Math.min(r, w / 2, h / 2);
+  #gambarKurvaBezierDebug(ctx) {
+    ctx.save();
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 4]);
+    ctx.globalAlpha = 0.88;
+
+    const warnaArah = {
+      LURUS: PALET_VISUAL.DEBUG.LURUS,
+      BELOK_KIRI: PALET_VISUAL.DEBUG.BELOK_KIRI,
+      BELOK_KANAN: PALET_VISUAL.DEBUG.BELOK_KANAN,
+    };
+
+    for (let i = 0; i < URUTAN_ROTASI.length; i += 1) {
+      const lengan = URUTAN_ROTASI[i];
+      const grupSubLajur = KURVA_LINTASAN?.[lengan];
+      if (!grupSubLajur) continue;
+
+      const daftarSub = Object.values(grupSubLajur);
+      for (let j = 0; j < daftarSub.length; j += 1) {
+        const entriArah = Object.entries(daftarSub[j] || {});
+        for (let k = 0; k < entriArah.length; k += 1) {
+          const [arahBelok, kurva] = entriArah[k];
+          if (!kurva?.p0 || !kurva?.p1 || !kurva?.p2 || !kurva?.p3) continue;
+
+          const warna = warnaArah[arahBelok] || PALET_VISUAL.DEBUG.LURUS;
+
+          ctx.strokeStyle = warna;
+          ctx.beginPath();
+          ctx.moveTo(kurva.p0.x, kurva.p0.y);
+          ctx.bezierCurveTo(
+            kurva.p1.x,
+            kurva.p1.y,
+            kurva.p2.x,
+            kurva.p2.y,
+            kurva.p3.x,
+            kurva.p3.y,
+          );
+          ctx.stroke();
+
+          ctx.fillStyle = warna;
+          ctx.beginPath();
+          ctx.arc(kurva.p0.x, kurva.p0.y, 3, 0, Math.PI * 2);
+          ctx.arc(kurva.p3.x, kurva.p3.y, 3, 0, Math.PI * 2);
+          ctx.fill();
+
+          const tengah = hitungTitikBezier(kurva, 0.5);
+          const sudut = hitungArahBezier(kurva, 0.5);
+          this.#gambarKepalaPanah(ctx, tengah.x, tengah.y, sudut, 4.5);
+        }
+      }
+    }
+
+    ctx.restore();
+  }
+
+  #gambarLabelDebugAtas(ctx, petaLampu) {
+    ctx.save();
+    ctx.font = '700 11px "SFMono-Regular", ui-monospace, Menlo, Consolas, monospace';
+
+    for (let i = 0; i < URUTAN_ROTASI.length; i += 1) {
+      const nama = URUTAN_ROTASI[i];
+      const zona = GEOMETRI_LENGAN[nama]?.zonaSensor;
+      if (!zona?.mulai || !zona?.akhir) continue;
+
+      const info = petaLampu.get(nama);
+      const smp = Number.isFinite(info?.totalSmp) ? info.totalSmp.toFixed(1) : '0.0';
+      const teks = `${nama} • ${smp} SMP`;
+
+      const cx = (zona.mulai.x + zona.akhir.x) / 2;
+      const cy = (zona.mulai.y + zona.akhir.y) / 2;
+      const lebar = Math.ceil(ctx.measureText(teks).width + 14);
+      const tinggi = 20;
+
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+      this.#buatPathPersegiMembulat(ctx, cx - lebar / 2, cy - tinggi / 2, lebar, tinggi, 5);
+      ctx.fill();
+
+      ctx.strokeStyle = PALET_VISUAL.DEBUG.SENSOR_GARIS;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      ctx.fillStyle = '#e0f2fe';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(teks, cx, cy + 0.5);
+    }
+
+    const teksBanner =
+      'MODE DEBUG • 15 BEZIER (BIRU: LURUS | HIJAU: KIRI | KUNING: KANAN) • 4 ZONA SENSOR SMP';
+    const lebarBanner = Math.ceil(ctx.measureText(teksBanner).width + 20);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+    this.#buatPathPersegiMembulat(ctx, 16, 16, lebarBanner, 26, 6);
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.72)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.fillStyle = '#bae6fd';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(teksBanner, 26, 29.5);
+
+    ctx.restore();
+  }
+
+  // ==================== UTILITAS NORMALISASI & HELPER GEOMETRI ====================
+
+  #pasangListenerUkuran() {
+    if (!this.#autoResize) return;
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('resize', this.#onResizeHandler);
+    }
+
+    if (typeof ResizeObserver !== 'undefined' && this.#kanvas.parentElement) {
+      this.#resizeObserver = new ResizeObserver(() => {
+        this.#onResizeHandler();
+      });
+      this.#resizeObserver.observe(this.#kanvas.parentElement);
+    }
+  }
+
+  #renderUlangJikaAdaState() {
+    if (this.#pernahRender && this.#stateTerakhir) {
+      this.render(this.#stateTerakhir);
+    }
+  }
+
+  #normalisasiStateRender(stateSimulasi, daftarKendaraanOpsional) {
+    let sumberLampu = null;
+    let kendaraan = [];
+
+    if (Array.isArray(daftarKendaraanOpsional)) {
+      sumberLampu = stateSimulasi;
+      kendaraan = daftarKendaraanOpsional;
+    } else if (stateSimulasi && typeof stateSimulasi === 'object') {
+      if (
+        stateSimulasi.statusLampu ||
+        stateSimulasi.lampu ||
+        stateSimulasi.kendaraan ||
+        stateSimulasi.daftarJalur
+      ) {
+        sumberLampu = stateSimulasi.statusLampu || stateSimulasi.lampu || {};
+        if (Array.isArray(stateSimulasi.kendaraan)) {
+          kendaraan = stateSimulasi.kendaraan;
+        } else if (stateSimulasi.daftarJalur instanceof Map) {
+          stateSimulasi.daftarJalur.forEach((jalur) => {
+            if (jalur && typeof jalur.getDaftarKendaraan === 'function') {
+              kendaraan.push(...jalur.getDaftarKendaraan());
+            } else if (Array.isArray(jalur?.daftarKendaraan)) {
+              kendaraan.push(...jalur.daftarKendaraan);
+            }
+          });
+        }
+      } else {
+        sumberLampu = stateSimulasi;
+      }
+    }
+
+    return {
+      petaLampu: this.#normalisasiPetaLampu(sumberLampu),
+      kendaraan,
+    };
+  }
+
+  #normalisasiPetaLampu(sumberLampu) {
+    const peta = new Map();
+
+    const simpan = (item, fallbackId) => {
+      if (typeof item === 'string') {
+        const str = item.toUpperCase();
+        const isHold = str === 'HOLD' || str === 'EMERGENCY_HOLD';
+        if (!GEOMETRI_LENGAN[fallbackId]) return;
+        peta.set(fallbackId, {
+          jalur: fallbackId,
+          status: isHold ? 'HIJAU' : str === 'ALL_RED' ? 'MERAH' : str,
+          sisaWaktu: 0,
+          isHold,
+          totalSmp: 0,
+          adaAmbulans: false,
+        });
+        return;
+      }
+
+      if (!item || typeof item !== 'object') return;
+
+      const id = String(
+        item.jalur ?? item.id ?? item.idJalur ?? item.nama ?? fallbackId ?? '',
+      ).toUpperCase();
+      if (!GEOMETRI_LENGAN[id]) return;
+
+      const rawStatus = String(
+        item.status ?? item.statusLampu ?? item.fase ?? item.lampu ?? 'MERAH',
+      ).toUpperCase();
+
+      const rawSisa = item.sisaWaktu ?? item.waktuTersisa ?? item.sisaDetik ?? item.timer;
+      const sisaWaktu =
+        typeof rawSisa === 'number' && Number.isFinite(rawSisa) ? rawSisa : 0;
+
+      const eksplisitHold =
+        item.isHold ?? item.sedangHold ?? item.modeHold ?? item.emergencyHold;
+      const isHold =
+        rawStatus === 'HOLD' ||
+        rawStatus === 'EMERGENCY_HOLD' ||
+        eksplisitHold === true;
+
+      let status = rawStatus;
+      if (rawStatus === 'HOLD' || rawStatus === 'EMERGENCY_HOLD') {
+        status = 'HIJAU';
+      } else if (rawStatus === 'ALL_RED') {
+        status = 'MERAH';
+      }
+
+      peta.set(id, {
+        jalur: id,
+        status,
+        sisaWaktu,
+        isHold,
+        totalSmp: Number.isFinite(item.totalSmp) ? item.totalSmp : 0,
+        adaAmbulans: item.adaAmbulans === true,
+      });
+    };
+
+    if (Array.isArray(sumberLampu)) {
+      for (let i = 0; i < sumberLampu.length; i += 1) {
+        simpan(sumberLampu[i], URUTAN_ROTASI[i]);
+      }
+    } else if (sumberLampu instanceof Map) {
+      sumberLampu.forEach((nilai, kunci) => {
+        simpan(nilai, String(kunci).toUpperCase());
+      });
+    } else if (sumberLampu && typeof sumberLampu === 'object') {
+      const entri = Object.entries(sumberLampu);
+      for (let i = 0; i < entri.length; i += 1) {
+        const [kunci, nilai] = entri[i];
+        simpan(nilai, String(kunci).toUpperCase());
+      }
+    }
+
+    return peta;
+  }
+
+  #buatPathPoligon(ctx, titik) {
     ctx.beginPath();
-    ctx.moveTo(x + rad, y);
-    ctx.lineTo(x + w - rad, y);
-    ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
-    ctx.lineTo(x + w, y + h - rad);
-    ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
-    ctx.lineTo(x + rad, y + h);
-    ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
-    ctx.lineTo(x, y + rad);
-    ctx.quadraticCurveTo(x, y, x + rad, y);
+    ctx.moveTo(titik[0].x, titik[0].y);
+    for (let i = 1; i < titik.length; i += 1) {
+      ctx.lineTo(titik[i].x, titik[i].y);
+    }
+    ctx.closePath();
+  }
+
+  #gambarKepalaPanah(ctx, x, y, sudut, ukuran) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(sudut);
+    ctx.beginPath();
+    ctx.moveTo(ukuran, 0);
+    ctx.lineTo(-ukuran * 0.75, -ukuran * 0.7);
+    ctx.lineTo(-ukuran * 0.75, ukuran * 0.7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  #buatPathPersegiMembulat(ctx, x, y, w, h, radius) {
+    const maks = Math.min(w / 2, h / 2);
+    let tl;
+    let tr;
+    let br;
+    let bl;
+
+    if (Array.isArray(radius)) {
+      tl = Math.max(0, Math.min(maks, Number(radius[0]) || 0));
+      tr = Math.max(0, Math.min(maks, Number(radius[1]) || 0));
+      br = Math.max(0, Math.min(maks, Number(radius[2]) || 0));
+      bl = Math.max(0, Math.min(maks, Number(radius[3]) || 0));
+    } else {
+      const r = Math.max(0, Math.min(maks, Number(radius) || 0));
+      tl = r;
+      tr = r;
+      br = r;
+      bl = r;
+    }
+
+    ctx.beginPath();
+    ctx.moveTo(x + tl, y);
+    ctx.lineTo(x + w - tr, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + tr);
+    ctx.lineTo(x + w, y + h - br);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - br, y + h);
+    ctx.lineTo(x + bl, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - bl);
+    ctx.lineTo(x, y + tl);
+    ctx.quadraticCurveTo(x, y, x + tl, y);
     ctx.closePath();
   }
 }

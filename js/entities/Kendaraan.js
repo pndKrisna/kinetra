@@ -478,7 +478,7 @@ export class Kendaraan {
       return true;
     }
     // Sudah melewati garis henti (komitmen mengosongkan simpang)
-    if (jarakBumper < -4) {
+    if (jarakBumper < -KINEMATIKA.CELAH_AMAN_GARIS_HENTI) {
       return true;
     }
     // Zona dilema saat lampu kuning: lanjutkan bila sudah terlalu dekat untuk berhenti mulus
@@ -626,7 +626,7 @@ export class Kendaraan {
     // 1. Evaluasi lampu lalu lintas pada garis henti
     const bolehLewat = this._bolehMenerobosLampu(statusLampu, jarakBumper, jarakHentiAman);
     if (!bolehLewat) {
-      const marginGarisHenti = 3;
+      const marginGarisHenti = KINEMATIKA.CELAH_AMAN_GARIS_HENTI;
       const ruangKeHenti = Math.max(0, jarakBumper - marginGarisHenti);
       if (ruangKeHenti <= 0.5) {
         targetKecepatan = 0;
@@ -697,8 +697,8 @@ export class Kendaraan {
       }
     }
 
-    if (!bolehLewat && jarakBumper >= -2) {
-      const batasHenti = Math.max(0, jarakBumper - 2);
+    if (!bolehLewat && jarakBumper > 0) {
+      const batasHenti = Math.max(0, jarakBumper - KINEMATIKA.CELAH_AMAN_GARIS_HENTI);
       if (langkah > batasHenti) {
         langkah = batasHenti;
         if (batasHenti <= 0.25) {
@@ -711,7 +711,9 @@ export class Kendaraan {
     this.#offsetLateralAktif = this._hitungOffsetLateral(dt, konteks, jarakBumper);
 
     // 7. Transisi mulus menuju fase MENYEBERANG_BEZIER tepat saat pusat melewati p0 (garisHenti)
-    if (langkah >= jarakPusatKeGarisHenti && jarakPusatKeGarisHenti >= -this.#panjang) {
+    //    Hanya diizinkan bila lampu memungkinkan melintasi garis henti (bolehLewat), sehingga
+    //    kendaraan pada lampu merah/kuning berhenti di depan garis henti dan tidak melompat ke fase Bezier.
+    if (bolehLewat && langkah >= jarakPusatKeGarisHenti && jarakPusatKeGarisHenti >= -this.#panjang) {
       const sisaLangkah = Math.max(0, langkah - Math.max(0, jarakPusatKeGarisHenti));
       this.#faseLintasan = FASE_LINTASAN.MENYEBERANG_BEZIER;
       this.#jarakBezier = sisaLangkah;
