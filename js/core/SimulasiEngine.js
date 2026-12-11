@@ -1,294 +1,1253 @@
-import { URUTAN_ROTASI, KINEMATIKA, PRESET_KEPADATAN, SPEK_KENDARAAN } from '../config/Konstanta.js';
-import { Ambulans } from '../entities/Ambulans.js';
-import { Motor } from '../entities/Motor.js';
-import { Mobil } from '../entities/Mobil.js';
-import { Truk } from '../entities/Truk.js';
-import { PengendaliStatis } from '../controllers/PengendaliStatis.js';
-import { PengendaliResponsif } from '../controllers/PengendaliResponsif.js';
+/**
+ * SimulasiEngine.js — Orkestrator inti simulasi lalu lintas (L3) TrafficSense v2.0
+ * Studi kasus: Simpang Empat Jl. Udayana – Plaza Undiksha – Gerbang Rektorat (Gde Manik)
+ *
+ * Tanggung jawab:
+ * - Mengelola loop requestAnimationFrame dengan clamping MAX_DELTA_TIME dan sub-stepping timeScale
+ * - Mengorkestrasi 4 instance JalurSimulasi (UTARA, TIMUR, SELATAN, BARAT) dan strategi PengendaliLampu
+ * - Mengelola 5 skenario event kampus (SKENARIO_KAMPUS) serta penyesuaian kustom per lengan ('KUSTOM')
+ * - Menghitung telemetri real-time, pelacakan respons darurat ambulans, serta menyusun payload POST /api/sesi.php
+ */
+
+import {
+  BATAS_KUSTOM_LANJUTAN,
+  KINEMATIKA,
+  KONFIG_JALUR,
+  SKENARIO_KAMPUS,
+  URUTAN_ROTASI,
+} from '../config/Konstanta.js';
+import {
+  DIMENSI_KANVAS,
+  GEOMETRI_LENGAN,
+} from '../config/GeometriSimpang.js';
+import {
+  PengendaliResponsif,
+  PengendaliStatis,
+  STATUS_LAMPU,
+} from '../controllers/PengendaliLampu.js';
 import { JalurSimulasi } from './JalurSimulasi.js';
 
+const MODE_KONTROL_VALID = Object.freeze({
+  STATIS: 'STATIS',
+  RESPONSIF: 'RESPONSIF',
+});
+
+const SKENARIO_DEFAULT = 'HARI_KULIAH_NORMAL';
+const NAMA_SKENARIO_KUSTOM = 'KUSTOM';
+
+const ALIAS_SKENARIO = Object.freeze({
+  NORMAL: 'HARI_KULIAH_NORMAL',
+  SEPI: 'HARI_KULIAH_NORMAL',
+  PADAT: 'KEDATANGAN_WISUDA',
+  WISUDA_DATANG: 'KEDATANGAN_WISUDA',
+  WISUDA_PULANG: 'BUBARAN_WISUDA',
+  PKKMB: 'PKKMB_MAHASISWA_BARU',
+  GDE_MANIK: 'EVENT_GDE_MANIK',
+});
+
 /**
- * Koordinator loop requestAnimationFrame, spawner stokastik, strategi pengendali, dan metrik telemetri.
+ * Membulatkan angka desimal untuk kestabilan tampilan HUD dan payload database.
+ *
+ * @param {number} nilai
+ * @param {number} [presisi=2]
+ * @returns {number}
+ */
+function bulatkan(nilai, presisi = 2) {
+  if (!Number.isFinite(nilai)) return 0;
+  const faktor = 10 ** presisi;
+  return Math.round(nilai * faktor) / faktor;
+}
+
+/**
+ * Menormalisasi nama lengan menuju format standar ('UTARA'|'TIMUR'|'SELATAN'|'BARAT').
+ *
+ * @param {string} jalur
+ * @returns {string|null}
+ */
+function normalisasiNamaJalur(jalur) {
+  const kandidat = String(jalur || '').trim().toUpperCase();
+  return URUTAN_ROTASI.includes(kandidat) ? kandidat : null;
+}
+
+/**
+ * SimulasiEngine — Koordinator utama loop simulasi, sinyal lalu lintas, skenario kampus,
+ * pelacakan darurat, dan telemetri TrafficSense v2.0.
  */
 export class SimulasiEngine {
   #rendererKanvas;
   #daftarJalur;
   #pengendaliAktif;
-  #isBerjalan = false;
-  #timeScale = 1;
-  #waktuSimulasi = 0;
-  #totalThroughput = 0;
-  #akumulasiWaktuTunggu = 0;
-  #totalKendaraanTercipta = 0;
-  #logDaruratSesi = [];
-  #presetKepadatan = 'NORMAL';
-  #spawnRateUs = 0.35;
-  #spawnRateTb = 0.35;
-  #rafId = null;
-  #lastTimestamp = null;
-  #onTickCallback = null;
-  #nextKendaraanId = 0;
+  #modeKontrol;
+  #skenarioAktif;
 
-  constructor(rendererKanvas) {
-    this.#rendererKanvas = rendererKanvas;
+  #sedangBerjalan;
+  #timeScale;
+  #waktuSimulasi;
+  #rafId;
+  #lastTimestamp;
+
+  #totalKendaraanSelesai;
+  #totalKendaraanKeluar;
+  #akumulasiWaktuTunggu;
+  #akumulasiAntreanWaktu;
+
+  #cooldownAmbulans;
+  #pelacakAmbulans;
+  #logDarurat;
+
+  #intervalUpdateUI;
+  #akumulatorUI;
+  #onUpdateUI;
+  #onSesiSelesai;
+  #onTickCallback;
+
+  /**
+   * @param {Object|null} [rendererKanvas=null] - Instance RendererKanvas (opsional saat konstruksi)
+   * @param {Object} [opsi={}]
+   * @param {'STATIS'|'RESPONSIF'} [opsi.modeKontrol='STATIS']
+   * @param {string} [opsi.skenario='HARI_KULIAH_NORMAL']
+   * @param {number} [opsi.timeScale=1]
+   * @param {number} [opsi.intervalUpdateUI=0.1]
+   * @param {Function|null} [opsi.onUpdateUI=null]
+   * @param {Function|null} [opsi.onSesiSelesai=null]
+   */
+  constructor(rendererKanvas = null, opsi = {}) {
+    let renderer = rendererKanvas;
+    let konfigurasi = opsi;
+
+    // Mendukung konstruksi via objek opsi tunggal: new SimulasiEngine({ modeKontrol, ... })
+    if (
+      rendererKanvas &&
+      typeof rendererKanvas === 'object' &&
+      typeof rendererKanvas.render !== 'function' &&
+      Object.keys(opsi).length === 0
+    ) {
+      konfigurasi = rendererKanvas;
+      renderer = konfigurasi.rendererKanvas ?? konfigurasi.renderer ?? null;
+    }
+
+    this.#rendererKanvas = renderer || null;
     this.#daftarJalur = new Map();
-    for (const nama of URUTAN_ROTASI) {
+
+    for (let i = 0; i < URUTAN_ROTASI.length; i += 1) {
+      const nama = URUTAN_ROTASI[i];
       this.#daftarJalur.set(nama, new JalurSimulasi(nama));
     }
-    this.#pengendaliAktif = new PengendaliStatis();
-    this.reset();
-  }
 
-  mulai() {
-    this.#isBerjalan = true;
-    this.#lastTimestamp = null;
-    this.#rafId = requestAnimationFrame((ts) => this.#loop(ts));
-  }
+    const modeAwal =
+      String(konfigurasi.modeKontrol || MODE_KONTROL_VALID.STATIS).toUpperCase() ===
+      MODE_KONTROL_VALID.RESPONSIF
+        ? MODE_KONTROL_VALID.RESPONSIF
+        : MODE_KONTROL_VALID.STATIS;
 
-  jeda() {
-    this.#isBerjalan = false;
-    if (this.#rafId !== null) {
-      cancelAnimationFrame(this.#rafId);
-      this.#rafId = null;
-    }
-  }
+    this.#modeKontrol = modeAwal;
+    this.#pengendaliAktif = this.#buatInstancePengendali(modeAwal);
+    this.#skenarioAktif = SKENARIO_DEFAULT;
 
-  toggleMulaiJeda() {
-    if (this.#isBerjalan) {
-      this.jeda();
-    } else {
-      this.mulai();
-    }
-    return this.#isBerjalan;
-  }
-
-  reset() {
+    this.#sedangBerjalan = false;
+    this.#timeScale = this.#clampTimeScale(konfigurasi.timeScale ?? 1);
     this.#waktuSimulasi = 0;
-    this.#totalThroughput = 0;
-    this.#akumulasiWaktuTunggu = 0;
-    this.#totalKendaraanTercipta = 0;
-    this.#logDaruratSesi = [];
-    for (const jalur of this.#daftarJalur.values()) {
-      jalur.reset();
-    }
-    this.#pengendaliAktif.reset(this.#daftarJalur);
-    this.#renderSatuFrame();
-    this.#onTickCallback?.(this.getSnapshotTelemetri());
-  }
+    this.#rafId = null;
+    this.#lastTimestamp = null;
 
-  setPengendali(mode) {
-    if (mode === 'STATIS') {
-      this.#pengendaliAktif = new PengendaliStatis();
-    } else if (mode === 'RESPONSIF') {
-      this.#pengendaliAktif = new PengendaliResponsif();
-    }
+    this.#totalKendaraanSelesai = 0;
+    this.#totalKendaraanKeluar = 0;
+    this.#akumulasiWaktuTunggu = 0;
+    this.#akumulasiAntreanWaktu = 0;
+
+    this.#cooldownAmbulans = 0;
+    this.#pelacakAmbulans = new Map();
+    this.#logDarurat = [];
+
+    this.#intervalUpdateUI = Number.isFinite(konfigurasi.intervalUpdateUI)
+      ? Math.max(0, konfigurasi.intervalUpdateUI)
+      : 0.1;
+    this.#akumulatorUI = 0;
+    this.#onUpdateUI =
+      typeof konfigurasi.onUpdateUI === 'function' ? konfigurasi.onUpdateUI : null;
+    this.#onSesiSelesai =
+      typeof konfigurasi.onSesiSelesai === 'function' ? konfigurasi.onSesiSelesai : null;
+    this.#onTickCallback = null;
+
+    const skenarioAwal = konfigurasi.skenario || SKENARIO_DEFAULT;
+    this.#terapkanKonfigurasiSkenarioInternal(skenarioAwal);
     this.reset();
   }
 
-  setPresetKepadatan(preset) {
-    this.#presetKepadatan = preset;
-    const spes = PRESET_KEPADATAN[preset];
-    if (spes) {
-      this.#spawnRateUs = spes.us;
-      this.#spawnRateTb = spes.tb;
+  // ==================== GETTER & SETTER PUBLIK ====================
+
+  get sedangBerjalan() {
+    return this.#sedangBerjalan;
+  }
+
+  get modeKontrol() {
+    return this.#modeKontrol;
+  }
+
+  get skenarioAktif() {
+    return this.#skenarioAktif;
+  }
+
+  get namaSkenarioAktif() {
+    if (this.#skenarioAktif === NAMA_SKENARIO_KUSTOM) {
+      return 'Kustom (Mode Lanjutan)';
     }
+    return SKENARIO_KAMPUS[this.#skenarioAktif]?.nama || this.#skenarioAktif;
   }
 
-  setSpawnRate({ us, tb } = {}) {
-    if (typeof us === 'number') this.#spawnRateUs = us;
-    if (typeof tb === 'number') this.#spawnRateTb = tb;
+  get waktuSimulasi() {
+    return bulatkan(this.#waktuSimulasi, 2);
   }
 
-  setTimeScale(skala) {
-    this.#timeScale = skala;
+  get timeScale() {
+    return this.#timeScale;
   }
 
-  picuAmbulansManual(namaJalur) {
-    const nama = String(namaJalur).toUpperCase();
-    const batas = this.#rendererKanvas.getBatasDunia();
-    const jalur = this.#daftarJalur.get(nama);
-    if (!jalur) return false;
+  get sisaCooldownAmbulans() {
+    return bulatkan(this.#cooldownAmbulans, 2);
+  }
 
-    const subLajur = jalur.pilihSubLajurTersedia(batas);
-    if (!subLajur) return false;
+  get daftarJalur() {
+    return this.#daftarJalur;
+  }
 
-    const konfig = jalur.konfig;
-    const spawn = jalur.getKoordinatSpawn(batas, subLajur);
-    const ambulans = new Ambulans({
-      id: this.#nextKendaraanId += 1,
-      jalur: nama,
-      subLajur,
-      x: spawn.x,
-      y: spawn.y,
-      arah: konfig.arahMasuk,
-      kecepatan: 0,
-      faseStrobo: true,
-    });
+  get pengendaliAktif() {
+    return this.#pengendaliAktif;
+  }
 
-    this.#totalKendaraanTercipta += 1;
-    jalur.tambahKendaraan(ambulans);
+  get onUpdateUI() {
+    return this.#onUpdateUI;
+  }
 
-    if (!this.#isBerjalan) {
+  set onUpdateUI(callback) {
+    this.#onUpdateUI = typeof callback === 'function' ? callback : null;
+  }
+
+  get onSesiSelesai() {
+    return this.#onSesiSelesai;
+  }
+
+  set onSesiSelesai(callback) {
+    this.#onSesiSelesai = typeof callback === 'function' ? callback : null;
+  }
+
+  // ==================== KONTROL SIKLUS HIDUP SIMULASI ====================
+
+  /**
+   * Menghubungkan atau mengganti instance RendererKanvas secara dinamis.
+   *
+   * @param {Object|null} rendererKanvas
+   */
+  aturRenderer(rendererKanvas) {
+    this.#rendererKanvas = rendererKanvas || null;
+    if (this.#rendererKanvas) {
       this.#renderSatuFrame();
     }
+  }
+
+  /**
+   * Memulai atau melanjutkan loop simulasi requestAnimationFrame.
+   *
+   * @returns {boolean}
+   */
+  mulai() {
+    if (this.#sedangBerjalan) {
+      return true;
+    }
+
+    this.#sedangBerjalan = true;
+    this.#lastTimestamp = null;
+    this.#notifikasiUI();
+
+    if (typeof requestAnimationFrame === 'function') {
+      this.#rafId = requestAnimationFrame((ts) => this.#loop(ts));
+    }
+
     return true;
   }
 
-  onTick(callback) {
-    this.#onTickCallback = callback;
-  }
+  /**
+   * Menjeda loop simulasi tanpa menghapus kendaraan maupun metrik sesi berjalan.
+   *
+   * @returns {boolean}
+   */
+  jeda() {
+    this.#sedangBerjalan = false;
+    this.#lastTimestamp = null;
 
-  getSnapshotTelemetri() {
-    const totalAntrean = [...this.#daftarJalur.values()]
-      .reduce((total, jalur) => total + jalur.hitungAntreanAktif(), 0);
-    const pembagi = this.#totalThroughput + totalAntrean;
-    const awtDetik = pembagi > 0 ? this.#akumulasiWaktuTunggu / pembagi : 0;
-
-    const avgResponsDarurat = this.#logDaruratSesi.length > 0
-      ? this.#logDaruratSesi.reduce((total, log) => total + log.durasi_respons_detik, 0)
-        / this.#logDaruratSesi.length
-      : null;
-
-    const statusPerJalur = URUTAN_ROTASI.map((nama) => {
-      const jalur = this.#daftarJalur.get(nama);
-      return {
-        namaJalur: jalur.namaJalur,
-        statusLampu: jalur.statusLampu,
-        sisaWaktuLampu: jalur.sisaWaktuLampu,
-        isHold: jalur.isHold,
-        jumlahAntrean: jalur.hitungAntreanAktif(),
-        totalSmp: jalur.hitungTotalSmpSensor(),
-        durasiHijauTerakhir: jalur.durasiHijauTerakhir,
-      };
-    });
-
-    return {
-      isBerjalan: this.#isBerjalan,
-      waktuSimulasi: this.#waktuSimulasi,
-      awtDetik,
-      totalThroughput: this.#totalThroughput,
-      totalAntreanAktif: totalAntrean,
-      avgResponsDarurat,
-      infoPengendali: this.#pengendaliAktif.getInfoStatus(),
-      statusPerJalur,
-    };
-  }
-
-  eksporPayloadSesi() {
-    const pembagi = this.#totalThroughput
-      + [...this.#daftarJalur.values()]
-        .reduce((total, jalur) => total + jalur.hitungAntreanAktif(), 0);
-    const awtDetik = pembagi > 0 ? this.#akumulasiWaktuTunggu / pembagi : 0;
-
-    const logDarurat = this.#logDaruratSesi.map((log, indeks) => ({
-      ...log,
-      urutan: indeks + 1,
-    }));
-
-    return {
-      mode_pengendali: this.#pengendaliAktif.namaMode,
-      preset_kepadatan: this.#presetKepadatan,
-      spawn_rate_us: this.#spawnRateUs,
-      spawn_rate_tb: this.#spawnRateTb,
-      durasi_detik: this.#waktuSimulasi,
-      awt_detik: awtDetik,
-      throughput: this.#totalThroughput,
-      log_darurat: logDarurat,
-    };
-  }
-
-  #pilihTipeKendaraan() {
-    const r = Math.random();
-    if (r < 0.45) return Motor;
-    if (r < 0.85) return Mobil;
-    return Truk;
-  }
-
-  #loop(ts) {
-    if (!this.#isBerjalan) return;
-
-    if (this.#lastTimestamp === null) {
-      this.#lastTimestamp = ts;
+    if (this.#rafId !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(this.#rafId);
+      this.#rafId = null;
     }
 
-    const dt = Math.min((ts - this.#lastTimestamp) / 1000, KINEMATIKA.MAX_DELTA_TIME)
-      * this.#timeScale;
-    this.#lastTimestamp = ts;
-    this.#waktuSimulasi += dt;
+    this.#renderSatuFrame();
+    this.#notifikasiUI();
+    return false;
+  }
 
-    this.#pengendaliAktif.perbarui(dt, this.#daftarJalur, this.#waktuSimulasi);
+  /**
+   * Mengubah status simulasi antara berjalan dan jeda.
+   *
+   * @returns {boolean} Status sedangBerjalan terbaru
+   */
+  toggleJalan() {
+    if (this.#sedangBerjalan) {
+      return this.jeda();
+    }
+    return this.mulai();
+  }
 
-    const batas = this.#rendererKanvas.getBatasDunia();
+  /**
+   * Alias kompatibilitas v1.0 untuk toggleJalan().
+   *
+   * @returns {boolean}
+   */
+  toggleMulaiJeda() {
+    return this.toggleJalan();
+  }
 
-    for (const nama of URUTAN_ROTASI) {
+  /**
+   * Menghentikan sesi berjalan, menyusun payload sesi lengkap untuk database,
+   * dan memicu callback onSesiSelesai.
+   *
+   * @returns {Object} Payload sesi siap kirim ke POST /api/sesi.php
+   */
+  selesaikanSesi() {
+    this.jeda();
+    const payload = this.ambilPayloadSesi();
+    this.#onSesiSelesai?.(payload);
+    return payload;
+  }
+
+  /**
+   * Mereset kendaraan, fase lampu, timer, pelacak darurat, dan seluruh akumulator metrik
+   * sambil mempertahankan mode kontrol dan konfigurasi arus/skenario yang sedang aktif.
+   */
+  reset() {
+    this.#waktuSimulasi = 0;
+    this.#totalKendaraanSelesai = 0;
+    this.#totalKendaraanKeluar = 0;
+    this.#akumulasiWaktuTunggu = 0;
+    this.#akumulasiAntreanWaktu = 0;
+
+    this.#cooldownAmbulans = 0;
+    this.#pelacakAmbulans.clear();
+    this.#logDarurat = [];
+    this.#akumulatorUI = 0;
+    this.#lastTimestamp = null;
+
+    for (let i = 0; i < URUTAN_ROTASI.length; i += 1) {
+      const jalur = this.#daftarJalur.get(URUTAN_ROTASI[i]);
+      jalur.reset();
+    }
+
+    const dataSensorAwal = this.#kumpulkanDataSensorJalur();
+    this.#pengendaliAktif.reset(dataSensorAwal);
+    this.#sinkronkanStatusLampuKeJalur();
+
+    this.#renderSatuFrame();
+    this.#notifikasiUI();
+  }
+
+  /**
+   * Mengatur faktor percepatan waktu simulasi (mis. 0.5x, 1x, 2x, 4x).
+   *
+   * @param {number} skala
+   * @returns {number}
+   */
+  aturTimeScale(skala) {
+    this.#timeScale = this.#clampTimeScale(skala);
+    this.#notifikasiUI();
+    return this.#timeScale;
+  }
+
+  /**
+   * Alias kompatibilitas v1.0 untuk aturTimeScale(skala).
+   *
+   * @param {number} skala
+   * @returns {number}
+   */
+  setTimeScale(skala) {
+    return this.aturTimeScale(skala);
+  }
+
+  /**
+   * Mendaftarkan callback pembaruan UI (kompatibilitas v1.0).
+   *
+   * @param {Function|null} callback
+   */
+  onTick(callback) {
+    this.#onTickCallback = typeof callback === 'function' ? callback : null;
+  }
+
+  // ==================== KONTROL MODE LAMPU, SKENARIO & PARAMETER KUSTOM ====================
+
+  /**
+   * Mengganti strategi pengendali lampu antara 'STATIS' (Fixed-Time) dan 'RESPONSIF' (Adaptif SMP).
+   * Secara default mereset sesi agar perbandingan performa A/B bersih dan objektif.
+   *
+   * @param {'STATIS'|'RESPONSIF'} mode
+   * @param {Object} [opsi={}]
+   * @param {boolean} [opsi.reset=true]
+   * @returns {boolean}
+   */
+  aturModeKontrol(mode, opsi = {}) {
+    const modeValid = String(mode || '').trim().toUpperCase();
+    if (!MODE_KONTROL_VALID[modeValid]) {
+      return false;
+    }
+
+    this.#modeKontrol = modeValid;
+    this.#pengendaliAktif = this.#buatInstancePengendali(modeValid);
+
+    if (opsi.reset !== false) {
+      this.reset();
+    } else {
+      const dataSensor = this.#kumpulkanDataSensorJalur();
+      this.#pengendaliAktif.reset(dataSensor);
+      this.#sinkronkanStatusLampuKeJalur();
+      this.#renderSatuFrame();
+      this.#notifikasiUI();
+    }
+
+    return true;
+  }
+
+  /**
+   * Alias kompatibilitas v1.0 untuk aturModeKontrol(mode).
+   *
+   * @param {'STATIS'|'RESPONSIF'} mode
+   * @returns {boolean}
+   */
+  setPengendali(mode) {
+    return this.aturModeKontrol(mode, { reset: true });
+  }
+
+  /**
+   * Menerapkan salah satu dari 5 skenario event kampus (SKENARIO_KAMPUS) dan langsung
+   * mendistribusikan spawnRate, distribusiKendaraan, serta distribusiArah ke keempat lengan.
+   *
+   * @param {string} idSkenario
+   * @returns {boolean}
+   */
+  aturSkenario(idSkenario) {
+    const berhasil = this.#terapkanKonfigurasiSkenarioInternal(idSkenario);
+    if (!berhasil) {
+      return false;
+    }
+
+    this.#notifikasiUI();
+    return true;
+  }
+
+  /**
+   * Alias kompatibilitas v1.0 untuk aturSkenario(idSkenario).
+   *
+   * @param {string} preset
+   * @returns {boolean}
+   */
+  setPresetKepadatan(preset) {
+    return this.aturSkenario(preset);
+  }
+
+  /**
+   * Mengubah parameter arus secara independen pada satu lengan tertentu (Mode Lanjutan sidebar)
+   * dan otomatis mengubah status skenario aktif menjadi 'KUSTOM'.
+   *
+   * @param {'UTARA'|'TIMUR'|'SELATAN'|'BARAT'} jalur
+   * @param {Object} [param={}]
+   * @param {number} [param.spawnRate]
+   * @param {Object} [param.distribusiKendaraan]
+   * @param {Object} [param.distribusiArah]
+   * @param {boolean} [param.spawnAktif]
+   * @returns {boolean}
+   */
+  aturParameterJalur(jalur, param = {}) {
+    const namaValid = normalisasiNamaJalur(jalur);
+    if (!namaValid || !param || typeof param !== 'object') {
+      return false;
+    }
+
+    const instanceJalur = this.#daftarJalur.get(namaValid);
+    if (!instanceJalur) {
+      return false;
+    }
+
+    const paramBersih = { ...param };
+    if (paramBersih.spawnRate !== undefined) {
+      const rate = Number(paramBersih.spawnRate);
+      if (Number.isFinite(rate)) {
+        paramBersih.spawnRate = Math.max(
+          0,
+          Math.min(Math.max(2.5, BATAS_KUSTOM_LANJUTAN.spawnRate.max), rate),
+        );
+      }
+    }
+
+    instanceJalur.aturParameter(paramBersih);
+    this.#skenarioAktif = NAMA_SKENARIO_KUSTOM;
+    this.#notifikasiUI();
+    return true;
+  }
+
+  /**
+   * Alias kompatibilitas v1.0 untuk pengaturan laju spawn (mendukung format { us, tb }
+   * maupun per-lengan { utara, timur, selatan, barat }).
+   *
+   * @param {Object} [konfig={}]
+   */
+  setSpawnRate(konfig = {}) {
+    if (!konfig || typeof konfig !== 'object') return;
+
+    let adaPerubahan = false;
+
+    if (Number.isFinite(konfig.us)) {
+      this.#daftarJalur.get('UTARA').aturParameter({ spawnRate: konfig.us });
+      this.#daftarJalur.get('SELATAN').aturParameter({ spawnRate: konfig.us });
+      adaPerubahan = true;
+    }
+    if (Number.isFinite(konfig.tb)) {
+      this.#daftarJalur.get('TIMUR').aturParameter({ spawnRate: konfig.tb });
+      this.#daftarJalur.get('BARAT').aturParameter({ spawnRate: konfig.tb });
+      adaPerubahan = true;
+    }
+
+    for (let i = 0; i < URUTAN_ROTASI.length; i += 1) {
+      const nama = URUTAN_ROTASI[i];
+      const nilai = konfig[nama] ?? konfig[nama.toLowerCase()];
+      if (Number.isFinite(nilai)) {
+        this.#daftarJalur.get(nama).aturParameter({ spawnRate: nilai });
+        adaPerubahan = true;
+      }
+    }
+
+    if (adaPerubahan) {
+      this.#skenarioAktif = NAMA_SKENARIO_KUSTOM;
+      this.#notifikasiUI();
+    }
+  }
+
+  /**
+   * Memanggil kendaraan darurat (Ambulans) pada lengan tertentu.
+   * Mendukung cooldown COOLDOWN_AMBULANS dan pelacakan waktu respons darurat otomatis.
+   *
+   * @param {'UTARA'|'TIMUR'|'SELATAN'|'BARAT'} jalur
+   * @param {Object} [opsi={}]
+   * @param {'LURUS'|'BELOK_KIRI'|'BELOK_KANAN'} [opsi.arahBelok]
+   * @param {'KIRI'|'KANAN'|'TUNGGAL'} [opsi.subLajur]
+   * @param {boolean} [opsi.abaikanCooldown=false]
+   * @returns {import('../entities/Kendaraan.js').Ambulans|null}
+   */
+  panggilAmbulans(jalur, opsi = {}) {
+    const namaValid = normalisasiNamaJalur(jalur);
+    if (!namaValid) {
+      return null;
+    }
+
+    if (!opsi?.abaikanCooldown && this.#cooldownAmbulans > 0) {
+      return null;
+    }
+
+    const instanceJalur = this.#daftarJalur.get(namaValid);
+    if (!instanceJalur) {
+      return null;
+    }
+
+    const ambulans = instanceJalur.spawnAmbulans({
+      jalur: namaValid,
+      arahBelok: opsi?.arahBelok,
+      subLajur: opsi?.subLajur,
+    });
+
+    if (!ambulans) {
+      return null;
+    }
+
+    this.#daftarkanPelacakAmbulans(ambulans, namaValid);
+    this.#cooldownAmbulans = KINEMATIKA.COOLDOWN_AMBULANS;
+
+    // Sinkronkan deteksi preemption awal bila simulasi sedang dijeda agar visual sinyal langsung responsif
+    if (!this.#sedangBerjalan) {
+      const dataSensor = this.#kumpulkanDataSensorJalur();
+      this.#pengendaliAktif.update(0, dataSensor, this.#waktuSimulasi);
+      this.#sinkronkanStatusLampuKeJalur();
+      this.#renderSatuFrame();
+    }
+
+    this.#notifikasiUI();
+    return ambulans;
+  }
+
+  /**
+   * Alias kompatibilitas v1.0 untuk panggilAmbulans(namaJalur).
+   *
+   * @param {string} namaJalur
+   * @returns {boolean}
+   */
+  picuAmbulansManual(namaJalur) {
+    return this.panggilAmbulans(namaJalur) !== null;
+  }
+
+  // ==================== LANGKAH SIMULASI UTAMA (TICK & LOOP) ====================
+
+  /**
+   * Menjalankan satu tick simulasi deterministik:
+   * 1) Clamp dt terhadap KINEMATIKA.MAX_DELTA_TIME
+   * 2) Agregasi data sensor & status ambulans (termasuk status melintasi kotak simpang untuk Hold)
+   * 3) Pembaruan mesin status PengendaliLampu
+   * 4) Pembaruan keempat JalurSimulasi beserta konteks lampu & izin arah belok
+   * 5) Pembaruan telemetri performa & log respons darurat
+   *
+   * @param {number} dt - Delta waktu dalam detik
+   * @returns {Object} Snapshot metrik langsung setelah tick
+   */
+  update(dt) {
+    const delta = Math.max(0, Math.min(Number(dt) || 0, KINEMATIKA.MAX_DELTA_TIME));
+    if (delta <= 0) {
+      return this.ambilMetrikLangsung();
+    }
+
+    this.#waktuSimulasi += delta;
+    if (this.#cooldownAmbulans > 0) {
+      this.#cooldownAmbulans = Math.max(0, this.#cooldownAmbulans - delta);
+    }
+
+    // 1. Kumpulkan data sensor SMP & status ambulans tiap lengan (termasuk status menyeberang Bezier untuk Hold)
+    const dataJalur = this.#kumpulkanDataSensorJalur();
+
+    // 2. Perbarui strategi pengendali lampu aktif
+    this.#pengendaliAktif.update(delta, dataJalur, this.#waktuSimulasi);
+    this.#sinkronkanStatusLampuKeJalur();
+
+    // 3. Kumpulkan snapshot seluruh kendaraan lintas lengan untuk deteksi konflik pada lajur keluar/Bezier
+    const semuaKendaraan = this.#kumpulkanSemuaKendaraan();
+
+    let throughputTick = 0;
+    let keluarTick = 0;
+    let waktuTungguTick = 0;
+    let totalAntreanSaatIni = 0;
+
+    // 4. Perbarui keempat lengan JalurSimulasi dengan konteks lampu dan izin arah beloknya
+    for (let i = 0; i < URUTAN_ROTASI.length; i += 1) {
+      const nama = URUTAN_ROTASI[i];
       const jalur = this.#daftarJalur.get(nama);
-      const rate = nama === 'UTARA' || nama === 'SELATAN' ? this.#spawnRateUs : this.#spawnRateTb;
-      if (Math.random() < rate * dt) {
-        const subLajur = jalur.pilihSubLajurTersedia(batas);
-        if (subLajur) {
-          const konfig = jalur.konfig;
-          const spawn = jalur.getKoordinatSpawn(batas, subLajur);
-          const Tipe = this.#pilihTipeKendaraan();
-          const kendaraan = new Tipe({
-            id: this.#nextKendaraanId += 1,
-            jalur: nama,
-            subLajur,
-            x: spawn.x,
-            y: spawn.y,
-            arah: konfig.arahMasuk,
-            kecepatan: 0,
-          });
-          this.#totalKendaraanTercipta += 1;
-          jalur.tambahKendaraan(kendaraan);
+      const statusLampu = this.#pengendaliAktif.getStatusLampu(nama);
+      const sedangAktif =
+        nama === this.#pengendaliAktif.jalurAktif &&
+        this.#pengendaliAktif.statusFase !== STATUS_LAMPU.ALL_RED;
+      const sisaWaktuLampu = sedangAktif ? this.#pengendaliAktif.sisaWaktu : 0;
+      const sedangHold = sedangAktif && this.#pengendaliAktif.sedangHold;
+      const arahDiizinkan = this.#pengendaliAktif.getArahDiizinkan(nama);
+
+      const hasil = jalur.update(delta, {
+        statusLampu,
+        sisaWaktuLampu,
+        sedangHold,
+        isHold: sedangHold,
+        arahDiizinkan,
+        semuaKendaraan,
+      });
+
+      throughputTick += hasil.throughputBaru;
+      keluarTick += hasil.kendaraanKeluar.length;
+      waktuTungguTick += hasil.totalWaktuTungguBaru;
+      totalAntreanSaatIni += hasil.panjangAntrean;
+    }
+
+    // 5. Akumulasi metrik performa sesi
+    this.#totalKendaraanSelesai += throughputTick;
+    this.#totalKendaraanKeluar += keluarTick;
+    this.#akumulasiWaktuTunggu += waktuTungguTick;
+    this.#akumulasiAntreanWaktu += totalAntreanSaatIni * delta;
+
+    // 6. Sinkronisasi pelacak ambulans & pencatatan waktu respons darurat
+    this.#perbaruiPelacakAmbulans();
+
+    return this.ambilMetrikLangsung();
+  }
+
+  #loop(timestamp) {
+    if (!this.#sedangBerjalan) {
+      return;
+    }
+
+    if (this.#lastTimestamp === null) {
+      this.#lastTimestamp = timestamp;
+    }
+
+    const dtNyata = Math.max(0, (timestamp - this.#lastTimestamp) / 1000);
+    this.#lastTimestamp = timestamp;
+
+    const dtTerbatas = Math.min(dtNyata, KINEMATIKA.MAX_DELTA_TIME);
+    let sisaDtSkala = dtTerbatas * this.#timeScale;
+
+    const tandaSebelum = this.#buatTandaStatusSinyal();
+    const jumlahLogSebelum = this.#logDarurat.length;
+
+    // Sub-stepping agar setiap tick update(step) selalu <= MAX_DELTA_TIME meskipun timeScale > 1
+    while (sisaDtSkala > 1e-6) {
+      const langkah = Math.min(sisaDtSkala, KINEMATIKA.MAX_DELTA_TIME);
+      this.update(langkah);
+      sisaDtSkala -= langkah;
+    }
+
+    this.#renderSatuFrame();
+
+    const tandaSesudah = this.#buatTandaStatusSinyal();
+    const adaEventPenting =
+      tandaSebelum !== tandaSesudah || this.#logDarurat.length !== jumlahLogSebelum;
+
+    this.#akumulatorUI += dtTerbatas;
+    if (adaEventPenting || this.#akumulatorUI >= this.#intervalUpdateUI) {
+      this.#akumulatorUI = 0;
+      this.#notifikasiUI();
+    }
+
+    if (this.#sedangBerjalan && typeof requestAnimationFrame === 'function') {
+      this.#rafId = requestAnimationFrame((tsBerikutnya) => this.#loop(tsBerikutnya));
+    }
+  }
+
+  // ==================== PENGAMBILAN STATE RENDER, TELEMETRI & PAYLOAD DB ====================
+
+  /**
+   * Mengembalikan instance JalurSimulasi untuk satu lengan tertentu.
+   *
+   * @param {'UTARA'|'TIMUR'|'SELATAN'|'BARAT'} jalur
+   * @returns {JalurSimulasi|null}
+   */
+  ambilJalur(jalur) {
+    const namaValid = normalisasiNamaJalur(jalur);
+    return namaValid ? this.#daftarJalur.get(namaValid) || null : null;
+  }
+
+  /**
+   * Mengembalikan konfigurasi parameter arus aktif keempat lengan (untuk sinkronisasi slider UI).
+   *
+   * @returns {Record<string, { spawnRate: number, spawnAktif: boolean, distribusiKendaraan: Object, distribusiArah: Object }>}
+   */
+  ambilParameterSemuaJalur() {
+    const hasil = {};
+    for (let i = 0; i < URUTAN_ROTASI.length; i += 1) {
+      const nama = URUTAN_ROTASI[i];
+      hasil[nama] = this.#daftarJalur.get(nama).parameter;
+    }
+    return hasil;
+  }
+
+  /**
+   * Menyusun snapshot render lengkap untuk RendererKanvas.js (lampu SUMO, balon hitung mundur,
+   * seluruh kendaraan lintas lengan, status zona sensor SMP, dan indikator darurat).
+   *
+   * @returns {Object}
+   */
+  ambilStateRender() {
+    const statusLampu = {};
+    const infoJalur = {};
+    const petaJalur = {};
+    const semuaKendaraan = [];
+
+    for (let i = 0; i < URUTAN_ROTASI.length; i += 1) {
+      const nama = URUTAN_ROTASI[i];
+      const jalur = this.#daftarJalur.get(nama);
+      const daftarKendaraan = jalur.getDaftarKendaraan();
+      const daftarAmbulans = jalur.getAmbulansAktif();
+      const ambulansMenyeberang = daftarAmbulans.some(
+        (amb) => amb.faseLintasan === 'MENYEBERANG_BEZIER',
+      );
+      const statusEfektif = this.#pengendaliAktif.getStatusLampu(nama);
+      const aktif =
+        nama === this.#pengendaliAktif.jalurAktif &&
+        this.#pengendaliAktif.statusFase !== STATUS_LAMPU.ALL_RED;
+      const sisaWaktu = aktif ? bulatkan(this.#pengendaliAktif.sisaWaktu, 2) : 0;
+      const sedangHold = aktif && this.#pengendaliAktif.sedangHold;
+      const arahDiizinkan = [...this.#pengendaliAktif.getArahDiizinkan(nama)];
+      const totalSmp = jalur.hitungTotalSmpSensor();
+      const smpPerSubLajur = jalur.hitungSmpPerSubLajur();
+      const panjangAntrean = jalur.hitungPanjangAntrean();
+
+      statusLampu[nama] = {
+        jalur: nama,
+        status: statusEfektif,
+        statusLampu: statusEfektif,
+        aktif,
+        sisaWaktu,
+        isHold: sedangHold,
+        sedangHold,
+        arahDiizinkan,
+        durasiHijauTerakhir: bulatkan(jalur.durasiHijauTerakhir, 2),
+        totalSmp,
+        smpPerSubLajur,
+        panjangAntrean,
+        antreanAktif: jalur.hitungAntreanAktif(),
+        adaAmbulans: daftarAmbulans.length > 0,
+        ambulansMenyeberang,
+      };
+
+      infoJalur[nama] = jalur.infoDebug();
+      petaJalur[nama] = jalur;
+      semuaKendaraan.push(...daftarKendaraan);
+    }
+
+    const infoPengendali = this.#pengendaliAktif.infoDebug();
+
+    return {
+      waktuSimulasi: bulatkan(this.#waktuSimulasi, 2),
+      sedangBerjalan: this.#sedangBerjalan,
+      modeKontrol: this.#modeKontrol,
+      skenarioAktif: this.#skenarioAktif,
+      namaSkenarioAktif: this.namaSkenarioAktif,
+      dimensiKanvas: DIMENSI_KANVAS,
+      geometriLengan: GEOMETRI_LENGAN,
+      statusLampu,
+      lampu: statusLampu,
+      kendaraan: semuaKendaraan,
+      daftarJalur: this.#daftarJalur,
+      jalur: petaJalur,
+      infoJalur,
+      pengendali: infoPengendali,
+      darurat: {
+        aktif: infoPengendali.modeDaruratAktif,
+        sedangHold: infoPengendali.sedangHold,
+        ambulansDiprioritaskan: infoPengendali.ambulansDiprioritaskan,
+        antreanDarurat: infoPengendali.antreanDarurat,
+        sisaCooldown: bulatkan(this.#cooldownAmbulans, 2),
+      },
+    };
+  }
+
+  /**
+   * Menghitung dan mengembalikan seluruh metrik performa langsung untuk PengelolaUI.js.
+   *
+   * @returns {Object}
+   */
+  ambilMetrikLangsung() {
+    let panjangAntreanSaatIni = 0;
+    let totalAntreanMendekat = 0;
+    let totalKendaraanAktif = 0;
+    let totalSmpAktif = 0;
+    const perJalur = {};
+    const statusPerJalur = [];
+
+    for (let i = 0; i < URUTAN_ROTASI.length; i += 1) {
+      const nama = URUTAN_ROTASI[i];
+      const jalur = this.#daftarJalur.get(nama);
+      const daftarAmbulans = jalur.getAmbulansAktif();
+      const ambulansMenyeberang = daftarAmbulans.some(
+        (amb) => amb.faseLintasan === 'MENYEBERANG_BEZIER',
+      );
+      const panjangAntrean = jalur.hitungPanjangAntrean();
+      const antreanAktif = jalur.hitungAntreanAktif();
+      const totalSmp = jalur.hitungTotalSmpSensor();
+      const jumlahKendaraanTotal = jalur.daftarKendaraan.length;
+      const statusLampu = this.#pengendaliAktif.getStatusLampu(nama);
+      const aktif =
+        nama === this.#pengendaliAktif.jalurAktif &&
+        this.#pengendaliAktif.statusFase !== STATUS_LAMPU.ALL_RED;
+      const sisaWaktuLampu = aktif ? bulatkan(this.#pengendaliAktif.sisaWaktu, 2) : 0;
+      const isHold = aktif && this.#pengendaliAktif.sedangHold;
+      const arahDiizinkan = [...this.#pengendaliAktif.getArahDiizinkan(nama)];
+
+      panjangAntreanSaatIni += panjangAntrean;
+      totalAntreanMendekat += antreanAktif;
+      totalKendaraanAktif += jumlahKendaraanTotal;
+      totalSmpAktif += totalSmp;
+
+      const ringkasan = {
+        jalur: nama,
+        namaJalur: nama,
+        label: KONFIG_JALUR[nama].label,
+        jumlahSubLajur: KONFIG_JALUR[nama].jumlahSubLajurMasuk,
+        statusLampu,
+        sisaWaktuLampu,
+        isHold,
+        sedangHold: isHold,
+        arahDiizinkan,
+        spawnRate: bulatkan(jalur.spawnRate, 2),
+        distribusiKendaraan: jalur.distribusiKendaraan,
+        distribusiArah: jalur.distribusiArah,
+        jumlahAntrean: antreanAktif,
+        panjangAntrean,
+        totalSmp,
+        smpPerSubLajur: jalur.hitungSmpPerSubLajur(),
+        durasiHijauTerakhir: bulatkan(jalur.durasiHijauTerakhir, 2),
+        adaAmbulans: daftarAmbulans.length > 0,
+        ambulansMenyeberang,
+      };
+
+      perJalur[nama] = ringkasan;
+      statusPerJalur.push(ringkasan);
+    }
+
+    const durasiDetik = bulatkan(this.#waktuSimulasi, 2);
+    const pembagiWaktuTunggu = this.#totalKendaraanSelesai + totalAntreanMendekat;
+    const rataWaktuTunggu =
+      pembagiWaktuTunggu > 0
+        ? bulatkan(this.#akumulasiWaktuTunggu / pembagiWaktuTunggu, 2)
+        : 0;
+    const rataPanjangAntrean =
+      this.#waktuSimulasi > 0
+        ? bulatkan(this.#akumulasiAntreanWaktu / this.#waktuSimulasi, 2)
+        : 0;
+    const throughputPerMenit =
+      this.#waktuSimulasi > 0
+        ? bulatkan((this.#totalKendaraanSelesai / this.#waktuSimulasi) * 60, 2)
+        : 0;
+
+    const ringkasanDarurat = this.#hitungRingkasanDarurat(false);
+    const infoPengendali = this.#pengendaliAktif.infoDebug();
+
+    return {
+      // Status operasional & konfigurasi aktif
+      sedangBerjalan: this.#sedangBerjalan,
+      isBerjalan: this.#sedangBerjalan,
+      timeScale: this.#timeScale,
+      mode_kontrol: this.#modeKontrol,
+      modeKontrol: this.#modeKontrol,
+      nama_skenario: this.#skenarioAktif,
+      skenarioAktif: this.#skenarioAktif,
+      labelSkenario: this.namaSkenarioAktif,
+
+      // Parameter laju per lengan
+      laju_utara: bulatkan(this.#daftarJalur.get('UTARA').spawnRate, 2),
+      laju_timur: bulatkan(this.#daftarJalur.get('TIMUR').spawnRate, 2),
+      laju_selatan: bulatkan(this.#daftarJalur.get('SELATAN').spawnRate, 2),
+      laju_barat: bulatkan(this.#daftarJalur.get('BARAT').spawnRate, 2),
+
+      // Metrik inti (kontrak database & HUD)
+      durasi_detik: durasiDetik,
+      total_kendaraan_selesai: this.#totalKendaraanSelesai,
+      total_kendaraan_keluar: this.#totalKendaraanKeluar,
+      rata_waktu_tunggu: rataWaktuTunggu,
+      rata_panjang_antrean: rataPanjangAntrean,
+      throughput_per_menit: throughputPerMenit,
+      jumlah_darurat: ringkasanDarurat.jumlah_darurat,
+      rata_respon_darurat: ringkasanDarurat.rata_respon_darurat,
+
+      // Metrik seketika (live HUD)
+      panjang_antrean_saat_ini: panjangAntreanSaatIni,
+      total_antrean_mendekat: totalAntreanMendekat,
+      total_kendaraan_aktif: totalKendaraanAktif,
+      total_smp_aktif: bulatkan(totalSmpAktif, 2),
+      sisa_cooldown_ambulans: bulatkan(this.#cooldownAmbulans, 2),
+
+      // Rincian pengendali, per lengan, dan darurat
+      pengendali: infoPengendali,
+      perJalur,
+      statusPerJalur,
+      darurat: {
+        aktif: infoPengendali.modeDaruratAktif,
+        sedangHold: infoPengendali.sedangHold,
+        ambulansDiprioritaskan: infoPengendali.ambulansDiprioritaskan,
+        antreanDarurat: infoPengendali.antreanDarurat,
+        jumlahAktif: this.#pelacakAmbulans.size,
+        jumlahSelesai: this.#logDarurat.length,
+        sisaCooldown: bulatkan(this.#cooldownAmbulans, 2),
+      },
+      log_darurat: ringkasanDarurat.log_darurat,
+
+      // Alias kompatibilitas v1.0
+      waktuSimulasi: durasiDetik,
+      awtDetik: rataWaktuTunggu,
+      totalThroughput: this.#totalKendaraanSelesai,
+      totalAntreanAktif: totalAntreanMendekat,
+      avgResponsDarurat:
+        ringkasanDarurat.jumlah_darurat > 0
+          ? ringkasanDarurat.rata_respon_darurat
+          : null,
+      infoPengendali,
+    };
+  }
+
+  /**
+   * Alias kompatibilitas v1.0 untuk ambilMetrikLangsung().
+   *
+   * @returns {Object}
+   */
+  getSnapshotTelemetri() {
+    return this.ambilMetrikLangsung();
+  }
+
+  /**
+   * Menyusun payload sesi lengkap yang 100% sesuai kontrak validasi backend `POST /api/sesi.php`.
+   *
+   * @returns {{
+   *   mode_kontrol: string,
+   *   nama_skenario: string,
+   *   laju_utara: number,
+   *   laju_timur: number,
+   *   laju_selatan: number,
+   *   laju_barat: number,
+   *   durasi_detik: number,
+   *   total_kendaraan_selesai: number,
+   *   rata_waktu_tunggu: number,
+   *   rata_panjang_antrean: number,
+   *   throughput_per_menit: number,
+   *   jumlah_darurat: number,
+   *   rata_respon_darurat: number,
+   *   log_darurat: Array<{ jalur_asal: string, waktu_deteksi_detik: number, waktu_respon_detik: number }>
+   * }}
+   */
+  ambilPayloadSesi() {
+    const metrik = this.ambilMetrikLangsung();
+    const ringkasanDaruratFinal = this.#hitungRingkasanDarurat(true);
+
+    return {
+      mode_kontrol: this.#modeKontrol,
+      nama_skenario: this.#skenarioAktif,
+      laju_utara: bulatkan(this.#daftarJalur.get('UTARA').spawnRate, 2),
+      laju_timur: bulatkan(this.#daftarJalur.get('TIMUR').spawnRate, 2),
+      laju_selatan: bulatkan(this.#daftarJalur.get('SELATAN').spawnRate, 2),
+      laju_barat: bulatkan(this.#daftarJalur.get('BARAT').spawnRate, 2),
+      durasi_detik: metrik.durasi_detik,
+      total_kendaraan_selesai: metrik.total_kendaraan_selesai,
+      rata_waktu_tunggu: metrik.rata_waktu_tunggu,
+      rata_panjang_antrean: metrik.rata_panjang_antrean,
+      throughput_per_menit: metrik.throughput_per_menit,
+      jumlah_darurat: ringkasanDaruratFinal.jumlah_darurat,
+      rata_respon_darurat: ringkasanDaruratFinal.rata_respon_darurat,
+      log_darurat: ringkasanDaruratFinal.log_darurat,
+    };
+  }
+
+  /**
+   * Alias kompatibilitas v1.0 untuk ambilPayloadSesi().
+   *
+   * @returns {Object}
+   */
+  eksporPayloadSesi() {
+    return this.ambilPayloadSesi();
+  }
+
+  // ==================== HELPER INTERNAL (PRIVATE) ====================
+
+  #buatInstancePengendali(mode) {
+    if (mode === MODE_KONTROL_VALID.RESPONSIF) {
+      return new PengendaliResponsif();
+    }
+    return new PengendaliStatis();
+  }
+
+  #clampTimeScale(skala) {
+    const angka = Number(skala);
+    if (!Number.isFinite(angka) || angka <= 0) {
+      return 1;
+    }
+    return Math.max(0.25, Math.min(4, angka));
+  }
+
+  #terapkanKonfigurasiSkenarioInternal(idSkenario) {
+    const mentah = String(idSkenario || '').trim().toUpperCase();
+    const idTerpetakan = SKENARIO_KAMPUS[mentah]
+      ? mentah
+      : ALIAS_SKENARIO[mentah] || null;
+
+    if (!idTerpetakan || !SKENARIO_KAMPUS[idTerpetakan]) {
+      return false;
+    }
+
+    const skenario = SKENARIO_KAMPUS[idTerpetakan];
+    this.#skenarioAktif = idTerpetakan;
+
+    for (let i = 0; i < URUTAN_ROTASI.length; i += 1) {
+      const nama = URUTAN_ROTASI[i];
+      const jalur = this.#daftarJalur.get(nama);
+      jalur.terapkanSkenario(skenario);
+    }
+
+    return true;
+  }
+
+  /**
+   * Mengumpulkan data sensor tiap lengan (agregasi SMP, deteksi ambulans, dan status
+   * ambulans yang masih melintasi kotak simpang Bezier untuk mendukung fase Hold).
+   *
+   * @returns {Record<string, Object>}
+   */
+  #kumpulkanDataSensorJalur() {
+    const dataJalur = {};
+
+    for (let i = 0; i < URUTAN_ROTASI.length; i += 1) {
+      const nama = URUTAN_ROTASI[i];
+      const jalur = this.#daftarJalur.get(nama);
+      const daftarKendaraan = jalur.getDaftarKendaraan();
+      const daftarAmbulans = jalur.getAmbulansAktif();
+      const smp = jalur.hitungTotalSmpSensor();
+      const adaAmbulans = daftarAmbulans.length > 0;
+      const ambulansMenyeberang = daftarAmbulans.some(
+        (amb) => amb.faseLintasan === 'MENYEBERANG_BEZIER',
+      );
+      const ambulansMendekat = daftarAmbulans.some(
+        (amb) => amb.faseLintasan === 'MENDEKAT',
+      );
+
+      dataJalur[nama] = {
+        nama,
+        jalur: nama,
+        smp,
+        totalSmp: smp,
+        smpSensor: smp,
+        adaAmbulans,
+        ambulansMenyeberang,
+        ambulansMendekat,
+        jumlahKendaraanSensor: jalur.getKendaraanDiSensor().length,
+        jumlahAntrean: jalur.hitungPanjangAntrean(),
+        daftarKendaraan,
+        ambulans: daftarAmbulans,
+        getDaftarKendaraan: () => daftarKendaraan,
+        getAmbulansAktif: () => daftarAmbulans,
+        hitungTotalSmpSensor: () => smp,
+        setStatusLampu: (...args) => jalur.setStatusLampu(...args),
+      };
+    }
+
+    return dataJalur;
+  }
+
+  #sinkronkanStatusLampuKeJalur() {
+    for (let i = 0; i < URUTAN_ROTASI.length; i += 1) {
+      const nama = URUTAN_ROTASI[i];
+      const jalur = this.#daftarJalur.get(nama);
+      const statusEfektif = this.#pengendaliAktif.getStatusLampu(nama);
+      const aktif =
+        nama === this.#pengendaliAktif.jalurAktif &&
+        this.#pengendaliAktif.statusFase !== STATUS_LAMPU.ALL_RED;
+      const sisaWaktu = aktif ? this.#pengendaliAktif.sisaWaktu : 0;
+      const sedangHold = aktif && this.#pengendaliAktif.sedangHold;
+      const durasiHijau = aktif ? this.#pengendaliAktif.durasiHijauSaatIni : null;
+      const arahDiizinkan = this.#pengendaliAktif.getArahDiizinkan(nama);
+
+      jalur.setStatusLampu(
+        statusEfektif,
+        sisaWaktu,
+        sedangHold,
+        durasiHijau,
+        arahDiizinkan,
+      );
+    }
+  }
+
+  #kumpulkanSemuaKendaraan() {
+    const semua = [];
+    for (let i = 0; i < URUTAN_ROTASI.length; i += 1) {
+      const jalur = this.#daftarJalur.get(URUTAN_ROTASI[i]);
+      semua.push(...jalur.daftarKendaraan);
+    }
+    return semua;
+  }
+
+  #daftarkanPelacakAmbulans(ambulans, jalurAsal) {
+    if (!ambulans) return;
+    const id = ambulans.id ?? `${jalurAsal}-AMB-${this.#pelacakAmbulans.size + this.#logDarurat.length + 1}`;
+    if (this.#pelacakAmbulans.has(id)) return;
+
+    this.#pelacakAmbulans.set(id, {
+      id,
+      jalur_asal: jalurAsal,
+      waktu_deteksi_detik: this.#waktuSimulasi,
+    });
+  }
+
+  #perbaruiPelacakAmbulans() {
+    const idAktifSaatIni = new Set();
+
+    for (let i = 0; i < URUTAN_ROTASI.length; i += 1) {
+      const nama = URUTAN_ROTASI[i];
+      const jalur = this.#daftarJalur.get(nama);
+      const daftarAmbulans = jalur.getAmbulansAktif();
+
+      for (let j = 0; j < daftarAmbulans.length; j += 1) {
+        const amb = daftarAmbulans[j];
+        const id = amb.id ?? `${nama}-AMB-${j}`;
+        idAktifSaatIni.add(id);
+
+        if (!this.#pelacakAmbulans.has(id)) {
+          this.#daftarkanPelacakAmbulans(amb, amb.jalur || nama);
         }
       }
     }
 
-    let throughputBaru = 0;
-    let totalWaktuTungguBaru = 0;
-    const semuaKendaraan = [];
-
-    for (const nama of URUTAN_ROTASI) {
-      const jalur = this.#daftarJalur.get(nama);
-      const hasil = jalur.perbarui(dt, this.#waktuSimulasi, batas);
-      throughputBaru += hasil.throughputBaru;
-      totalWaktuTungguBaru += hasil.totalWaktuTungguBaru;
-      for (const log of hasil.logDaruratBaru) {
-        this.#logDaruratSesi.push(log);
+    // Finalisasi ambulans yang telah selesai melintasi kotak simpang (fase MENINGGALKAN / keluar layar)
+    this.#pelacakAmbulans.forEach((entri, id) => {
+      if (!idAktifSaatIni.has(id)) {
+        const durasiRespon = Math.max(0.01, this.#waktuSimulasi - entri.waktu_deteksi_detik);
+        this.#logDarurat.push({
+          jalur_asal: entri.jalur_asal,
+          waktu_deteksi_detik: bulatkan(entri.waktu_deteksi_detik, 2),
+          waktu_respon_detik: bulatkan(durasiRespon, 2),
+        });
+        this.#pelacakAmbulans.delete(id);
       }
-      semuaKendaraan.push(...jalur.getDaftarKendaraan());
+    });
+  }
+
+  /**
+   * Menghitung ringkasan kejadian darurat dan rata-rata waktu responsnya.
+   *
+   * @param {boolean} sertakanYangMasihBerjalan - Jika true (saat ekspor payload sesi),
+   *   ambulans yang masih melintas tetap disertakan dengan waktu respons berjalan.
+   * @returns {{ jumlah_darurat: number, rata_respon_darurat: number, log_darurat: Array<Object> }}
+   */
+  #hitungRingkasanDarurat(sertakanYangMasihBerjalan = false) {
+    const daftarLog = this.#logDarurat.map((item) => ({
+      jalur_asal: item.jalur_asal,
+      waktu_deteksi_detik: bulatkan(item.waktu_deteksi_detik, 2),
+      waktu_respon_detik: bulatkan(item.waktu_respon_detik, 2),
+    }));
+
+    if (sertakanYangMasihBerjalan && this.#pelacakAmbulans.size > 0) {
+      this.#pelacakAmbulans.forEach((entri) => {
+        const durasiBerjalan = Math.max(0, this.#waktuSimulasi - entri.waktu_deteksi_detik);
+        daftarLog.push({
+          jalur_asal: entri.jalur_asal,
+          waktu_deteksi_detik: bulatkan(entri.waktu_deteksi_detik, 2),
+          waktu_respon_detik: bulatkan(durasiBerjalan, 2),
+        });
+      });
     }
 
-    this.#totalThroughput += throughputBaru;
-    this.#akumulasiWaktuTunggu += totalWaktuTungguBaru;
+    const jumlahDarurat = daftarLog.length;
+    const totalRespon = daftarLog.reduce((acc, item) => acc + item.waktu_respon_detik, 0);
+    const rataResponDarurat = jumlahDarurat > 0 ? bulatkan(totalRespon / jumlahDarurat, 2) : 0;
 
-    const statusLajur = {};
-    for (const nama of URUTAN_ROTASI) {
-      const jalur = this.#daftarJalur.get(nama);
-      statusLajur[nama] = {
-        status: jalur.statusLampu,
-        sisaWaktu: jalur.sisaWaktuLampu,
-        isHold: jalur.isHold,
-      };
-    }
+    return {
+      jumlah_darurat: jumlahDarurat,
+      rata_respon_darurat: rataResponDarurat,
+      log_darurat: daftarLog,
+    };
+  }
 
-    this.#rendererKanvas.render(statusLajur, semuaKendaraan);
-    this.#onTickCallback?.(this.getSnapshotTelemetri());
-
-    this.#rafId = requestAnimationFrame((ts2) => this.#loop(ts2));
+  #buatTandaStatusSinyal() {
+    return `${this.#pengendaliAktif.jalurAktif}|${this.#pengendaliAktif.statusFase}|${this.#pengendaliAktif.sedangHold ? 1 : 0}|${this.#pengendaliAktif.modeDaruratAktif ? 1 : 0}`;
   }
 
   #renderSatuFrame() {
-    const statusLajur = {};
-    for (const nama of URUTAN_ROTASI) {
-      const jalur = this.#daftarJalur.get(nama);
-      statusLajur[nama] = {
-        status: jalur.statusLampu,
-        sisaWaktu: jalur.sisaWaktuLampu,
-        isHold: jalur.isHold,
-      };
+    if (!this.#rendererKanvas || typeof this.#rendererKanvas.render !== 'function') {
+      return;
     }
-    this.#rendererKanvas.render(statusLajur, []);
+
+    const stateRender = this.ambilStateRender();
+
+    // Kompatibel dengan RendererKanvas v2.0 render(stateRender) maupun v1.0 render(statusLajur, semuaKendaraan)
+    if (this.#rendererKanvas.render.length >= 2) {
+      this.#rendererKanvas.render(
+        stateRender.statusLampu,
+        stateRender.kendaraan,
+        stateRender,
+      );
+    } else {
+      this.#rendererKanvas.render(stateRender);
+    }
+  }
+
+  #notifikasiUI() {
+    if (!this.#onUpdateUI && !this.#onTickCallback) {
+      return;
+    }
+
+    const metrik = this.ambilMetrikLangsung();
+    this.#onUpdateUI?.(metrik);
+    this.#onTickCallback?.(metrik);
   }
 }
 
