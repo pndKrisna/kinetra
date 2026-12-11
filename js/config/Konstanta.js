@@ -1,3 +1,11 @@
+/**
+ * Konstanta.js — Konfigurasi domain lalu lintas TrafficSense v2.0
+ * Studi kasus: Simpang Empat Jl. Udayana – Plaza Undiksha – Gerbang Rektorat (Gde Manik)
+ *
+ * Catatan: Koordinat geometris detail (titik spawn, garis henti, zona sensor, dan
+ * titik kontrol kurva Bezier) dipisahkan ke js/config/GeometriSimpang.js.
+ */
+
 const beku = (nilai) => {
   if (nilai !== null && typeof nilai === 'object' && !Object.isFrozen(nilai)) {
     Object.values(nilai).forEach(beku);
@@ -6,104 +14,134 @@ const beku = (nilai) => {
   return nilai;
 };
 
-export const URUTAN_ROTASI = beku(Object.freeze(['UTARA', 'TIMUR', 'SELATAN', 'BARAT']));
+export const URUTAN_ROTASI = beku(['UTARA', 'TIMUR', 'SELATAN', 'BARAT']);
 
-export const KONFIG_JALUR = beku(Object.freeze({
-  UTARA: beku(Object.freeze({
+export const KONFIG_JALUR = beku({
+  UTARA: {
     nama: 'UTARA',
-    sumbu: 'y',
+    label: 'Utara (Plaza Undiksha)',
+    jumlahSubLajurMasuk: 2,
+    daftarSubLajur: ['KIRI', 'KANAN'],
+    sumbuUtama: 'y',
+    tandaGerak: 1,
     arahMasuk: Math.PI / 2,
-    tandaGerak: 1,
-    subLajur: beku(Object.freeze({ KIRI: 460, KANAN: 420 })),
-    garisHenti: 310,
-    sensorMin: 70,
-    sensorMax: 310,
-  })),
-  TIMUR: beku(Object.freeze({
+  },
+  TIMUR: {
     nama: 'TIMUR',
-    sumbu: 'x',
+    label: 'Timur (Jl. Udayana)',
+    jumlahSubLajurMasuk: 2,
+    daftarSubLajur: ['KIRI', 'KANAN'],
+    sumbuUtama: 'x',
+    tandaGerak: -1,
     arahMasuk: Math.PI,
-    tandaGerak: -1,
-    subLajur: beku(Object.freeze({ KIRI: 460, KANAN: 420 })),
-    garisHenti: 490,
-    sensorMin: 490,
-    sensorMax: 730,
-  })),
-  SELATAN: beku(Object.freeze({
+  },
+  SELATAN: {
     nama: 'SELATAN',
-    sumbu: 'y',
-    arahMasuk: -Math.PI / 2,
+    label: 'Selatan (Gerbang Rektorat)',
+    jumlahSubLajurMasuk: 1,
+    daftarSubLajur: ['TUNGGAL'],
+    sumbuUtama: 'y',
     tandaGerak: -1,
-    subLajur: beku(Object.freeze({ KIRI: 340, KANAN: 380 })),
-    garisHenti: 490,
-    sensorMin: 490,
-    sensorMax: 730,
-  })),
-  BARAT: beku(Object.freeze({
+    arahMasuk: -Math.PI / 2,
+  },
+  BARAT: {
     nama: 'BARAT',
-    sumbu: 'x',
-    arahMasuk: 0,
+    label: 'Barat (Jl. Udayana)',
+    jumlahSubLajurMasuk: 2,
+    daftarSubLajur: ['KIRI', 'KANAN'],
+    sumbuUtama: 'x',
     tandaGerak: 1,
-    subLajur: beku(Object.freeze({ KIRI: 340, KANAN: 380 })),
-    garisHenti: 310,
-    sensorMin: 70,
-    sensorMax: 310,
-  })),
-}));
+    arahMasuk: 0,
+  },
+});
 
-export const SPEK_KENDARAAN = beku(Object.freeze({
-  MOTOR: beku(Object.freeze({
+export const ARAH_BELOK = beku({
+  LURUS: 'LURUS',
+  BELOK_KIRI: 'BELOK_KIRI',
+  BELOK_KANAN: 'BELOK_KANAN',
+});
+
+export const ATURAN_SUBLAJUR = beku({
+  UTARA: {
+    KIRI: [ARAH_BELOK.LURUS, ARAH_BELOK.BELOK_KIRI],
+    KANAN: [ARAH_BELOK.LURUS, ARAH_BELOK.BELOK_KANAN],
+  },
+  TIMUR: {
+    KIRI: [ARAH_BELOK.LURUS, ARAH_BELOK.BELOK_KIRI],
+    KANAN: [ARAH_BELOK.LURUS, ARAH_BELOK.BELOK_KANAN],
+  },
+  SELATAN: {
+    TUNGGAL: [ARAH_BELOK.LURUS, ARAH_BELOK.BELOK_KIRI, ARAH_BELOK.BELOK_KANAN],
+  },
+  BARAT: {
+    KIRI: [ARAH_BELOK.LURUS, ARAH_BELOK.BELOK_KIRI],
+    KANAN: [ARAH_BELOK.LURUS, ARAH_BELOK.BELOK_KANAN],
+  },
+});
+
+export const SPEK_KENDARAAN = beku({
+  MOTOR: {
     jenis: 'MOTOR',
     lebar: 14,
     panjang: 26,
     kecepatanMaks: 155,
+    kecepatanBelokMaks: 85,
     akselerasi: 110,
     deselerasi: 200,
     bobotSmp: 0.5,
     bobotSpawn: 0.45,
-  })),
-  MOBIL: beku(Object.freeze({
+  },
+  MOBIL: {
     jenis: 'MOBIL',
     lebar: 24,
     panjang: 44,
     kecepatanMaks: 135,
+    kecepatanBelokMaks: 72,
     akselerasi: 85,
     deselerasi: 170,
     bobotSmp: 1.0,
     bobotSpawn: 0.40,
-  })),
-  TRUK: beku(Object.freeze({
+  },
+  TRUK: {
     jenis: 'TRUK',
     lebar: 28,
     panjang: 68,
     kecepatanMaks: 100,
+    kecepatanBelokMaks: 52,
     akselerasi: 55,
     deselerasi: 135,
     bobotSmp: 2.5,
     bobotSpawn: 0.15,
-  })),
-  AMBULANS: beku(Object.freeze({
+  },
+  AMBULANS: {
     jenis: 'AMBULANS',
     lebar: 26,
     panjang: 48,
     kecepatanMaks: 175,
+    kecepatanBelokMaks: 95,
     akselerasi: 120,
     deselerasi: 210,
     bobotSmp: 1.0,
     bobotSpawn: 0,
-  })),
-}));
+  },
+});
 
-export const KINEMATIKA = beku(Object.freeze({
+export const KINEMATIKA = beku({
   GAP_MIN: 14,
   SPAWN_GUARD_MIN: 24,
   MARGIN_SPAWN_LAYAR: 60,
   AMBANG_BERHENTI: 5,
   MAX_DELTA_TIME: 0.05,
   COOLDOWN_AMBULANS: 3.0,
-}));
+  MOTOR_SEJAJAR: {
+    aktif: true,
+    offsetLateral: 7,
+    ambangKecepatan: 30,
+    toleransiLongitudinal: 10,
+  },
+});
 
-export const TIMER_LAMPU = beku(Object.freeze({
+export const TIMER_LAMPU = beku({
   STATIS_HIJAU: 15.0,
   STATIS_KUNING: 2.5,
   STATIS_ALL_RED: 1.0,
@@ -117,10 +155,186 @@ export const TIMER_LAMPU = beku(Object.freeze({
   RESPONSIF_ALL_RED: 1.0,
   DARURAT_KUNING: 2.0,
   DARURAT_ALL_RED: 0.8,
-}));
+});
 
-export const PRESET_KEPADATAN = beku(Object.freeze({
-  SEPI: beku(Object.freeze({ us: 0.15, tb: 0.15 })),
-  NORMAL: beku(Object.freeze({ us: 0.35, tb: 0.35 })),
-  PADAT_ASIMETRIS: beku(Object.freeze({ us: 0.65, tb: 0.15 })),
-}));
+export const SKENARIO_KAMPUS = beku({
+  HARI_KULIAH_NORMAL: {
+    id: 'HARI_KULIAH_NORMAL',
+    nama: 'Hari Kuliah Normal',
+    deskripsi: 'Arus rutin harian Jl. Udayana dengan dominasi motor mahasiswa dari Plaza Undiksha dan Gerbang Rektorat.',
+    arusPerJalur: {
+      UTARA: {
+        spawnRate: 0.15,
+        distribusiKendaraan: { MOTOR: 0.85, MOBIL: 0.15, TRUK: 0.00 },
+        distribusiArah: { LURUS: 0.30, BELOK_KIRI: 0.35, BELOK_KANAN: 0.35 },
+      },
+      TIMUR: {
+        spawnRate: 0.35,
+        distribusiKendaraan: { MOTOR: 0.70, MOBIL: 0.25, TRUK: 0.05 },
+        distribusiArah: { LURUS: 0.75, BELOK_KIRI: 0.15, BELOK_KANAN: 0.10 },
+      },
+      SELATAN: {
+        spawnRate: 0.10,
+        distribusiKendaraan: { MOTOR: 0.80, MOBIL: 0.20, TRUK: 0.00 },
+        distribusiArah: { LURUS: 0.20, BELOK_KIRI: 0.40, BELOK_KANAN: 0.40 },
+      },
+      BARAT: {
+        spawnRate: 0.35,
+        distribusiKendaraan: { MOTOR: 0.70, MOBIL: 0.25, TRUK: 0.05 },
+        distribusiArah: { LURUS: 0.75, BELOK_KIRI: 0.15, BELOK_KANAN: 0.10 },
+      },
+    },
+  },
+  KEDATANGAN_WISUDA: {
+    id: 'KEDATANGAN_WISUDA',
+    nama: 'Kedatangan Wisuda',
+    deskripsi: 'Lonjakan mobil keluarga dan tamu dari arah Jl. Udayana menuju Gerbang Rektorat dan Plaza Undiksha pada pagi hari.',
+    arusPerJalur: {
+      UTARA: {
+        spawnRate: 0.20,
+        distribusiKendaraan: { MOTOR: 0.50, MOBIL: 0.50, TRUK: 0.00 },
+        distribusiArah: { LURUS: 0.40, BELOK_KIRI: 0.30, BELOK_KANAN: 0.30 },
+      },
+      TIMUR: {
+        spawnRate: 0.65,
+        distribusiKendaraan: { MOTOR: 0.35, MOBIL: 0.60, TRUK: 0.05 },
+        distribusiArah: { LURUS: 0.40, BELOK_KIRI: 0.40, BELOK_KANAN: 0.20 },
+      },
+      SELATAN: {
+        spawnRate: 0.10,
+        distribusiKendaraan: { MOTOR: 0.40, MOBIL: 0.60, TRUK: 0.00 },
+        distribusiArah: { LURUS: 0.20, BELOK_KIRI: 0.40, BELOK_KANAN: 0.40 },
+      },
+      BARAT: {
+        spawnRate: 0.65,
+        distribusiKendaraan: { MOTOR: 0.35, MOBIL: 0.60, TRUK: 0.05 },
+        distribusiArah: { LURUS: 0.40, BELOK_KIRI: 0.20, BELOK_KANAN: 0.40 },
+      },
+    },
+  },
+  BUBARAN_WISUDA: {
+    id: 'BUBARAN_WISUDA',
+    nama: 'Bubaran Wisuda',
+    deskripsi: 'Arus keluar padat didominasi mobil dari lajur tunggal Gerbang Rektorat menuju Jl. Udayana usai upacara wisuda.',
+    arusPerJalur: {
+      UTARA: {
+        spawnRate: 0.25,
+        distribusiKendaraan: { MOTOR: 0.55, MOBIL: 0.45, TRUK: 0.00 },
+        distribusiArah: { LURUS: 0.30, BELOK_KIRI: 0.35, BELOK_KANAN: 0.35 },
+      },
+      TIMUR: {
+        spawnRate: 0.40,
+        distribusiKendaraan: { MOTOR: 0.45, MOBIL: 0.50, TRUK: 0.05 },
+        distribusiArah: { LURUS: 0.70, BELOK_KIRI: 0.15, BELOK_KANAN: 0.15 },
+      },
+      SELATAN: {
+        spawnRate: 0.75,
+        distribusiKendaraan: { MOTOR: 0.35, MOBIL: 0.65, TRUK: 0.00 },
+        distribusiArah: { LURUS: 0.10, BELOK_KIRI: 0.45, BELOK_KANAN: 0.45 },
+      },
+      BARAT: {
+        spawnRate: 0.40,
+        distribusiKendaraan: { MOTOR: 0.45, MOBIL: 0.50, TRUK: 0.05 },
+        distribusiArah: { LURUS: 0.70, BELOK_KIRI: 0.15, BELOK_KANAN: 0.15 },
+      },
+    },
+  },
+  PKKMB_MAHASISWA_BARU: {
+    id: 'PKKMB_MAHASISWA_BARU',
+    nama: 'PKKMB Mahasiswa Baru',
+    deskripsi: 'Gelombang tinggi sepeda motor mahasiswa baru memadati Jl. Udayana dan akses masuk Plaza Undiksha serta Rektorat.',
+    arusPerJalur: {
+      UTARA: {
+        spawnRate: 0.35,
+        distribusiKendaraan: { MOTOR: 0.90, MOBIL: 0.10, TRUK: 0.00 },
+        distribusiArah: { LURUS: 0.35, BELOK_KIRI: 0.35, BELOK_KANAN: 0.30 },
+      },
+      TIMUR: {
+        spawnRate: 0.60,
+        distribusiKendaraan: { MOTOR: 0.85, MOBIL: 0.12, TRUK: 0.03 },
+        distribusiArah: { LURUS: 0.45, BELOK_KIRI: 0.35, BELOK_KANAN: 0.20 },
+      },
+      SELATAN: {
+        spawnRate: 0.25,
+        distribusiKendaraan: { MOTOR: 0.85, MOBIL: 0.15, TRUK: 0.00 },
+        distribusiArah: { LURUS: 0.20, BELOK_KIRI: 0.40, BELOK_KANAN: 0.40 },
+      },
+      BARAT: {
+        spawnRate: 0.60,
+        distribusiKendaraan: { MOTOR: 0.85, MOBIL: 0.12, TRUK: 0.03 },
+        distribusiArah: { LURUS: 0.45, BELOK_KIRI: 0.20, BELOK_KANAN: 0.35 },
+      },
+    },
+  },
+  EVENT_GDE_MANIK: {
+    id: 'EVENT_GDE_MANIK',
+    nama: 'Event Gde Manik',
+    deskripsi: 'Aktivitas acara besar di Gedung Kesenian Gde Manik dengan arus masuk-keluar padat dan kendaraan logistik/bus rombongan.',
+    arusPerJalur: {
+      UTARA: {
+        spawnRate: 0.25,
+        distribusiKendaraan: { MOTOR: 0.70, MOBIL: 0.30, TRUK: 0.00 },
+        distribusiArah: { LURUS: 0.35, BELOK_KIRI: 0.35, BELOK_KANAN: 0.30 },
+      },
+      TIMUR: {
+        spawnRate: 0.55,
+        distribusiKendaraan: { MOTOR: 0.55, MOBIL: 0.40, TRUK: 0.05 },
+        distribusiArah: { LURUS: 0.50, BELOK_KIRI: 0.35, BELOK_KANAN: 0.15 },
+      },
+      SELATAN: {
+        spawnRate: 0.55,
+        distribusiKendaraan: { MOTOR: 0.55, MOBIL: 0.40, TRUK: 0.05 },
+        distribusiArah: { LURUS: 0.15, BELOK_KIRI: 0.45, BELOK_KANAN: 0.40 },
+      },
+      BARAT: {
+        spawnRate: 0.55,
+        distribusiKendaraan: { MOTOR: 0.55, MOBIL: 0.40, TRUK: 0.05 },
+        distribusiArah: { LURUS: 0.50, BELOK_KIRI: 0.15, BELOK_KANAN: 0.35 },
+      },
+    },
+  },
+});
+
+export const BATAS_KUSTOM_LANJUTAN = beku({
+  spawnRate: {
+    min: 0.05,
+    max: 0.80,
+    step: 0.05,
+    default: 0.35,
+  },
+  bobotKendaraan: {
+    min: 0,
+    max: 100,
+    step: 1,
+    default: {
+      MOTOR: 70,
+      MOBIL: 25,
+      TRUK: 5,
+    },
+  },
+  rasioArahBelok: {
+    min: 0,
+    max: 100,
+    step: 1,
+    default: {
+      LURUS: 60,
+      BELOK_KIRI: 20,
+      BELOK_KANAN: 20,
+    },
+  },
+});
+
+export const PRESET_KEPADATAN = SKENARIO_KAMPUS;
+
+export default beku({
+  URUTAN_ROTASI,
+  KONFIG_JALUR,
+  ARAH_BELOK,
+  ATURAN_SUBLAJUR,
+  SPEK_KENDARAAN,
+  KINEMATIKA,
+  TIMER_LAMPU,
+  SKENARIO_KAMPUS,
+  BATAS_KUSTOM_LANJUTAN,
+  PRESET_KEPADATAN,
+});
