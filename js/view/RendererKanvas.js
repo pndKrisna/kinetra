@@ -790,117 +790,151 @@ export class RendererKanvas {
     // Badge hitung mundur sisa detik lampu hijau atau label 'HOLD' saat ambulans aktif
     if (tampilkanBadge && konfigSinyal.balon) {
       const teks = isHold ? 'HOLD' : `${Math.max(0, sisaWaktu ?? 0).toFixed(1)}s`;
-      this.#gambarBadgeSinyal(ctx, konfigSinyal.balon, teks, isHold, pulsaHold);
+      this.#gambarBadgeSinyal(ctx, konfigSinyal.balon, teks, isHold);
     }
   }
 
-  #gambarBadgeSinyal(ctx, jangkar, teks, isHold, pulsaHold) {
-    const tinggiBadge = 28;
-    const radius = 8;
-    const jarakDariBatang = 9;
-    const panjangEkor = 7;
-    const setengahAlasEkor = 5.5;
+  #gambarBalonFlat(ctx, x, y, w, h, teks, warna, arah = 'BAWAH') {
+    const radius = 6;
+    const alasEkor = 10;
+    const tinggiEkor = 5;
+    const cx = x + w / 2;
+    const cy = y + h / 2;
+    const r = radius;
+    const a = alasEkor / 2;
+    const t = tinggiEkor;
 
     ctx.save();
+    ctx.font = '700 12px "JetBrains Mono", "Poppins", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
 
-    ctx.font = isHold
-      ? '800 12.5px system-ui, -apple-system, "Segoe UI", sans-serif'
-      : '700 13px "SFMono-Regular", ui-monospace, Menlo, Consolas, monospace';
-
-    const lebarTeks = ctx.measureText(teks).width;
-    const lebarBadge = Math.max(isHold ? 66 : 58, Math.ceil(lebarTeks + 22));
-
-    let boxX = 0;
-    let boxY = 0;
-    let ujungX = 0;
-    let ujungY = 0;
-    let alas1X = 0;
-    let alas1Y = 0;
-    let alas2X = 0;
-    let alas2Y = 0;
-
-    switch (jangkar.arahEkor) {
-      case 'KIRI': // UTARA -> badge di sisi kanan bahu jalan
-        ujungX = jangkar.x + jarakDariBatang;
-        ujungY = jangkar.y;
-        boxX = ujungX + panjangEkor;
-        boxY = jangkar.y - tinggiBadge / 2;
-        alas1X = boxX + 1;
-        alas1Y = jangkar.y - setengahAlasEkor;
-        alas2X = boxX + 1;
-        alas2Y = jangkar.y + setengahAlasEkor;
-        break;
-
-      case 'KANAN': // SELATAN -> badge di sisi kiri bahu jalan (aturan lajur kiri Indonesia)
-        ujungX = jangkar.x - jarakDariBatang;
-        ujungY = jangkar.y;
-        boxX = ujungX - panjangEkor - lebarBadge;
-        boxY = jangkar.y - tinggiBadge / 2;
-        alas1X = boxX + lebarBadge - 1;
-        alas1Y = jangkar.y - setengahAlasEkor;
-        alas2X = boxX + lebarBadge - 1;
-        alas2Y = jangkar.y + setengahAlasEkor;
-        break;
-
-      case 'ATAS': // TIMUR -> badge di bahu bawah
-        ujungX = jangkar.x;
-        ujungY = jangkar.y + jarakDariBatang;
-        boxX = jangkar.x - lebarBadge / 2;
-        boxY = ujungY + panjangEkor;
-        alas1X = jangkar.x - setengahAlasEkor;
-        alas1Y = boxY + 1;
-        alas2X = jangkar.x + setengahAlasEkor;
-        alas2Y = boxY + 1;
-        break;
-
-      case 'BAWAH': // BARAT -> badge di bahu atas
-      default:
-        ujungX = jangkar.x;
-        ujungY = jangkar.y - jarakDariBatang;
-        boxX = jangkar.x - lebarBadge / 2;
-        boxY = ujungY - panjangEkor - tinggiBadge;
-        alas1X = jangkar.x - setengahAlasEkor;
-        alas1Y = boxY + tinggiBadge - 1;
-        alas2X = jangkar.x + setengahAlasEkor;
-        alas2Y = boxY + tinggiBadge - 1;
-        break;
-    }
-
-    const warnaLatar = isHold
-      ? pulsaHold > 0.45
-        ? '#dc2626'
-        : '#f59e0b'
-      : '#16a34a';
-
-    ctx.fillStyle = warnaLatar;
-    ctx.shadowColor = isHold ? 'rgba(220, 38, 38, 0.50)' : 'rgba(5, 5, 5, 0.55)';
-    ctx.shadowBlur = isHold ? 12 : 8;
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.22)';
+    ctx.shadowBlur = 6;
     ctx.shadowOffsetX = 0;
     ctx.shadowOffsetY = 2;
 
-    this.#buatPathPersegiMembulat(ctx, boxX, boxY, lebarBadge, tinggiBadge, radius);
-    ctx.fill();
-
-    ctx.shadowBlur = 0;
-    ctx.shadowColor = 'transparent';
-    ctx.strokeStyle = isHold
-      ? `rgba(255, 255, 255, ${(0.78 + pulsaHold * 0.22).toFixed(2)})`
-      : 'rgba(255, 255, 255, 0.88)';
-    ctx.lineWidth = isHold ? 2 : 1.5;
-    ctx.stroke();
-
-    ctx.fillStyle = warnaLatar;
+    ctx.fillStyle = warna;
     ctx.beginPath();
-    ctx.moveTo(ujungX, ujungY);
-    ctx.lineTo(alas1X, alas1Y);
-    ctx.lineTo(alas2X, alas2Y);
-    ctx.closePath();
+
+    switch (arah) {
+      case 'ATAS':
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(cx - a, y);
+        ctx.lineTo(cx, y - t);
+        ctx.lineTo(cx + a, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h - r);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        ctx.lineTo(x + r, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        break;
+
+      case 'KIRI':
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h - r);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        ctx.lineTo(x + r, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+        ctx.lineTo(x, cy + a);
+        ctx.lineTo(x - t, cy);
+        ctx.lineTo(x, cy - a);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        break;
+
+      case 'KANAN':
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, cy - a);
+        ctx.lineTo(x + w + t, cy);
+        ctx.lineTo(x + w, cy + a);
+        ctx.lineTo(x + w, y + h - r);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        ctx.lineTo(x + r, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        break;
+
+      case 'BAWAH':
+      default:
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h - r);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        ctx.lineTo(cx + a, y + h);
+        ctx.lineTo(cx, y + h + t);
+        ctx.lineTo(cx - a, y + h);
+        ctx.lineTo(x + r, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        break;
+    }
+
     ctx.fill();
+
+    ctx.shadowColor = 'transparent';
+    ctx.shadowBlur = 0;
 
     ctx.fillStyle = '#ffffff';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(teks, boxX + lebarBadge / 2, boxY + tinggiBadge / 2 + 0.5);
+    ctx.fillText(teks, cx, cy + 0.5);
+    ctx.restore();
+  }
+
+  #gambarBadgeSinyal(ctx, jangkar, teks, isHold) {
+    const tinggiBadge = 25;
+    const jarakDariBatang = 9;
+    const panjangEkor = 5;
+    const paddingX = 11;
+
+    ctx.save();
+    ctx.font = '700 12px "JetBrains Mono", "Poppins", monospace';
+    const lebarTeks = ctx.measureText(teks).width;
+    const lebarBadge = Math.max(isHold ? 66 : 58, Math.ceil(lebarTeks + paddingX * 2));
+
+    let boxX = 0;
+    let boxY = 0;
+    let arah = 'BAWAH';
+
+    switch (jangkar.arahEkor) {
+      case 'KIRI':
+        arah = 'KIRI';
+        boxX = jangkar.x + jarakDariBatang + panjangEkor;
+        boxY = jangkar.y - tinggiBadge / 2;
+        break;
+
+      case 'KANAN':
+        arah = 'KANAN';
+        boxX = jangkar.x - jarakDariBatang - panjangEkor - lebarBadge;
+        boxY = jangkar.y - tinggiBadge / 2;
+        break;
+
+      case 'ATAS':
+        arah = 'ATAS';
+        boxX = jangkar.x - lebarBadge / 2;
+        boxY = jangkar.y + jarakDariBatang + panjangEkor;
+        break;
+
+      case 'BAWAH':
+      default:
+        arah = 'BAWAH';
+        boxX = jangkar.x - lebarBadge / 2;
+        boxY = jangkar.y - jarakDariBatang - panjangEkor - tinggiBadge;
+        break;
+    }
+
+    const warnaLatar = isHold ? '#d97706' : '#16a34a';
+
+    this.#gambarBalonFlat(ctx, boxX, boxY, lebarBadge, tinggiBadge, teks, warnaLatar, arah);
 
     ctx.restore();
   }
@@ -952,33 +986,19 @@ export class RendererKanvas {
 
     const dataLampu = petaLampu.get(ambulans.jalur) || {};
     const teks = dataLampu.status === 'HIJAU' ? 'JALUR DIBUKA' : 'PRIORITAS DARURAT';
+    const warna = dataLampu.status === 'HIJAU' ? '#1ea858' : '#dc2626';
 
     ctx.save();
-    ctx.font = '700 10.5px system-ui, -apple-system, "Segoe UI", sans-serif';
+    ctx.font = '700 12px "JetBrains Mono", "Poppins", monospace';
     const lebarTeks = ctx.measureText(teks).width;
-    const lebar = Math.ceil(lebarTeks + 16);
-    const tinggi = 20;
-    const jarakAtas = 24;
+    const lebar = Math.ceil(lebarTeks + 24);
+    const tinggi = 25;
 
-    const x = Math.max(8, Math.min(DIMENSI_KANVAS.LEBAR - lebar - 8, ambulans.x - lebar / 2));
-    const y = Math.max(8, ambulans.y - jarakAtas - tinggi);
+    const cx = Math.max(lebar / 2, Math.min(DIMENSI_KANVAS.LEBAR - lebar / 2, ambulans.x));
+    const y = Math.max(12, ambulans.y - 30 - tinggi);
+    const x = cx - lebar / 2;
 
-    ctx.fillStyle = dataLampu.status === 'HIJAU' ? '#15803d' : '#dc2626';
-    ctx.shadowColor = 'rgba(5, 5, 5, 0.55)';
-    ctx.shadowBlur = 6;
-    ctx.shadowOffsetY = 2;
-    this.#buatPathPersegiMembulat(ctx, x, y, lebar, tinggi, 6);
-    ctx.fill();
-
-    ctx.shadowBlur = 0;
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.90)';
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
-
-    ctx.fillStyle = '#ffffff';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(teks, x + lebar / 2, y + tinggi / 2 + 0.5);
+    this.#gambarBalonFlat(ctx, x, y, lebar, tinggi, teks, warna, 'BAWAH');
     ctx.restore();
   }
 
