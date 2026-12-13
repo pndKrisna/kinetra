@@ -112,6 +112,103 @@ export function hitungPanjangBezier(p0, p1, p2, p3, segmen = 32) {
   }
 
   return bulatkan(total, 2);
+};
+
+/**
+ * Normal tegak lurus (kiri, 90° searah jarum jam berkebalikan) dari vektor (dx, dy).
+ * Titik yang digeser sebesar offsetPx ke arah normal ini berjalan sejajar dengan arah tangen.
+ *
+ * @param {number} dx
+ * @param {number} dy
+ * @returns {{ x: number, y: number }}
+ */
+const normalTegakLurus = (dx, dy) => {
+  const panjang = Math.hypot(dx, dy) || 1;
+  return { x: -dy / panjang, y: dx / panjang };
+};
+
+/**
+ * Perpotongan dua garis: titik p + t*d dengan titik q + u*e.
+ * Mengembalikan null bila garis sejajar (tidak memotong).
+ *
+ * @param {{x:number,y:number}} p
+ * @param {{x:number,y:number}} d
+ * @param {{x:number,y:number}} q
+ * @param {{x:number,y:number}} e
+ * @returns {{x:number,y:number}|null}
+ */
+const potongGaris = (p, d, q, e) => {
+  const silang = d.x * e.y - d.y * e.x;
+  if (Math.abs(silang) < 1e-9) {
+    return null;
+  }
+  const t = ((q.x - p.x) * e.y - (q.y - p.y) * e.x) / silang;
+  return {
+    x: bulatkan(p.x + d.x * t, 2),
+    y: bulatkan(p.y + d.y * t, 2),
+  };
+};
+
+/**
+ * Menurunkan kurva Bézier kuadratik paralel sejajar dengan menggeser p0 tegak lurus
+ * vektor (p1 - p0) dan p2 tegak lurus vektor (p2 - p1) sebesar offsetPx, lalu
+ * menghitung p1Baru dari perpotongan dua garis singgung yang sudah digeser
+ * (fallback geser bisektor bila garis singgung sejajar/lurus).
+ *
+ * @param {{x:number,y:number}} p0
+ * @param {{x:number,y:number}} p1
+ * @param {{x:number,y:number}} p2
+ * @param {number} offsetPx - Positif ke kiri arah tempuh (normal -dy, dx), negatif ke kanan.
+ * @returns {{ p0: {x:number,y:number}, p1: {x:number,y:number}, p2: {x:number,y:number} }}
+ */
+export function buatBezierParalel(p0, p1, p2, offsetPx) {
+  const n0 = normalTegakLurus(p1.x - p0.x, p1.y - p0.y);
+  const n1 = normalTegakLurus(p2.x - p1.x, p2.y - p1.y);
+  const p0Baru = { x: bulatkan(p0.x + n0.x * offsetPx, 2), y: bulatkan(p0.y + n0.y * offsetPx, 2) };
+  const p2Baru = { x: bulatkan(p2.x + n1.x * offsetPx, 2), y: bulatkan(p2.y + n1.y * offsetPx, 2) };
+
+  const d1 = { x: p1.x - p0.x, y: p1.y - p0.y };
+  const d2 = { x: p2.x - p1.x, y: p2.y - p1.y };
+  let p1Baru = potongGaris(p0Baru, d1, p2Baru, d2);
+
+  if (!p1Baru) {
+    const u1 = { x: d1.x / Math.hypot(d1.x, d1.y), y: d1.y / Math.hypot(d1.x, d1.y) };
+    const u2 = { x: d2.x / Math.hypot(d2.x, d2.y), y: d2.y / Math.hypot(d2.x, d2.y) };
+    const bis = { x: u1.x + u2.x, y: u1.y + u2.y };
+    const bPanjang = Math.hypot(bis.x, bis.y) || 1;
+    p1Baru = {
+      x: bulatkan((p0Baru.x + p2Baru.x) / 2 + (bis.x / bPanjang) * offsetPx, 2),
+      y: bulatkan((p0Baru.y + p2Baru.y) / 2 + (bis.y / bPanjang) * offsetPx, 2),
+    };
+  }
+
+  return { p0: p0Baru, p1: p1Baru, p2: p2Baru };
+}
+
+/**
+ * Membangun versi paralel sejajar dari kurva CUBIC (p0..p3) dengan menggeser setiap
+ * titik kontrol sepanjang normal tegak lurus tangen segmennya sebesar offsetPx.
+ * Hasilnya adalah objek kurva lengkap (termasuk panjang & metadata lintasan) siap
+ * dipakai Motor di rel motorKiri (-5 px) atau motorKanan (+5 px).
+ *
+ * @param {{p0,p1,p2,p3,panjang,lenganTujuan,subLajurTujuan,titikKeluar}} kurvaTengah
+ * @param {number} offsetPx
+ * @returns {{p0,p1,p2,p3,panjang,lenganTujuan,subLajurTujuan,titikKeluar}}
+ */
+export function buatKurvaParalel(kurvaTengah, offsetPx) {
+  const { p0, p1, p2, p3 } = kurvaTengah;
+  const sp0 = normalTegakLurus(p1.x - p0.x, p1.y - p0.y);
+  const sp1 = normalTegakLurus(p2.x - p1.x, p2.y - p1.y);
+  const sp2 = normalTegakLurus(p3.x - p2.x, p3.y - p2.y);
+  return buatKurva(
+    { x: bulatkan(p0.x + sp0.x * offsetPx, 2), y: bulatkan(p0.y + sp0.y * offsetPx, 2) },
+    { x: bulatkan(p1.x + sp1.x * offsetPx, 2), y: bulatkan(p1.y + sp1.y * offsetPx, 2) },
+    { x: bulatkan(p2.x + sp2.x * offsetPx, 2), y: bulatkan(p2.y + sp2.y * offsetPx, 2) },
+    { x: bulatkan(p3.x + sp2.x * offsetPx, 2), y: bulatkan(p3.y + sp2.y * offsetPx, 2) },
+    kurvaTengah.lenganTujuan,
+    kurvaTengah.subLajurTujuan,
+    kurvaTengah.titikKeluar,
+  );
 }
 
 /**
@@ -932,7 +1029,7 @@ export const KURVA_LINTASAN = beku({
   TIMUR: {
     KIRI: {
       LURUS: buatKurva(
-        { x: 1039, y: 527 },
+        { x: 1059, y: 527 },
         { x: 860, y: 527 },
         { x: 732, y: 527 },
         { x: 595, y: 527 },
@@ -941,7 +1038,7 @@ export const KURVA_LINTASAN = beku({
         { x: -60, y: 527 },
       ),
       BELOK_KIRI: buatKurva(
-        { x: 1039, y: 527 },
+        { x: 1059, y: 527 },
         { x: 745, y: 527 },
         { x: 777.47, y: 528.37 },
         { ...SELATAN_KELUAR_AWAL },
@@ -952,7 +1049,7 @@ export const KURVA_LINTASAN = beku({
     },
     KANAN: {
       LURUS: buatKurva(
-        { x: 1039, y: 493 },
+        { x: 1059, y: 493 },
         { x: 860, y: 493 },
         { x: 732, y: 493 },
         { x: 595, y: 493 },
@@ -961,7 +1058,7 @@ export const KURVA_LINTASAN = beku({
         { x: -60, y: 493 },
       ),
       BELOK_KANAN: buatKurva(
-        { x: 1039, y: 493 },
+        { x: 1059, y: 493 },
         { x: 888, y: 493 },
         { x: 864, y: 430 },
         { x: 864, y: 318 },
@@ -1056,6 +1153,33 @@ export const KURVA_LINTASAN = beku({
     },
   },
 });
+
+/**
+ * Tabel lintasan motor berduabelar (sub-sub-lajur) untuk setiap rute:
+ * - tengah  (0 px)  -> Mobil, Truk, Ambulans (kurva utama KURVA_LINTASAN)
+ * - motorKiri  (-5 px) -> Motor relMotor -1
+ * - motorKanan (+5 px) -> Motor relMotor +1
+ * Setiap entri adalah objek kurva lengkap (p0..p3 + metadata) siap dipakai Kendaraan.
+ */
+export const KURVA_LINTASAN_MOTOR = beku((() => {
+  const hasil = {};
+  const relNama = { '-1': 'motorKiri', '1': 'motorKanan' };
+  for (const jalan of Object.keys(KURVA_LINTASAN)) {
+    hasil[jalan] = {};
+    for (const sub of Object.keys(KURVA_LINTASAN[jalan])) {
+      hasil[jalan][sub] = {};
+      for (const arah of Object.keys(KURVA_LINTASAN[jalan][sub])) {
+        const tengah = KURVA_LINTASAN[jalan][sub][arah];
+        hasil[jalan][sub][arah] = {
+          tengah,
+          motorKiri: buatKurvaParalel(tengah, -4),
+          motorKanan: buatKurvaParalel(tengah, +4),
+        };
+      }
+    }
+  }
+  return hasil;
+})());
 
 export default beku({
   DIMENSI_KANVAS,

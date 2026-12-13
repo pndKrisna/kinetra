@@ -136,7 +136,7 @@ export const KINEMATIKA = beku({
   COOLDOWN_AMBULANS: 3.0,
   MOTOR_SEJAJAR: {
     aktif: true,
-    offsetLateral: 7,
+    offsetLateral: 4,
     ambangKecepatan: 30,
     toleransiLongitudinal: 10,
   },

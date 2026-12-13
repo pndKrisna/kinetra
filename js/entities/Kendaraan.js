@@ -20,6 +20,7 @@ import {
   DIMENSI_KANVAS,
   GEOMETRI_LENGAN,
   KURVA_LINTASAN,
+  KURVA_LINTASAN_MOTOR,
   hitungArahBezier,
   hitungTitikBezier,
 } from '../config/GeometriSimpang.js';
@@ -183,6 +184,11 @@ export class Kendaraan {
   #tBezier;
   #jarakKeluar;
   #offsetLateralAktif;
+  #relMotor;
+  #p0Lateral;
+  #p3Lateral;
+  #offsetVecX;
+  #offsetVecY;
 
   #sedangBerhenti;
   #sedangMengerem;
@@ -220,6 +226,7 @@ export class Kendaraan {
       posisiAwal,
       warna,
       kecepatanAwal,
+      relMotor,
     } = konfig;
 
     const geometriAsal = GEOMETRI_LENGAN[jalur];
@@ -242,8 +249,8 @@ export class Kendaraan {
     }
 
     const geometriSubLajurMasuk = geometriAsal.subLajurMasuk[subLajurEfektif];
-    const kurva = KURVA_LINTASAN[jalur]?.[subLajurEfektif]?.[arahBelokEfektif];
-    if (!kurva) {
+    const kurvaTengah = KURVA_LINTASAN[jalur]?.[subLajurEfektif]?.[arahBelokEfektif];
+    if (!kurvaTengah) {
       throw new Error(
         `Kurva lintasan tidak ditemukan untuk ${jalur}/${subLajurEfektif}/${arahBelokEfektif}.`,
       );
@@ -263,6 +270,7 @@ export class Kendaraan {
 
     this.#id = id ?? `${jenis}-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
     this.#jenis = spek.jenis;
+    this.#relMotor = spek.jenis === 'MOTOR' && (relMotor === -1 || relMotor === 1) ? relMotor : 0;
     this.#jalur = jalur;
     this.#subLajur = subLajurEfektif;
     this.#arahBelok = arahBelokEfektif;
@@ -278,9 +286,34 @@ export class Kendaraan {
 
     this.#geometriAsal = geometriAsal;
     this.#geometriSubLajurMasuk = geometriSubLajurMasuk;
+
+    let kurva = kurvaTengah;
+    if (this.#jenis === 'MOTOR' && this.#relMotor !== 0) {
+      const profil = KURVA_LINTASAN_MOTOR[jalur]?.[subLajurEfektif]?.[arahBelokEfektif];
+      const relNama = this.#relMotor === -1 ? 'motorKiri' : 'motorKanan';
+      if (profil?.[relNama]) {
+        kurva = profil[relNama];
+      }
+    }
+
     this.#kurva = kurva;
     this.#tabelBusur = ambilTabelBusur(kurva);
     this.#geometriTujuan = GEOMETRI_LENGAN[kurva.lenganTujuan];
+
+    // 2D offset vector dari titik tengah garis henti sub-lajur ke p0 kurva motor
+    // Ini bekerja untuk SEMUA lengan (vertikal, horizontal, diagonal SELATAN)
+    let offsetVecX = 0;
+    let offsetVecY = 0;
+    if (this.#jenis === 'MOTOR' && this.#relMotor !== 0) {
+      const subLajurInfo = geometriAsal.subLajurMasuk[subLajurEfektif];
+      const titikHentiTengah = subLajurInfo.garisHenti;
+      offsetVecX = kurva.p0.x - titikHentiTengah.x;
+      offsetVecY = kurva.p0.y - titikHentiTengah.y;
+    }
+    this.#p0Lateral = this.#jenis === 'MOTOR' && this.#relMotor !== 0 ? kurva.p0 : null;
+    this.#p3Lateral = this.#jenis === 'MOTOR' && this.#relMotor !== 0 ? kurva.p3 : null;
+    this.#offsetVecX = offsetVecX;
+    this.#offsetVecY = offsetVecY;
 
     this.#pusatX = xAwal;
     this.#pusatY = yAwal;
@@ -362,6 +395,10 @@ export class Kendaraan {
 
   get lebar() {
     return this.#lebar;
+  }
+
+  get relMotor() {
+    return this.#relMotor;
   }
 
   get kecepatanMaks() {
@@ -509,6 +546,14 @@ export class Kendaraan {
       if (lain.jalur !== this.#jalur || lain.subLajur !== this.#subLajur) continue;
       if (lain.faseLintasan === FASE_LINTASAN.MENINGGALKAN) continue;
 
+      // Motor filter: skip hanya jika relMotor berbeda DAN lateral distance >= 6px
+      if (this instanceof Motor && lain instanceof Motor && this.#relMotor !== lain.relMotor) {
+        const dxLat = lain.x - this.#x;
+        const dyLat = lain.y - this.#y;
+        const jarakLateral = Math.abs(-dxLat * v.y + dyLat * v.x);
+        if (jarakLateral >= 6) continue;
+      }
+
       const jarakPusat = (lain.x - this.#pusatX) * v.x + (lain.y - this.#pusatY) * v.y;
       if (jarakPusat <= 0) continue;
 
@@ -516,6 +561,36 @@ export class Kendaraan {
       if (jarakBersih < jarakBersihMin) {
         jarakBersihMin = jarakBersih;
         terdekat = lain;
+      }
+    }
+
+    // Tambahan: cek kendaraan yang baru masuk MENYEBERANG_BEZIER di dekat garis henti
+    // (jarakTempuhBezier < panjang kendaraan + 24 px) agar motor di belakang tidak menabrak
+    const semua = konteks?.semuaKendaraan || konteks?.daftarKendaraan || konteks?.kendaraanSejalur;
+    if (Array.isArray(semua)) {
+      for (let i = 0; i < semua.length; i += 1) {
+        const lain = semua[i];
+        if (!lain || lain === this) continue;
+        if (lain.jalur !== this.#jalur || lain.subLajur !== this.#subLajur) continue;
+        if (lain.faseLintasan !== FASE_LINTASAN.MENYEBERANG_BEZIER) continue;
+
+        // Motor filter: skip hanya jika relMotor berbeda DAN lateral distance >= 6px
+        if (this instanceof Motor && lain instanceof Motor && this.#relMotor !== lain.relMotor) {
+          const dxLat = lain.x - this.#x;
+          const dyLat = lain.y - this.#y;
+          const jarakLateral = Math.abs(-dxLat * v.y + dyLat * v.x);
+          if (jarakLateral >= 6) continue;
+        }
+
+        const jarakPusat = (lain.x - this.#pusatX) * v.x + (lain.y - this.#pusatY) * v.y;
+        const jarakTempuhBezier = -jarakPusat - this.#panjang / 2;
+        if (jarakTempuhBezier < 0 && jarakTempuhBezier > -(lain.panjang + 24)) {
+          const jarakBersih = -jarakTempuhBezier - (this.#panjang + lain.panjang) / 2;
+          if (jarakBersih < jarakBersihMin) {
+            jarakBersihMin = jarakBersih;
+            terdekat = lain;
+          }
+        }
       }
     }
 
@@ -625,7 +700,11 @@ export class Kendaraan {
 
     // 1. Evaluasi lampu lalu lintas pada garis henti
     const bolehLewat = this._bolehMenerobosLampu(statusLampu, jarakBumper, jarakHentiAman);
-    if (!bolehLewat) {
+    // Saat HOLD (preemption ambulans aktif pada lengan ini), kendaraan reguler tetap diizinkan melaju
+    // agar antrean di depan ambulans segera terkuras dan tidak terjadi deadlock di tengah jalur hijau.
+    const sedangHold = konteks?.sedangHold === true || konteks?.isHold === true;
+    const bolehLewatEfektif = bolehLewat || sedangHold;
+    if (!bolehLewatEfektif) {
       const marginGarisHenti = KINEMATIKA.CELAH_AMAN_GARIS_HENTI;
       const ruangKeHenti = Math.max(0, jarakBumper - marginGarisHenti);
       if (ruangKeHenti <= 0.5) {
@@ -675,6 +754,26 @@ export class Kendaraan {
       }
     }
 
+    // 3b. Jaga jarak aman di area persimpangan terhadap kendaraan di depan yang
+    //     sudah masuk fase MENYEBERANG_BEZIER (belum keluar dari koridor jalur lurus).
+    //     Berlaku lintas sub-lajur/lengannya, mis. kendaraan lurus di belakang kendaraan
+    //     yang sedang berbelok kiri di mulut persimpangan.
+    const penghalangPersimpangan = this.#cariPenghalangAreaPersimpangan(konteks);
+    if (penghalangPersimpangan) {
+      const gapTarget = KINEMATIKA.GAP_MIN;
+      const ruangIkut = penghalangPersimpangan.jarakBersih - gapTarget;
+
+      if (ruangIkut <= 0) {
+        targetKecepatan = 0;
+      } else {
+        const vDepan = penghalangPersimpangan.kendaraan.kecepatan;
+        const vAman = Math.sqrt(
+          Math.max(0, vDepan * vDepan * 0.92 + 2 * (this.#deselerasi * 0.85) * ruangIkut),
+        );
+        targetKecepatan = Math.min(targetKecepatan, vAman);
+      }
+    }
+
     // 4. Penyesuaian polimorfik subclass (Ambulans / Motor sejajar)
     const { targetKecepatan: targetFinal, faktorAkselerasi } = this._sesuaikanKinematika(
       targetKecepatan,
@@ -697,7 +796,7 @@ export class Kendaraan {
       }
     }
 
-    if (!bolehLewat && jarakBumper > 0) {
+    if (!bolehLewatEfektif && jarakBumper > 0) {
       const batasHenti = Math.max(0, jarakBumper - KINEMATIKA.CELAH_AMAN_GARIS_HENTI);
       if (langkah > batasHenti) {
         langkah = batasHenti;
@@ -707,14 +806,39 @@ export class Kendaraan {
       }
     }
 
-    // 6. Perbarui offset lateral (0 untuk non-motor, dinamis untuk Motor sejajar)
-    this.#offsetLateralAktif = this._hitungOffsetLateral(dt, konteks, jarakBumper);
+        // 6. Perbarui offset lateral (0 untuk non-motor, permanen untuk Motor)
+        // 6. Perbarui offset lateral (0 untuk non-motor, permanen untuk Motor)
+        // Motor: offsetLateralAktif sudah diset dari konstruktor (selisih p0), jangan di-override
+        if (this.#jenis !== 'MOTOR') {
+          this.#offsetLateralAktif = this._hitungOffsetLateral(dt, konteks, jarakBumper);
+        }
 
-    // 7. Transisi mulus menuju fase MENYEBERANG_BEZIER tepat saat pusat melewati p0 (garisHenti)
-    //    Hanya diizinkan bila lampu memungkinkan melintasi garis henti (bolehLewat), sehingga
-    //    kendaraan pada lampu merah/kuning berhenti di depan garis henti dan tidak melompat ke fase Bezier.
-    if (bolehLewat && langkah >= jarakPusatKeGarisHenti && jarakPusatKeGarisHenti >= -this.#panjang) {
-      const sisaLangkah = Math.max(0, langkah - Math.max(0, jarakPusatKeGarisHenti));
+        // 7. Transisi mulus menuju fase MENYEBERANG_BEZIER saat bumper depan melewati garis henti.
+        //    Pusat kendaraan terus bergerak hingga mencapai P0 kurva, lalu mulai ikuti kurva Bézier.
+        if (bolehLewat && langkah >= jarakPusatKeGarisHenti && jarakPusatKeGarisHenti >= -this.#panjang) {
+          const jarakPusatKeP0X = this.#kurva.p0.x - this.#pusatX;
+          const jarakPusatKeP0Y = this.#kurva.p0.y - this.#pusatY;
+          const jarakPusatKeP0 = jarakPusatKeP0X * v.x + jarakPusatKeP0Y * v.y;
+
+          if (jarakPusatKeP0 > 0 && langkah < jarakPusatKeP0) {
+            // Pusat belum sampai P0, lanjut fase MENDEKAT
+            this.#pusatX += v.x * langkah;
+            this.#pusatY += v.y * langkah;
+            // Motor: gunakan vektor offset 2D
+            if (this.#jenis === 'MOTOR' && (this.#offsetVecX !== 0 || this.#offsetVecY !== 0)) {
+              this.#x = this.#pusatX + this.#offsetVecX;
+              this.#y = this.#pusatY + this.#offsetVecY;
+            } else {
+              const offsetLateralMotor = this.#jenis === 'MOTOR' ? this.#offsetLateralAktif : 0;
+              this.#x = this.#pusatX + normal.x * offsetLateralMotor;
+              this.#y = this.#pusatY + normal.y * offsetLateralMotor;
+            }
+            this.#heading = this.#geometriAsal.arahMasuk;
+            return;
+          }
+
+      // Pusat mencapai/melewati P0, transisi ke kurva Bézier
+      const sisaLangkah = Math.max(0, langkah - Math.max(0, jarakPusatKeP0));
       this.#faseLintasan = FASE_LINTASAN.MENYEBERANG_BEZIER;
       this.#jarakBezier = sisaLangkah;
       this.#terapkanPosisiBezier(dt);
@@ -723,8 +847,17 @@ export class Kendaraan {
 
     this.#pusatX += v.x * langkah;
     this.#pusatY += v.y * langkah;
-    this.#x = this.#pusatX + normal.x * this.#offsetLateralAktif;
-    this.#y = this.#pusatY + normal.y * this.#offsetLateralAktif;
+
+    // Motor: gunakan vektor offset 2D dari sumbu tengah (titikHentiTengah) ke p0 kurva
+    // Bekerja untuk vertikal, horizontal, DAN diagonal (SELATAN)
+    if (this.#jenis === 'MOTOR' && (this.#offsetVecX !== 0 || this.#offsetVecY !== 0)) {
+      this.#x = this.#pusatX + this.#offsetVecX;
+      this.#y = this.#pusatY + this.#offsetVecY;
+    } else {
+      const offsetLateralMotor = this.#jenis === 'MOTOR' ? this.#offsetLateralAktif : 0;
+      this.#x = this.#pusatX + normal.x * offsetLateralMotor;
+      this.#y = this.#pusatY + normal.y * offsetLateralMotor;
+    }
     this.#heading = this.#geometriAsal.arahMasuk;
   }
 
@@ -758,6 +891,24 @@ export class Kendaraan {
             0,
             jarakDepan.kendaraan.kecepatan * jarakDepan.kendaraan.kecepatan * 0.9 +
               2 * (this.#deselerasi * 0.85) * ruang,
+          ),
+        );
+        targetKecepatan = Math.min(targetKecepatan, vAman);
+      }
+    }
+
+    // Cegah menabrak kendaraan di depan di area persimpangan (lintas sub-lajur/lengannya)
+    const penghalangPersimpangan = this.#cariPenghalangAreaPersimpangan(konteks);
+    if (penghalangPersimpangan) {
+      const ruang = penghalangPersimpangan.jarakBersih - KINEMATIKA.GAP_MIN;
+      if (ruang <= 0) {
+        targetKecepatan = 0;
+      } else {
+        const vDepan = penghalangPersimpangan.kendaraan.kecepatan;
+        const vAman = Math.sqrt(
+          Math.max(
+            0,
+            vDepan * vDepan * 0.9 + 2 * (this.#deselerasi * 0.85) * ruang,
           ),
         );
         targetKecepatan = Math.min(targetKecepatan, vAman);
@@ -811,19 +962,12 @@ export class Kendaraan {
     const normalX = Math.sin(arah);
     const normalY = -Math.cos(arah);
 
-    // Kurangi offset lateral secara proporsional di awal kurva bila masih tersisa
-    if (Math.abs(this.#offsetLateralAktif) > 0.05 && dt > 0) {
-      const redam = 24 * dt;
-      this.#offsetLateralAktif =
-        Math.abs(this.#offsetLateralAktif) <= redam
-          ? 0
-          : this.#offsetLateralAktif - Math.sign(this.#offsetLateralAktif) * redam;
-    }
-
+    // Motor: kurva sudah memiliki offset ±4px (motorKiri/motorKanan), offset tambahan = 0
+    const offsetLateralMotor = this.#jenis === 'MOTOR' ? 0 : this.#offsetLateralAktif;
     this.#pusatX = titik.x;
     this.#pusatY = titik.y;
-    this.#x = titik.x + normalX * this.#offsetLateralAktif;
-    this.#y = titik.y + normalY * this.#offsetLateralAktif;
+    this.#x = titik.x + normalX * offsetLateralMotor;
+    this.#y = titik.y + normalY * offsetLateralMotor;
     this.#heading = arah;
   }
 
@@ -855,9 +999,80 @@ export class Kendaraan {
     this.#jarakKeluar += langkah;
     this.#pusatX += vKeluar.x * langkah;
     this.#pusatY += vKeluar.y * langkah;
-    this.#x = this.#pusatX;
-    this.#y = this.#pusatY;
+
+    // Motor: gunakan vektor offset 2D dari titik tengah keluar ke p3 kurva
+    if (this.#jenis === 'MOTOR' && this.#p3Lateral) {
+      const subLajurKeluar = this.#geometriTujuan.subLajurKeluar[this.#kurva.subLajurTujuan];
+      if (subLajurKeluar && subLajurKeluar.titikAwal) {
+        const offsetVecX = this.#p3Lateral.x - subLajurKeluar.titikAwal.x;
+        const offsetVecY = this.#p3Lateral.y - subLajurKeluar.titikAwal.y;
+        this.#x = this.#pusatX + offsetVecX;
+        this.#y = this.#pusatY + offsetVecY;
+      } else {
+        this.#x = this.#pusatX;
+        this.#y = this.#pusatY;
+      }
+    } else {
+      const offsetLateralMotor = this.#jenis === 'MOTOR' ? this.#offsetLateralAktif : 0;
+      const normalKeluarX = -vKeluar.y;
+      const normalKeluarY = vKeluar.x;
+      this.#x = this.#pusatX + normalKeluarX * offsetLateralMotor;
+      this.#y = this.#pusatY + normalKeluarY * offsetLateralMotor;
+    }
     this.#heading = this.#geometriTujuan.arahKeluar;
+  }
+
+  /**
+   * Mencari kendaraan di depan yang sudah berada di area persimpangan
+   * (fase MENYEBERANG_BEZIER) namun masih di dalam koridor lintasan kendaraan ini,
+   * agar kendaraan lurus di belakang tidak menabrak kendaraan yang sedang berbelok.
+   *
+   * @param {Object} konteks
+   * @returns {{ kendaraan: Kendaraan|null, jarakBersih: number }|null}
+   */
+  #cariPenghalangAreaPersimpangan(konteks) {
+    const daftar =
+      konteks?.semuaKendaraan ||
+      konteks?.daftarKendaraan ||
+      konteks?.kendaraanSejalur;
+    if (!Array.isArray(daftar) || daftar.length <= 1) return null;
+
+    const cosH = Math.cos(this.#heading);
+    const sinH = Math.sin(this.#heading);
+
+    let hasil = null;
+    let jarakBersihMin = Infinity;
+
+    for (let i = 0; i < daftar.length; i += 1) {
+      const lain = daftar[i];
+      if (!lain || lain === this) continue;
+      // Hanya kendaraan yang sudah melewati garis henti dan sedang di area persimpangan
+      if (lain.faseLintasan !== FASE_LINTASAN.MENYEBERANG_BEZIER) continue;
+
+      const dx = lain.x - this.#x;
+      const dy = lain.y - this.#y;
+
+      // Kendaraan depan harus berada di arah depan vektor gerak kendaraan ini
+      const proyeksiMaju = dx * cosH + dy * sinH;
+      if (proyeksiMaju <= 0) continue;
+
+      // Masih dalam koridor lebar kendaraan (tidak terlalu jauh samping)
+      const proyeksiSamping = Math.abs(-dx * sinH + dy * cosH);
+      if (proyeksiSamping > (this.#lebar + lain.lebar) * 0.6) continue;
+
+      // Motor filter: skip hanya jika relMotor berbeda DAN lateral distance >= 6px
+      if (this instanceof Motor && lain instanceof Motor && this.#relMotor !== lain.relMotor) {
+        if (proyeksiSamping >= 6) continue;
+      }
+
+      const jarakBersih = proyeksiMaju - (this.#panjang + lain.panjang) / 2;
+      if (jarakBersih < jarakBersihMin) {
+        jarakBersihMin = jarakBersih;
+        hasil = { kendaraan: lain, jarakBersih };
+      }
+    }
+
+    return hasil;
   }
 
   #cariJarakPenghalangLintasan(konteks) {
@@ -886,6 +1101,11 @@ export class Kendaraan {
 
       const proyeksiSamping = Math.abs(-dx * sinH + dy * cosH);
       if (proyeksiSamping > (this.#lebar + lain.lebar) * 0.55) continue;
+
+      // Motor filter: skip hanya jika relMotor berbeda DAN lateral distance >= 6px
+      if (this instanceof Motor && lain instanceof Motor && this.#relMotor !== lain.relMotor) {
+        if (proyeksiSamping >= 6) continue;
+      }
 
       const jarakBersih = proyeksiMaju - (this.#panjang + lain.panjang) / 2;
       if (!hasil || jarakBersih < hasil.jarakBersih) {
@@ -1017,6 +1237,7 @@ export class Kendaraan {
  */
 export class Motor extends Kendaraan {
   #slotSejajar;
+  #slotPermanen; // -1 = kiri-dalam, +1 = kanan-dalam, 0 = belum dikunci (tengah)
   #offsetLateral;
   #pasanganId;
   #warnaHelm;
@@ -1024,6 +1245,7 @@ export class Motor extends Kendaraan {
   constructor(konfig = {}) {
     super({ ...konfig, jenis: 'MOTOR' });
     this.#slotSejajar = 0; // 0 = tengah, +1 = sisi kiri sub-lajur, -1 = sisi kanan sub-lajur
+    this.#slotPermanen = 0;
     this.#offsetLateral = 0;
     this.#pasanganId = null;
 
@@ -1033,6 +1255,10 @@ export class Motor extends Kendaraan {
 
   get slotSejajar() {
     return this.#slotSejajar;
+  }
+
+  get slotPermanen() {
+    return this.#slotPermanen;
   }
 
   get offsetLateral() {
@@ -1141,6 +1367,9 @@ export class Motor extends Kendaraan {
     ) {
       const slotDepan = motorDepanTerdekat.slotSejajar !== 0 ? motorDepanTerdekat.slotSejajar : 1;
       this.#slotSejajar = -slotDepan;
+      this.#slotPermanen = this.#slotSejajar;
+      motorDepanTerdekat.#slotSejajar = slotDepan;
+      motorDepanTerdekat.#slotPermanen = slotDepan;
       this.#pasanganId = motorDepanTerdekat.id;
       pasanganAktif = motorDepanTerdekat;
     } else if (this.#pasanganId !== null) {
@@ -1175,12 +1404,14 @@ export class Motor extends Kendaraan {
       const selisihS = lain.posisiLongitudinal() - posSendiri;
       if (selisihS <= 0) continue;
 
-      // Jika motor lain berada di slot berlawanan dan sudah sejajar di depan, abaikan hanya jika ini pasangan kita
+      // Motor di samping lateral terlock (≥7 px, slot berlawanan): abaikan sebagai penghalang
       if (
+        this instanceof Motor &&
         lain instanceof Motor &&
-        this.#slotSejajar !== 0 &&
-        lain.slotSejajar === -this.#slotSejajar &&
-        lain.id === this.#pasanganId
+        this.#slotPermanen !== 0 &&
+        lain.slotPermanen !== 0 &&
+        this.#slotPermanen !== lain.slotPermanen &&
+        Math.abs(this.offsetLateral - lain.offsetLateral) >= 7
       ) {
         continue;
       }
@@ -1245,45 +1476,15 @@ export class Motor extends Kendaraan {
   }
 
   /**
-   * Menghitung interpolasi posisi lateral motor (±offsetLateral) ketika melambat/berhenti
-   * dan kembali ke tengah sub-lajur (0) setelah melaju bebas tanpa motor di samping.
+   * Mengembalikan offset lateral motor berdasarkan rel permanennya.
    *
    * @override
    */
   _hitungOffsetLateral(dt, konteks, jarakBumper) {
     if (!KINEMATIKA.MOTOR_SEJAJAR.aktif) {
-      return super._hitungOffsetLateral(dt, konteks, jarakBumper);
+      return 0;
     }
-
-    const { offsetLateral, ambangKecepatan } = KINEMATIKA.MOTOR_SEJAJAR;
-    const kandidat = this._ambilDaftarKandidatSejalur(konteks);
-    const sebelah = this.#cariMotorBerdampingan(kandidat);
-
-    // Tentukan slot target
-    if (this.#pasanganId !== null && this.#slotSejajar !== 0) {
-      // Pertahankan slot berlawanan terhadap pasangan
-    } else if (this.kecepatan <= ambangKecepatan && jarakBumper < 240) {
-      // Saat melambat mendekati antrean/garis henti, ambil slot utama (+1) bila belum terisi
-      if (this.#slotSejajar === 0) {
-        this.#slotSejajar = sebelah && sebelah.slotSejajar === 1 ? -1 : 1;
-      }
-    } else if (this.kecepatan > ambangKecepatan + 18 && !sebelah) {
-      // Kembali ke sumbu tengah sub-lajur setelah melaju bebas tanpa motor berdampingan
-      this.#slotSejajar = 0;
-      this.#pasanganId = null;
-    }
-
-    const targetOffset = this.#slotSejajar * offsetLateral;
-    const lajuGeser = 28 * dt;
-    const selisih = targetOffset - this.#offsetLateral;
-
-    if (Math.abs(selisih) <= lajuGeser) {
-      this.#offsetLateral = targetOffset;
-    } else {
-      this.#offsetLateral += Math.sign(selisih) * lajuGeser;
-    }
-
-    return this.#offsetLateral;
+    return this.relMotor * KINEMATIKA.MOTOR_SEJAJAR.offsetLateral;
   }
 
   /**

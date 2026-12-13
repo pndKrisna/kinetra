@@ -529,6 +529,24 @@ export class JalurSimulasi {
    * @param {string} subLajur
    * @returns {{ jumlah: number, smp: number }}
    */
+  #pilihRelMotor(subLajur) {
+    const daftarSub = this.#subLajurMap.get(subLajur) || [];
+    let bebanKiri = 0;
+    let bebanKanan = 0;
+
+    for (let i = 0; i < daftarSub.length; i += 1) {
+      const k = daftarSub[i];
+      if (!k || !(k instanceof Motor) || k.faseLintasan !== FASE_LINTASAN.MENDEKAT) continue;
+      if (k.relMotor === -1) {
+        bebanKiri += 1;
+      } else if (k.relMotor === 1) {
+        bebanKanan += 1;
+      }
+    }
+
+    return bebanKanan < bebanKiri ? 1 : -1;
+  }
+
   #hitungBebanSubLajur(subLajur) {
     const daftarSub = this.#subLajurMap.get(subLajur) || [];
     let jumlah = 0;
@@ -613,6 +631,7 @@ export class JalurSimulasi {
     }
 
     const titikSpawn = this.#geometri.subLajurMasuk[subLajur].spawn;
+    const relMotor = jenis === 'MOTOR' ? this.#pilihRelMotor(subLajur) : 0;
     const kendaraan = buatKendaraan({
       id: this.#buatIdKendaraan(jenis),
       jenis,
@@ -621,6 +640,7 @@ export class JalurSimulasi {
       arahBelok,
       x: titikSpawn.x,
       y: titikSpawn.y,
+      relMotor,
     });
 
     this.tambahKendaraan(kendaraan);
