@@ -949,6 +949,7 @@ export class PengelolaUI {
   #lastSnapshot = null;
   #rafSlider = new Map();
   #rafAngka = new Map();
+  #inspekturSudahRenderAwal = false;
 
   constructor(opsi = {}) {
     this.opsi = {
@@ -3079,10 +3080,13 @@ export class PengelolaUI {
       elBtnHapus.onclick = () => this._hapusSesi(sesi.id);
     }
 
-    // Mikro-interaksi: transisi masuk lembut pada kontainer detail saat pergantian sesi
-    const detailPanel = document.getElementById('panel-detail-sesi');
-    if (detailPanel) {
-      this._transisiMasukDetail(detailPanel);
+    // Animasi masuk awal hanya sekali saat halaman pertama kali menampilkan detail
+    if (!this.#inspekturSudahRenderAwal) {
+      this.#inspekturSudahRenderAwal = true;
+      const detailPanel = document.getElementById('panel-detail-sesi');
+      if (detailPanel) {
+        this._transisiMasukDetail(detailPanel);
+      }
     }
 
     if (elLog) {
