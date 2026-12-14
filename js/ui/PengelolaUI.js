@@ -941,6 +941,8 @@ export class PengelolaUI {
   #akumulatorUi = 0;
   _waktuTerakhirUi = 0;
   #daftarSesi = [];
+  #komposisiPerLengan = {};
+  #arahBelokPerLengan = {};
 
   constructor(opsi = {}) {
     this.opsi = {
@@ -964,6 +966,14 @@ export class PengelolaUI {
     this.dispatser = null;
     this._toastTimer = null;
     this._listeners = [];
+
+    // State parameter per lengan (tidak dibagi referensi antar lengan)
+    this.#komposisiPerLengan = {};
+    this.#arahBelokPerLengan = {};
+    for (const jalan of ['BARAT', 'TIMUR', 'UTARA', 'SELATAN']) {
+      this.#komposisiPerLengan[jalan] = { motor: 70, mobil: 25, truk: 5 };
+      this.#arahBelokPerLengan[jalan] = { lurus: 60, kiri: 20, kanan: 20 };
+    }
 
     this._ambilReferensiDOM();
     this._ikatSemuaEvent();
@@ -1023,7 +1033,21 @@ export class PengelolaUI {
       document.querySelectorAll('[data-lanjutan-lajur]')
     );
 
-    // 3d. Segmented toggle fase Kedatangan | Bubaran
+    // 3d. Referensi slider & label panel lanjutan (komposisi & arah belok)
+    this.sliderVehMotor = document.getElementById('input-veh-motor');
+    this.sliderVehMobil = document.getElementById('input-veh-mobil');
+    this.sliderVehTruk = document.getElementById('input-veh-truk');
+    this.labelVehMotor = document.getElementById('val-veh-motor');
+    this.labelVehMobil = document.getElementById('val-veh-mobil');
+    this.labelVehTruk = document.getElementById('val-veh-truk');
+    this.sliderDirLurus = document.getElementById('input-dir-lurus');
+    this.sliderDirKiri = document.getElementById('input-dir-kiri');
+    this.sliderDirKanan = document.getElementById('input-dir-kanan');
+    this.labelDirLurus = document.getElementById('val-dir-lurus');
+    this.labelDirKiri = document.getElementById('val-dir-kiri');
+    this.labelDirKanan = document.getElementById('val-dir-kanan');
+
+    // 3e. Segmented toggle fase Kedatangan | Bubaran
     this.wrapperFase = document.getElementById('grup-fase');
     this.tombolFaseList = Array.from(document.querySelectorAll('[data-fase]'));
 
@@ -1494,6 +1518,40 @@ export class PengelolaUI {
         Number.isFinite(arus.BARAT?.spawnRate) ? arus.BARAT.spawnRate : PengelolaUI.STATE_AWAL.spawnBarat
       );
 
+      // Salin komposisi & arah belok per-lengan dari preset (salinan baru per lengan, tidak dibagi referensi)
+      for (const jalan of ['BARAT', 'TIMUR', 'UTARA', 'SELATAN']) {
+        const dataJalan = arus[jalan];
+        if (dataJalan && dataJalan.distribusiKendaraan) {
+          this.#komposisiPerLengan[jalan] = {
+            motor: Number.isFinite(dataJalan.distribusiKendaraan.MOTOR)
+              ? dataJalan.distribusiKendaraan.MOTOR
+              : 70,
+            mobil: Number.isFinite(dataJalan.distribusiKendaraan.MOBIL)
+              ? dataJalan.distribusiKendaraan.MOBIL
+              : 25,
+            truk: Number.isFinite(dataJalan.distribusiKendaraan.TRUK)
+              ? dataJalan.distribusiKendaraan.TRUK
+              : 5,
+          };
+        }
+        if (dataJalan && dataJalan.distribusiArah) {
+          this.#arahBelokPerLengan[jalan] = {
+            lurus: Number.isFinite(dataJalan.distribusiArah.LURUS)
+              ? dataJalan.distribusiArah.LURUS
+              : 60,
+            kiri: Number.isFinite(dataJalan.distribusiArah.BELOK_KIRI)
+              ? dataJalan.distribusiArah.BELOK_KIRI
+              : 20,
+            kanan: Number.isFinite(dataJalan.distribusiArah.BELOK_KANAN)
+              ? dataJalan.distribusiArah.BELOK_KANAN
+              : 20,
+          };
+        }
+      }
+
+      // Muat ulang tampilan slider panel lanjutan untuk lengan yang sedang aktif
+      this._muatTampilanPanelLanjutan(this.state.lanjutanLajur);
+
       if (pemicuCallback && typeof this.opsi.onSpawnRateChange === 'function') {
         this.opsi.onSpawnRateChange({
           utara: this.state.spawnUtara,
@@ -1776,7 +1834,14 @@ export class PengelolaUI {
 
     this.setStatusBerjalan(false, { pemicuCallback: false });
     this.setMode(awal.mode, { pemicuCallback: false });
-    this.setEventDanFase(this.state.eventAktif || awal.eventAktif, this.state.fase || awal.fase);
+
+    // Reset parameter per-lengan ke default (tidak dibagi referensi)
+    for (const jalan of ['BARAT', 'TIMUR', 'UTARA', 'SELATAN']) {
+      this.#komposisiPerLengan[jalan] = { motor: 70, mobil: 25, truk: 5 };
+      this.#arahBelokPerLengan[jalan] = { lurus: 60, kiri: 20, kanan: 20 };
+    }
+
+    this.setEventDanFase(awal.eventAktif, awal.fase);
     this.setKecepatan(awal.kecepatan, { pemicuCallback: false });
     this.resetCooldownDarurat();
 
@@ -1808,6 +1873,7 @@ export class PengelolaUI {
   bukaPanelLanjutan() {
     if (!this.panelLanjutan) return;
     this.panelLanjutan.removeAttribute('hidden');
+    this._muatTampilanPanelLanjutan(this.state.lanjutanLajur);
   }
 
   tutupPanelLanjutan() {
@@ -1835,6 +1901,38 @@ export class PengelolaUI {
       if (radio) radio.checked = aktif;
       if (aktif) this._perbaruiIndikatorPilihan(tombol);
     }
+
+    this._muatTampilanPanelLanjutan(nilai);
+  }
+
+  /**
+   * Memuat tampilan keenam slider & badge panel lanjutan sesuai parameter
+   * komposisi & arah belok milik lengan yang aktif.
+   *
+   * @param {'BARAT'|'TIMUR'|'UTARA'|'SELATAN'} lenganAktif
+   */
+  _muatTampilanPanelLanjutan(lenganAktif) {
+    const jalan = String(lenganAktif || this.state.lanjutanLajur || 'BARAT').toUpperCase();
+    const komposisi = this.#komposisiPerLengan[jalan] || {
+      motor: 70,
+      mobil: 25,
+      truk: 5,
+    };
+    const arah = this.#arahBelokPerLengan[jalan] || { lurus: 60, kiri: 20, kanan: 20 };
+
+    if (this.sliderVehMotor) this.sliderVehMotor.value = komposisi.motor;
+    if (this.sliderVehMobil) this.sliderVehMobil.value = komposisi.mobil;
+    if (this.sliderVehTruk) this.sliderVehTruk.value = komposisi.truk;
+    if (this.labelVehMotor) this.labelVehMotor.textContent = `${Math.round(komposisi.motor)}%`;
+    if (this.labelVehMobil) this.labelVehMobil.textContent = `${Math.round(komposisi.mobil)}%`;
+    if (this.labelVehTruk) this.labelVehTruk.textContent = `${Math.round(komposisi.truk)}%`;
+
+    if (this.sliderDirLurus) this.sliderDirLurus.value = arah.lurus;
+    if (this.sliderDirKiri) this.sliderDirKiri.value = arah.kiri;
+    if (this.sliderDirKanan) this.sliderDirKanan.value = arah.kanan;
+    if (this.labelDirLurus) this.labelDirLurus.textContent = `${Math.round(arah.lurus)}%`;
+    if (this.labelDirKiri) this.labelDirKiri.textContent = `${Math.round(arah.kiri)}%`;
+    if (this.labelDirKanan) this.labelDirKanan.textContent = `${Math.round(arah.kanan)}%`;
   }
 
   /**
@@ -1853,9 +1951,12 @@ export class PengelolaUI {
       ? Number(this.sliderVehTruk.value)
       : 5;
 
-    this._tulisLabelAngka(this.labelVehMotor, motor);
-    this._tulisLabelAngka(this.labelVehMobil, mobil);
-    this._tulisLabelAngka(this.labelVehTruk, truk);
+    this.labelVehMotor.textContent = `${Math.round(motor)}%`;
+    this.labelVehMobil.textContent = `${Math.round(mobil)}%`;
+    this.labelVehTruk.textContent = `${Math.round(truk)}%`;
+
+    // Tulis hanya ke objek parameter milik lengan aktif (tidak menimpa lengan lain)
+    this.#komposisiPerLengan[jalur] = { motor, mobil, truk };
 
     this.state.preset = 'KUSTOM';
     if (this.selectPreset) {
@@ -1891,9 +1992,12 @@ export class PengelolaUI {
       ? Number(this.sliderDirKanan.value)
       : 20;
 
-    this._tulisLabelAngka(this.labelDirLurus, lurus);
-    this._tulisLabelAngka(this.labelDirKiri, kiri);
-    this._tulisLabelAngka(this.labelDirKanan, kanan);
+    this.labelDirLurus.textContent = `${Math.round(lurus)}%`;
+    this.labelDirKiri.textContent = `${Math.round(kiri)}%`;
+    this.labelDirKanan.textContent = `${Math.round(kanan)}%`;
+
+    // Tulis hanya ke objek parameter milik lengan aktif (tidak menimpa lengan lain)
+    this.#arahBelokPerLengan[jalur] = { lurus, kiri, kanan };
 
     this.state.preset = 'KUSTOM';
     if (this.selectPreset) {
