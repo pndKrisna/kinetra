@@ -708,6 +708,9 @@ export class PengelolaUI {
    * @param {() => void} [opsi.onReset]
    * @param {() => void} [opsi.onSimpanSesi]
    */
+  #akumulatorUi = 0;
+  _waktuTerakhirUi = 0;
+
   constructor(opsi = {}) {
     this.opsi = {
       sidebarTerbukaAwal: true,
@@ -1527,10 +1530,24 @@ export class PengelolaUI {
 
   /**
    * Memperbarui semua nilai telemetri live dari snapshot engine.
+   * Pembaruan DOM teks dicek throttle ke 200 ms agar tidak memuat main thread
+   * setiap frame requestAnimationFrame. Setel `paksa = true` untuk melewati throttle
+   * (saat tombol Reset/Simpan/Mulai diklik).
    * @param {Object} snapshot
+   * @param {boolean} [paksa=false]
    */
-  perbaruiTelemetri(snapshot) {
+  perbaruiTelemetri(snapshot, paksa = false) {
     if (!snapshot) return;
+
+    const sekarang = performance.now();
+    if (!paksa) {
+      this.#akumulatorUi += sekarang - (this._waktuTerakhirUi || sekarang);
+      this._waktuTerakhirUi = sekarang;
+      if (this.#akumulatorUi < 200) {
+        return;
+      }
+      this.#akumulatorUi = 0;
+    }
 
     // Badge mode aktif
     if (this.badgeModeAktif) {

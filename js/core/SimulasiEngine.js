@@ -671,6 +671,13 @@ export class SimulasiEngine {
       return;
     }
 
+    // Jeda render saat tab tidak terlihat agar tidak memakai CPU/GPU sebentar.
+    if (typeof document !== 'undefined' && document.hidden) {
+      this.#lastTimestamp = null;
+      this.#rafId = requestAnimationFrame((ts) => this.#loop(ts));
+      return;
+    }
+
     if (this.#lastTimestamp === null) {
       this.#lastTimestamp = timestamp;
     }

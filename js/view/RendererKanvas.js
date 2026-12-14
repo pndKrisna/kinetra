@@ -109,6 +109,10 @@ export class RendererKanvas {
   #onResizeHandler;
   #resizeObserver;
 
+  #kanvasStatis;
+  #ctxStatis;
+  #statisKotor = true;
+
   /**
    * @param {HTMLCanvasElement|CanvasRenderingContext2D} elemenKanvas
    * @param {Object} [opsi={}]
@@ -264,7 +268,7 @@ export class RendererKanvas {
 
     const dpr =
       typeof window !== 'undefined'
-        ? Math.max(1, Math.min(3, window.devicePixelRatio || 1))
+        ? Math.max(1, Math.min(1, window.devicePixelRatio || 1))
         : 1;
 
     this.#lebarTampil = lebarTampil;
@@ -285,6 +289,14 @@ export class RendererKanvas {
     this.#kanvas.style.width = '100%';
     this.#kanvas.style.height = '100%';
     this.#kanvas.style.display = 'block';
+
+    if (!this.#kanvasStatis || this.#kanvasStatis.width !== DIMENSI_KANVAS.LEBAR || this.#kanvasStatis.height !== DIMENSI_KANVAS.TINGGI) {
+      this.#kanvasStatis = document.createElement('canvas');
+      this.#kanvasStatis.width = DIMENSI_KANVAS.LEBAR;
+      this.#kanvasStatis.height = DIMENSI_KANVAS.TINGGI;
+      this.#ctxStatis = this.#kanvasStatis.getContext('2d');
+      this.#statisKotor = true;
+    }
 
     return {
       lebar: this.#lebarTampil,
@@ -341,6 +353,42 @@ export class RendererKanvas {
    */
   destroy() {
     this.hancurkan();
+    if (this.#kanvasStatis) {
+      this.#kanvasStatis.width = 0;
+      this.#kanvasStatis.height = 0;
+    }
+    this.#kanvasStatis = null;
+    this.#ctxStatis = null;
+    this.#statisKotor = true;
+  }
+
+  // ==================== LAPISAN STATIS (CACHE OFFSCREEN) ====================
+
+  #renderLapisanStatis() {
+    const ctx = this.#ctxStatis;
+    const { LEBAR, TINGGI } = DIMENSI_KANVAS;
+
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, LEBAR, TINGGI);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+
+    // Lapisan 1: Foto Satelit HD Penuh (atau fallback hijau)
+    this.#gambarLapisanSatelitPenuh(ctx);
+
+    // Lapisan 2: Badan Jalan Hitam Pekat + Kereb Putih Tipis + Trotoar Abu-Abu
+    this.#gambarLapisanAspalDanTrotoar(ctx);
+
+    // Lapisan 3: Median Tengah Jalan (Potongan Foto Satelit HD + Kereb Putih Tipis Saja)
+    this.#gambarLapisanMedianSatelit(ctx);
+
+    // Lapisan 4: Zebra Cross & Marka Jalan
+    this.#gambarMarkaPembagiArah(ctx);
+    this.#gambarMarkaPutusSubLajur(ctx);
+    this.#gambarZebraCross(ctx);
+
+    ctx.restore();
   }
 
   // ==================== PIPELINE RENDER 5 LAPISAN ====================
@@ -367,19 +415,13 @@ export class RendererKanvas {
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
 
-    // Lapisan 1: Foto Satelit HD Penuh (1600 x 900) atau fallback hijau natural
-    this.#gambarLapisanSatelitPenuh(ctx);
-
-    // Lapisan 2: Badan Jalan Hitam Pekat + Kereb Putih Tipis + Trotoar Abu-Abu (Tepi Luar)
-    this.#gambarLapisanAspalDanTrotoar(ctx);
-
-    // Lapisan 3: Median Tengah Jalan (Potongan Foto Satelit HD + Kereb Putih Tipis Saja)
-    this.#gambarLapisanMedianSatelit(ctx);
-
-    // Lapisan 4: Zebra Cross Memotong Median & Marka Jalan (Sub-Lajur Putus-Putus + Kuning Selatan)
-    this.#gambarMarkaPembagiArah(ctx);
-    this.#gambarMarkaPutusSubLajur(ctx);
-    this.#gambarZebraCross(ctx);
+    // Lapisan statis (satelit, aspal, trotoar, median, marka, zebra) digambar sekali
+    // ke offscreen canvas dan dipakai ulang setiap frame.
+    if (this.#statisKotor) {
+      this.#renderLapisanStatis();
+      this.#statisKotor = false;
+    }
+    ctx.drawImage(this.#kanvasStatis, 0, 0);
 
     // Lapisan 5: Batang Lampu SUMO (5 px) + Badge Hitung Mundur/HOLD, Kendaraan & Overlay Debug
     this.#gambarSemuaSinyalSumo(ctx, state.petaLampu);
@@ -418,6 +460,7 @@ export class RendererKanvas {
     img.onload = () => {
       this.#gambarSatelit = img;
       this.#statusGambarLatar = STATUS_GAMBAR.SIAP;
+      this.#statisKotor = true;
       if (this.#pernahRender && this.#stateTerakhir) {
         this.render(this.#stateTerakhir);
       } else {
@@ -428,6 +471,7 @@ export class RendererKanvas {
     img.onerror = () => {
       this.#gambarSatelit = null;
       this.#statusGambarLatar = STATUS_GAMBAR.GAGAL;
+      this.#statisKotor = true;
       if (this.#pernahRender && this.#stateTerakhir) {
         this.render(this.#stateTerakhir);
       } else {
@@ -764,20 +808,26 @@ export class RendererKanvas {
     ctx.lineTo(segmen.x2, segmen.y2);
     ctx.stroke();
 
-    // Batang sinyal utama gaya SUMO tepat 5 px dengan glow menyala
+    // Glow cincin halus (stroke transparan lebih tebal) tanpa shadowBlur
+    const lebarGlow = isHold ? 10 : 8;
+    ctx.strokeStyle = isHold
+      ? `rgba(239, 68, 68, ${(0.35 + pulsaHold * 0.18).toFixed(2)})`
+      : gaya.glow;
+    ctx.lineWidth = UKURAN_VISUAL.TEBAL_BATANG_SINYAL + lebarGlow;
+    ctx.beginPath();
+    ctx.moveTo(segmen.x1, segmen.y1);
+    ctx.lineTo(segmen.x2, segmen.y2);
+    ctx.stroke();
+
+    // Batang sinyal utama gaya SUMO tepat 5 px
     ctx.strokeStyle = gaya.warna;
     ctx.lineWidth = UKURAN_VISUAL.TEBAL_BATANG_SINYAL;
-    ctx.shadowColor = isHold
-      ? `rgba(239, 68, 68, ${(0.6 + pulsaHold * 0.35).toFixed(2)})`
-      : gaya.glow;
-    ctx.shadowBlur = isHold ? 13 + pulsaHold * 9 : 10;
     ctx.beginPath();
     ctx.moveTo(segmen.x1, segmen.y1);
     ctx.lineTo(segmen.x2, segmen.y2);
     ctx.stroke();
 
     // Inti cahaya halus di sumbu tengah batang sinyal
-    ctx.shadowBlur = 0;
     ctx.strokeStyle = gaya.inti;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
@@ -809,13 +859,30 @@ export class RendererKanvas {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.22)';
-    ctx.shadowBlur = 6;
-    ctx.shadowOffsetX = 0;
-    ctx.shadowOffsetY = 2;
+    // Bayangan offset tipis (tanpa shadowBlur) agar balon tetap punya kedalaman
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
+    ctx.translate(0, 2);
+    ctx.beginPath();
+    this.#buatPathBalon(ctx, x, y, w, h, r, a, t, arah);
+    ctx.fill();
 
     ctx.fillStyle = warna;
     ctx.beginPath();
+    this.#buatPathBalon(ctx, x, y, w, h, r, a, t, arah);
+    ctx.fill();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(teks, cx, cy + 0.5);
+    ctx.restore();
+  }
+
+  /**
+   * Membangun path balon flat (belum di-fill/stroke). Digunakan bersama oleh
+   * bayangan offset dan isi warna agar bentuknya identik.
+   */
+  #buatPathBalon(ctx, x, y, w, h, r, a, t, arah) {
+    const cx = x + w / 2;
+    const cy = y + h / 2;
 
     switch (arah) {
       case 'ATAS':
@@ -879,15 +946,7 @@ export class RendererKanvas {
         ctx.quadraticCurveTo(x, y, x + r, y);
         break;
     }
-
-    ctx.fill();
-
-    ctx.shadowColor = 'transparent';
-    ctx.shadowBlur = 0;
-
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText(teks, cx, cy + 0.5);
-    ctx.restore();
+    ctx.closePath();
   }
 
   #gambarBadgeSinyal(ctx, jangkar, teks, isHold) {

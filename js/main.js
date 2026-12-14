@@ -45,9 +45,31 @@ document.addEventListener('DOMContentLoaded', () => {
     },
   });
 
+  const paksaTelemetri = () => {
+    pengelolaUI.perbaruiTelemetri(engine.ambilMetrikLangsung(), true);
+  };
+
   engine.onTick((snapshot) => {
     pengelolaUI.perbaruiTelemetri(snapshot);
   });
+
+  const _onReset = pengelolaUI.opsi.onReset;
+  pengelolaUI.opsi.onReset = () => {
+    if (typeof _onReset === 'function') _onReset();
+    paksaTelemetri();
+  };
+
+  const _onStartPause = pengelolaUI.opsi.onStartPause;
+  pengelolaUI.opsi.onStartPause = (berjalan) => {
+    if (typeof _onStartPause === 'function') _onStartPause(berjalan);
+    paksaTelemetri();
+  };
+
+  const _onSimpanSesi = pengelolaUI.opsi.onSimpanSesi;
+  pengelolaUI.opsi.onSimpanSesi = () => {
+    if (typeof _onSimpanSesi === 'function') _onSimpanSesi();
+    paksaTelemetri();
+  };
 
   async function simpanSesiKeBackend() {
     const btn = document.getElementById('btn-simpan-sesi');

@@ -997,8 +997,8 @@ export const KURVA_LINTASAN = beku({
       BELOK_KIRI: buatKurva(
         { x: 952, y: 318 },
         { x: 952, y: 369 },
-        { x: 968, y: 393 },
-        { x: 1039, y: 393 },
+        { x: 968, y: 401 },
+        { x: 1039, y: 401 },
         'TIMUR',
         'KIRI',
         { x: 1660, y: 393 },
@@ -1017,8 +1017,8 @@ export const KURVA_LINTASAN = beku({
       BELOK_KANAN: buatKurva(
         { x: 920, y: 318 },
         { x: 920, y: 417 },
-        { x: 752, y: 485 },
-        { x: 595, y: 485 },
+        { x: 752, y: 493 },
+        { x: 595, y: 493 },
         'BARAT',
         'KANAN',
         { x: -60, y: 485 },
