@@ -1738,13 +1738,14 @@ export class Ambulans extends Kendaraan {
   }
 
   /**
-   * Ambulans tetap diizinkan menerobos garis henti pada lampu MERAH maupun KUNING.
+   * Ambulans tunduk pada lampu lalu lintatama kendaraan lain: berhenti di garis henti
+   * saat MERAH (atau KUNING terlalu jauh untuk dilema), melintasi hanya pada HIJAU.
    *
    * @override
    */
   // eslint-disable-next-line no-unused-vars
   _bolehMenerobosLampu(statusLampu, jarakBumper, jarakHentiAman) {
-    return true;
+    return super._bolehMenerobosLampu(statusLampu, jarakBumper, jarakHentiAman);
   }
 
   /**

@@ -1001,6 +1001,7 @@ export class PengendaliStatis extends PengendaliLampu {
     super('STATIS', {
       ...konfig,
       durasiHijauAwal: durasiHijau,
+      aktifkanPreemption: false,
     });
 
     this.#durasiHijauTetap = durasiHijau;
