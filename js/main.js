@@ -124,32 +124,50 @@ document.addEventListener('DOMContentLoaded', () => {
   // Muat riwayat awal dari MySQL
   pengelolaUI.muatDataRiwayat();
 
-  // Animasi initial load (gentle spring) untuk komponen HUD above-the-fold
-  const mulaiAnimasiMuat = () => {
-    const jalankan = () => {
-      requestAnimationFrame(() => {
-        const komponen = [
-          { el: document.getElementById('kartu-statistik'), keyframe: 'springMasukKiri', delay: 40 },
-          { el: document.getElementById('sidebar-kendali'), keyframe: 'springMasukKanan', delay: 120 },
-          { el: document.getElementById('wadah-dispatser'), keyframe: 'springMasukTengahBawah', delay: 200 },
-        ];
-        for (const { el, keyframe, delay } of komponen) {
-          if (!el) continue;
-          el.classList.add('animasi-masuk');
-          el.style.animationName = keyframe;
-          el.style.animationDelay = `${delay}ms`;
-          const hapus = () => {
-            el.classList.remove('animasi-masuk');
-            el.style.animationName = '';
-            el.style.animationDelay = '';
-          };
-          el.addEventListener('animationend', hapus, { once: true });
-          setTimeout(hapus, 900);
-        }
-      });
-    };
-    setTimeout(jalankan, 140);
+  // Animasi initial load (Web Animations API) untuk komponen HUD above-the-fold
+  const jalankanAnimasiMasukHUD = () => {
+    requestAnimationFrame(() => {
+      document.documentElement.classList.remove('siap-animasi-hud');
+
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        pengelolaUI._awasiScrollRevealBento();
+        return;
+      }
+
+      const komponen = [
+        { el: document.getElementById('kartu-statistik'), delay: 30, translate: '0 18px', scale: '0.95' },
+        { el: document.getElementById('sidebar-kendali'), delay: 100, translate: '0 18px', scale: '0.95' },
+      ];
+      for (const { el, delay, translate, scale } of komponen) {
+        if (!el) continue;
+        el.animate(
+          [
+            { opacity: 0, translate, scale },
+            { opacity: 1, translate: '0 0', scale: '1' },
+          ],
+          {
+            duration: 520,
+            easing: 'cubic-bezier(0.22, 1.24, 0.36, 1)',
+            delay,
+            fill: 'backwards',
+          }
+        );
+      }
+
+      // Bar ambulans bawah: pakai kelas CSS agar transform: translateX(-50%) tidak terimbau
+      const elDispatser = document.getElementById('wadah-dispatser');
+      if (elDispatser) {
+        elDispatser.classList.add('animasi-masuk-dispatser');
+        const hapusDispatser = () => {
+          elDispatser.classList.remove('animasi-masuk-dispatser');
+        };
+        elDispatser.addEventListener('animationend', hapusDispatser, { once: true });
+        setTimeout(hapusDispatser, 900);
+      }
+
+      pengelolaUI._awasiScrollRevealBento();
+      pengelolaUI._awasiScrollRevealHistory();
+    });
   };
-  mulaiAnimasiMuat();
-  pengelolaUI._awasiScrollRevealBento();
+  jalankanAnimasiMasukHUD();
 });

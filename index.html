@@ -10,7 +10,12 @@
     href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="./css/style.css?v=55" />
+  <link rel="stylesheet" href="./css/style.css?v=62" />
+  <script>
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      document.documentElement.classList.add('siap-animasi-hud');
+    }
+  </script>
 </head>
 <body>
   <!-- Notifikasi Toast Minimalis (Pojok Kiri Atas) -->
@@ -636,6 +641,7 @@
               <span id="eval-jumlah-riwayat" class="master-meta">0 sesi</span>
             </div>
             <div class="master-filter-mode">
+              <span class="filter-pill-indicator" aria-hidden="true"></span>
               <button type="button" class="filter-mode-btn aktif" data-filter-mode="semua">Semua</button>
               <button type="button" class="filter-mode-btn" data-filter-mode="statis">Statis</button>
               <button type="button" class="filter-mode-btn" data-filter-mode="responsif">Responsif</button>
@@ -707,6 +713,6 @@
       tampilkanErrorRuntime(String(ev.reason), 'promise', 0, 0);
     });
   </script>
-  <script type="module" src="./js/main.js?v=55"></script>
+  <script type="module" src="./js/main.js?v=62"></script>
 </body>
 </html>

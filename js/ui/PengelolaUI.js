@@ -1451,11 +1451,13 @@ export class PengelolaUI {
 
     requestAnimationFrame(() => {
       this._sinkronkanSemuaPill();
+      this._sinkronkanTombolFilterMode();
     });
 
     if (document.fonts?.ready) {
       document.fonts.ready.then(() => {
         this._sinkronkanSemuaPill();
+        this._sinkronkanTombolFilterMode();
       });
     }
   }
@@ -2981,6 +2983,12 @@ export class PengelolaUI {
       elBtnHapus.onclick = () => this._hapusSesi(sesi.id);
     }
 
+    // Mikro-interaksi: transisi masuk lembut pada kontainer detail saat pergantian sesi
+    const detailPanel = document.getElementById('panel-detail-sesi');
+    if (detailPanel) {
+      this._transisiMasukDetail(detailPanel);
+    }
+
     if (elLog) {
       const daftarLog = Array.isArray(sesi.logDarurat) ? sesi.logDarurat : [];
       const elLogJudul = document.querySelector('.detail-log-judul');
@@ -3026,6 +3034,51 @@ export class PengelolaUI {
   }
 
   /**
+   * Mengawasi visibility wadah History Master-Detail untuk reveal scroll.
+   */
+  _awasiScrollRevealHistory() {
+    const wadah = document.getElementById('riwayat-master-detail');
+    if (!wadah) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            wadah.classList.add('history-terlihat');
+
+            // Ladder pada kartu sesi kiri + perbarui detail kanan agar angka & log beranimasi saat tampak
+            this._renderMasterDaftar();
+            if (this.#sesiTerpilih) {
+              this._renderDetailSesi(this.#sesiTerpilih);
+            }
+
+            observer.disconnect();
+            break;
+          }
+        }
+      },
+      { threshold: 0.12 }
+    );
+    observer.observe(wadah);
+  }
+
+  /**
+   * Jalankan transisi masuk lembut pada kontainer detail saat pergantian sesi.
+   *
+   * @param {HTMLElement} el
+   */
+  _transisiMasukDetail(el) {
+    if (!el) return;
+    el.animate(
+      [
+        { opacity: 0.45, transform: 'translate3d(0, 8px, 0)' },
+        { opacity: 1, transform: 'translate3d(0, 0, 0)' },
+      ],
+      { duration: 260, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+    );
+  }
+
+  /**
    * Menyinkronkan kelas aktif pada tombol filter mode panel master.
    */
   _sinkronkanTombolFilterMode() {
@@ -3033,6 +3086,15 @@ export class PengelolaUI {
       const aktif = tombol.dataset.filterMode === this.#filterMode;
       tombol.classList.toggle('aktif', aktif);
       tombol.setAttribute('aria-pressed', String(aktif));
+    }
+
+    // Geser pil indikator filter (Semua=0%, Statis=100%, Responsif=200%)
+    const elPil = document.querySelector('.filter-pill-indicator');
+    if (elPil) {
+      const idx = Array.from(this._filterModeBtnList).findIndex(
+        (t) => String(t.dataset.filterMode || '').toLowerCase() === this.#filterMode
+      );
+      elPil.style.transform = idx >= 0 ? `translateX(${idx * 100}%)` : 'translateX(0%)';
     }
   }
 

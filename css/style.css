@@ -2255,6 +2255,7 @@ body {
 }
 
 .master-panel {
+  padding: 24px;
   background-color: #ffffff;
   border: 1px solid #e2e8f0;
   border-radius: 16px;
@@ -2266,10 +2267,18 @@ body {
 
 .master-kepala {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
   padding: 16px 18px;
   border-bottom: 1px solid #f1f5f9;
+}
+
+.master-meta {
+  font-size: 11px;
+  font-weight: 500;
+  color: #64748b;
 }
 
 .master-eyebrow {
@@ -2290,49 +2299,57 @@ body {
   margin: 2px 0 0 0;
 }
 
-.master-meta {
-  font-size: 11px;
-  font-weight: 500;
-  color: #64748b;
-  padding: 10px 18px;
-  border-bottom: 1px solid #f1f5f9;
+.master-filter-mode {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  width: 100%;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 4px;
 }
 
-.master-filter-mode {
-  display: flex;
-  gap: 6px;
-  padding: 12px 18px;
-  border-bottom: 1px solid #f1f5f9;
+.filter-pill-indicator {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc((100% - 8px) / 3);
+  background: #1e293b;
+  border-radius: 7px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.16);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
 }
 
 .filter-mode-btn {
-  flex: 1;
-  padding: 6px 10px;
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
-  background-color: #ffffff;
-  color: #475569;
+  position: relative;
+  z-index: 1;
+  background: transparent;
+  border: none;
+  padding: 7px 10px;
   font-size: 11.5px;
-  font-weight: 500;
+  font-weight: 600;
+  color: #475569;
   cursor: pointer;
-  transition: all 0.16s ease;
+  transition: color 0.2s ease;
 }
 
-.filter-mode-btn:hover { border-color: #94a3b8; }
-
 .filter-mode-btn.aktif {
-  border-color: #2563eb;
-  background-color: #eff6ff;
-  color: #1d4ed8;
+  color: #ffffff;
 }
 
 .daftar-sesi-master {
-  padding: 12px 18px;
+  padding: 4px 4px 4px 2px;
   display: flex;
   flex-direction: column;
   gap: 8px;
   overflow-y: auto;
-  max-height: 560px;
+  max-height: 360px;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
 }
 
 .kartu-sesi {
@@ -2340,22 +2357,23 @@ body {
   flex-direction: column;
   gap: 8px;
   padding: 12px 14px;
-  border: 1px solid #e2e8f0;
+  border: 1.5px solid #e2e8f0;
   border-radius: 12px;
   background-color: #ffffff;
   cursor: pointer;
-  transition: background-color 0.15s, border-color 0.15s, box-shadow 0.15s;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
 }
 
 .kartu-sesi:hover {
+  transform: translateY(-2px);
   border-color: #94a3b8;
   background-color: #f8fafc;
 }
 
 .kartu-sesi.aktif {
   border-color: #2563eb;
-  background-color: #eff6ff;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+  background-color: #f8fbff;
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.10);
 }
 
 .kartu-sesi-kepala {
@@ -2702,24 +2720,50 @@ body {
   animation: masukLembut 240ms var(--ts-ease) forwards;
 }
 
-/* HUD initial load — per-component gentle spring */
-@keyframes springMasukKiri {
-  from { opacity: 0; transform: translate3d(0, 20px, 0) scale(0.93); }
-  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
-}
-@keyframes springMasukKanan {
-  from { opacity: 0; transform: translate3d(0, 20px, 0) scale(0.93); }
-  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
-}
-@keyframes springMasukTengahBawah {
-  from { opacity: 0; transform: translate3d(-50%, 22px, 0) scale(0.93); }
+/* Sembunyikan 3 panel HUD atas sebelum animasi WAAPI dimulai (mencegah flash/kedip) */
+/* Ambulans dispatch dock — spring masuk tanpa ganggu translateX(-50%) */
+@keyframes springMasukDispatser {
+  from { opacity: 0; transform: translate3d(-50%, 22px, 0) scale(0.94); }
   to { opacity: 1; transform: translate3d(-50%, 0, 0) scale(1); }
 }
 
-.animasi-masuk {
-  animation-duration: 580ms;
-  animation-timing-function: cubic-bezier(0.22, 1.28, 0.36, 1);
-  animation-fill-mode: both;
+.animasi-masuk-dispatser {
+  animation: springMasukDispatser 0.54s cubic-bezier(0.22, 1.24, 0.36, 1) 0.17s both;
+}
+
+html.siap-animasi-hud #kartu-statistik,
+html.siap-animasi-hud #sidebar-kendali,
+html.siap-animasi-hud #wadah-dispatser {
+  opacity: 0;
+}
+
+/* History Master-Detail — hidden until scrolled into view */
+#riwayat-master-detail:not(.history-terlihat) .master-panel,
+#riwayat-master-detail:not(.history-terlihat) .detail-panel {
+  opacity: 0;
+  transform: translate3d(0, 26px, 0) scale(0.97);
+}
+
+#riwayat-master-detail.history-terlihat .master-panel {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  animation: springMasukHistoryKiri 0.56s cubic-bezier(0.22, 1.22, 0.36, 1) both;
+}
+
+#riwayat-master-detail.history-terlihat .detail-panel {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  animation: springMasukHistoryKanan 0.56s cubic-bezier(0.22, 1.22, 0.36, 1) both 90ms;
+}
+
+@keyframes springMasukHistoryKiri {
+  from { opacity: 0; transform: translate3d(0, 26px, 0) scale(0.97); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes springMasukHistoryKanan {
+  from { opacity: 0; transform: translate3d(0, 26px, 0) scale(0.97); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
 
 /* Ladder animasi untuk daftar sesi & baris tabel log */
