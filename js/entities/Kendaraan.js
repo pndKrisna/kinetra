@@ -1000,18 +1000,11 @@ export class Kendaraan {
     this.#pusatX += vKeluar.x * langkah;
     this.#pusatY += vKeluar.y * langkah;
 
-    // Motor: gunakan vektor offset 2D dari titik tengah keluar ke p3 kurva
-    if (this.#jenis === 'MOTOR' && this.#p3Lateral) {
-      const subLajurKeluar = this.#geometriTujuan.subLajurKeluar[this.#kurva.subLajurTujuan];
-      if (subLajurKeluar && subLajurKeluar.titikAwal) {
-        const offsetVecX = this.#p3Lateral.x - subLajurKeluar.titikAwal.x;
-        const offsetVecY = this.#p3Lateral.y - subLajurKeluar.titikAwal.y;
-        this.#x = this.#pusatX + offsetVecX;
-        this.#y = this.#pusatY + offsetVecY;
-      } else {
-        this.#x = this.#pusatX;
-        this.#y = this.#pusatY;
-      }
+    // Motor: p3 kurva (motorKiri/motorKanan) sudah membawa offset lateral ±4 px sekali,
+    // jangan ditambahkan ulang di fase keluar agar tidak loncat menyamping saat t >= 1.
+    if (this.#jenis === 'MOTOR') {
+      this.#x = this.#pusatX;
+      this.#y = this.#pusatY;
     } else {
       const offsetLateralMotor = this.#jenis === 'MOTOR' ? this.#offsetLateralAktif : 0;
       const normalKeluarX = -vKeluar.y;

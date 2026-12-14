@@ -1132,11 +1132,11 @@ export const KURVA_LINTASAN = beku({
           x: bulatkan(SELATAN_HENTI_MASUK_PUSAT.x + 122 * SELATAN_UX, 2), // 728.45
           y: bulatkan(SELATAN_HENTI_MASUK_PUSAT.y + 122 * SELATAN_UY, 2), // 537.29
         },
-        { x: 702, y: 519 },
-        { x: 595, y: 519 },
+        { x: 702, y: 527 },
+        { x: 595, y: 527 },
         'BARAT',
         'KIRI',
-        { x: -60, y: 519 },
+        { x: -60, y: 527 },
       ),
       BELOK_KANAN: buatKurva(
         { ...SELATAN_HENTI_MASUK_PUSAT },
@@ -1144,11 +1144,11 @@ export const KURVA_LINTASAN = beku({
           x: bulatkan(SELATAN_HENTI_MASUK_PUSAT.x + 160 * SELATAN_UX, 2), // 746.33
           y: bulatkan(SELATAN_HENTI_MASUK_PUSAT.y + 160 * SELATAN_UY, 2), // 503.76
         },
-        { x: 855, y: 427 },
-        { x: 1039, y: 427 },
+        { x: 855, y: 435 },
+        { x: 1039, y: 435 },
         'TIMUR',
         'KANAN',
-        { x: 1660, y: 427 },
+        { x: 1660, y: 435 },
       ),
     },
   },
