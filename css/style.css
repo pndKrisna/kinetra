@@ -139,21 +139,24 @@ select:disabled {
    2. Viewport Kanvas Fullscreen
    ========================================================================== */
 
-#viewport-simulasi {
-  position: relative;
-  width: 100%;
-  height: 100vh;
-  min-height: 600px;
-  overflow: hidden;
-  background-color: var(--ts-bg-kanvas);
-  isolation: isolate;
+html {
+  font-size: 16px;
+  scroll-behavior: smooth;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
-#kanvas-simulasi {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+body {
+  width: 100vw;
+  min-height: 100vh;
+  height: 100vh;
+  overflow: hidden;
+  font-family: var(--ts-font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ts-text-primary);
+  background-color: var(--ts-bg-halaman);
 }
 
 #viewport-simulasi .dispatser-dock {
@@ -1634,6 +1637,188 @@ select:disabled {
     right: 16px;
     padding: 9px 12px 10px;
     gap: 6px;
+  }
+}
+
+@media (max-width: 1600px) {
+  :root {
+    --ts-sidebar-width: min(260px, calc(100vw - 32px));
+    --ts-edge-x: 14px;
+    --ts-edge-top: 14px;
+    --ts-edge-bottom: 12px;
+  }
+
+  #sidebar-kendali,
+  .sidebar-kendali {
+    width: var(--ts-sidebar-width);
+    max-height: calc(100vh - 215px);
+    padding: 9px 12px 8px;
+    font-size: 13px;
+  }
+
+  .sidebar-header {
+    padding: 9px 12px 8px;
+    gap: 10px;
+  }
+
+  .sidebar-judul {
+    font-size: 14px;
+  }
+
+  .sidebar-subjudul {
+    font-size: 11px;
+  }
+
+  .grup-kontrol {
+    gap: 4px;
+    padding: 9px 10px;
+  }
+
+  .label-kontrol {
+    font-size: 11px;
+    gap: 6px;
+  }
+
+  .input-pilih {
+    min-height: 32px;
+    padding: 6px 30px 6px 10px;
+    font-size: 12px;
+  }
+
+  .input-slider {
+    height: 5px;
+    margin: 3px 0 2px;
+  }
+
+  .nilai-slider {
+    font-size: 11px;
+    padding: 1px 6px;
+  }
+
+  .segmented-btn {
+    min-height: 30px;
+    padding: 4px 6px;
+    font-size: 12px;
+  }
+
+  .tombol-aksi {
+    min-height: 34px;
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+
+  .tombol-aksi svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .tombol-tutup-sidebar {
+    width: 30px;
+    height: 30px;
+  }
+
+  #tombol-toggle-sidebar,
+  .tombol-toggle-sidebar {
+    width: 40px;
+    height: 40px;
+    top: var(--ts-edge-top);
+    right: var(--ts-edge-x);
+  }
+
+  #tombol-toggle-sidebar svg,
+  .tombol-toggle-sidebar svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  #kartu-statistik,
+  .kartu-statistik {
+    bottom: var(--ts-edge-bottom);
+    right: var(--ts-edge-x);
+    width: min(520px, calc(100vw - 28px));
+    padding: 9px 12px 10px;
+    gap: 6px;
+  }
+
+  .statistik-judul {
+    font-size: 12.5px;
+  }
+
+  .badge-mode {
+    font-size: 10.5px;
+    padding: 2px 8px;
+  }
+
+  .metrik-label {
+    font-size: 9.5px;
+  }
+
+  .metrik-nilai {
+    font-size: 14px;
+  }
+
+  .grid-metrik {
+    gap: 6px;
+  }
+
+  .item-metrik {
+    padding: 6px 8px;
+  }
+
+  .tabel-jalur {
+    font-size: 11px;
+  }
+
+  .tabel-jalur thead th {
+    font-size: 10px;
+    padding: 0 2px 3px;
+  }
+
+  .tabel-jalur tbody td {
+    padding: 3px 2px;
+  }
+
+  .tautan-gulir-riwayat {
+    bottom: var(--ts-edge-bottom);
+    left: var(--ts-edge-x);
+    padding: 8px 12px;
+    font-size: 12px;
+  }
+
+  .tautan-gulir-riwayat svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .dispatser-dock {
+    bottom: 22px;
+  }
+
+  .dispatser-track {
+    width: 240px;
+    height: 84px;
+  }
+
+  .dispatser-slot {
+    width: 50px;
+    height: 50px;
+  }
+
+  .dispatser-slot[data-offset="0"] {
+    width: 56px;
+    height: 56px;
+  }
+
+  .dispatser-slot[data-offset="-1"],
+  .dispatser-slot[data-offset="1"] {
+    width: 46px;
+    height: 46px;
+  }
+
+  .dispatser-slot[data-offset="-2"],
+  .dispatser-slot[data-offset="2"] {
+    width: 30px;
+    height: 30px;
   }
 }
 

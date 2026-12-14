@@ -103,6 +103,9 @@ export class RendererKanvas {
   #tinggiTampil;
   #dpr;
   #skalaTampil;
+  #skala;
+  #offsetX;
+  #offsetY;
 
   #pernahRender;
   #stateTerakhir;
@@ -226,58 +229,39 @@ export class RendererKanvas {
    * @returns {{ lebar: number, tinggi: number, dpr: number, skala: number }}
    */
   sesuaikanUkuran(lebarTarget, tinggiTarget) {
-    const rasioLogis = DIMENSI_KANVAS.LEBAR / DIMENSI_KANVAS.TINGGI;
-    const kontainer = this.#kanvas.parentElement;
-
-    let lebarWadah =
-      typeof lebarTarget === 'number' && lebarTarget > 0 ? lebarTarget : 0;
-    let tinggiWadah =
-      typeof tinggiTarget === 'number' && tinggiTarget > 0 ? tinggiTarget : 0;
-
-    if ((lebarWadah <= 0 || tinggiWadah <= 0) && kontainer) {
-      const rect = kontainer.getBoundingClientRect();
-      if (lebarWadah <= 0) {
-        lebarWadah = rect.width || kontainer.clientWidth || 0;
-      }
-      if (tinggiWadah <= 0) {
-        tinggiWadah = rect.height || kontainer.clientHeight || 0;
-      }
-    }
-
-    if (lebarWadah <= 0) {
-      lebarWadah =
-        typeof window !== 'undefined' && window.innerWidth > 0
-          ? window.innerWidth
-          : DIMENSI_KANVAS.LEBAR;
-    }
-
-    if (tinggiWadah <= 0) {
-      tinggiWadah = lebarWadah / rasioLogis;
-    }
-
-    let lebarTampil = lebarWadah;
-    let tinggiTampil = lebarWadah / rasioLogis;
-
-    if (tinggiTampil > tinggiWadah) {
-      tinggiTampil = tinggiWadah;
-      lebarTampil = tinggiWadah * rasioLogis;
-    }
-
-    lebarTampil = Math.max(320, Math.round(lebarTampil));
-    tinggiTampil = Math.max(180, Math.round(tinggiTampil));
-
+    const lebarLogis = DIMENSI_KANVAS.LEBAR;
+    const tinggiLogis = DIMENSI_KANVAS.TINGGI;
     const dpr =
       typeof window !== 'undefined'
-        ? Math.max(1, Math.min(1, window.devicePixelRatio || 1))
+        ? Math.max(1, Math.min(1.5, window.devicePixelRatio || 1))
         : 1;
 
-    this.#lebarTampil = lebarTampil;
-    this.#tinggiTampil = tinggiTampil;
-    this.#dpr = dpr;
-    this.#skalaTampil = lebarTampil / DIMENSI_KANVAS.LEBAR;
+    const lebarWadah =
+      typeof lebarTarget === 'number' && lebarTarget > 0
+        ? lebarTarget
+        : typeof window !== 'undefined' && window.innerWidth > 0
+          ? window.innerWidth
+          : lebarLogis;
+    const tinggiWadah =
+      typeof tinggiTarget === 'number' && tinggiTarget > 0
+        ? tinggiTarget
+        : typeof window !== 'undefined' && window.innerHeight > 0
+          ? window.innerHeight
+          : tinggiLogis;
 
-    const lebarBuffer = Math.round(lebarTampil * dpr);
-    const tinggiBuffer = Math.round(tinggiTampil * dpr);
+    // Uniform fit: ruang logis 1600 x 900 selalu muat utuh di tengah layar
+    const skala = Math.min(lebarWadah / lebarLogis, tinggiWadah / tinggiLogis);
+    this.#skala = Math.max(0.1, skala);
+    this.#offsetX = (lebarWadah - lebarLogis * this.#skala) / 2;
+    this.#offsetY = (tinggiWadah - tinggiLogis * this.#skala) / 2;
+
+    this.#lebarTampil = lebarLogis;
+    this.#tinggiTampil = tinggiLogis;
+    this.#dpr = dpr;
+    this.#skalaTampil = this.#skala;
+
+    const lebarBuffer = Math.round(lebarWadah * dpr);
+    const tinggiBuffer = Math.round(tinggiWadah * dpr);
 
     if (this.#kanvas.width !== lebarBuffer) {
       this.#kanvas.width = lebarBuffer;
@@ -290,10 +274,17 @@ export class RendererKanvas {
     this.#kanvas.style.height = '100%';
     this.#kanvas.style.display = 'block';
 
-    if (!this.#kanvasStatis || this.#kanvasStatis.width !== DIMENSI_KANVAS.LEBAR || this.#kanvasStatis.height !== DIMENSI_KANVAS.TINGGI) {
+    const dprStatis = Math.max(1, Math.min(1.5, window.devicePixelRatio || 1));
+    const lebarStatis = Math.round(lebarLogis * dprStatis);
+    const tinggiStatis = Math.round(tinggiLogis * dprStatis);
+    if (
+      !this.#kanvasStatis ||
+      this.#kanvasStatis.width !== lebarStatis ||
+      this.#kanvasStatis.height !== tinggiStatis
+    ) {
       this.#kanvasStatis = document.createElement('canvas');
-      this.#kanvasStatis.width = DIMENSI_KANVAS.LEBAR;
-      this.#kanvasStatis.height = DIMENSI_KANVAS.TINGGI;
+      this.#kanvasStatis.width = lebarStatis;
+      this.#kanvasStatis.height = tinggiStatis;
       this.#ctxStatis = this.#kanvasStatis.getContext('2d');
       this.#statisKotor = true;
     }
@@ -302,7 +293,7 @@ export class RendererKanvas {
       lebar: this.#lebarTampil,
       tinggi: this.#tinggiTampil,
       dpr: this.#dpr,
-      skala: this.#skalaTampil,
+      skala: this.#skala,
     };
   }
 
@@ -325,13 +316,12 @@ export class RendererKanvas {
    */
   konversiKoordinatLayarKeLogis(clientX, clientY) {
     const rect = this.#kanvas.getBoundingClientRect();
-    const lebar = rect.width || this.#lebarTampil || DIMENSI_KANVAS.LEBAR;
-    const tinggi = rect.height || this.#tinggiTampil || DIMENSI_KANVAS.TINGGI;
+    const skala = this.#skala || 1;
 
-    return {
-      x: ((clientX - rect.left) / lebar) * DIMENSI_KANVAS.LEBAR,
-      y: ((clientY - rect.top) / tinggi) * DIMENSI_KANVAS.TINGGI,
-    };
+    const xLogis = ((clientX - rect.left - this.#offsetX) / skala) || 0;
+    const yLogis = ((clientY - rect.top - this.#offsetY) / skala) || 0;
+
+    return { x: xLogis, y: yLogis };
   }
 
   /**
@@ -366,11 +356,12 @@ export class RendererKanvas {
 
   #renderLapisanStatis() {
     const ctx = this.#ctxStatis;
+    const dpr = this.#dpr;
     const { LEBAR, TINGGI } = DIMENSI_KANVAS;
 
     ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, LEBAR, TINGGI);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, LEBAR * dpr, TINGGI * dpr);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
 
@@ -406,11 +397,13 @@ export class RendererKanvas {
     this.#stateTerakhir = state;
 
     const ctx = this.#ctx;
-    const skalaX = this.#kanvas.width / DIMENSI_KANVAS.LEBAR;
-    const skalaY = this.#kanvas.height / DIMENSI_KANVAS.TINGGI;
+    const dpr = this.#dpr;
+    const skalaRender = this.#skala * dpr;
+    const tx = this.#offsetX * dpr;
+    const ty = this.#offsetY * dpr;
 
     ctx.save();
-    ctx.setTransform(skalaX, 0, 0, skalaY, 0, 0);
+    ctx.setTransform(skalaRender, 0, 0, skalaRender, tx, ty);
     ctx.clearRect(0, 0, DIMENSI_KANVAS.LEBAR, DIMENSI_KANVAS.TINGGI);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
@@ -421,7 +414,7 @@ export class RendererKanvas {
       this.#renderLapisanStatis();
       this.#statisKotor = false;
     }
-    ctx.drawImage(this.#kanvasStatis, 0, 0);
+    ctx.drawImage(this.#kanvasStatis, 0, 0, DIMENSI_KANVAS.LEBAR, DIMENSI_KANVAS.TINGGI);
 
     // Lapisan 5: Batang Lampu SUMO (5 px) + Badge Hitung Mundur/HOLD, Kendaraan & Overlay Debug
     this.#gambarSemuaSinyalSumo(ctx, state.petaLampu);
