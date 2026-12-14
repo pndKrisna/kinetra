@@ -123,4 +123,33 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Muat riwayat awal dari MySQL
   pengelolaUI.muatDataRiwayat();
+
+  // Animasi initial load (gentle spring) untuk komponen HUD above-the-fold
+  const mulaiAnimasiMuat = () => {
+    const jalankan = () => {
+      requestAnimationFrame(() => {
+        const komponen = [
+          { el: document.getElementById('kartu-statistik'), keyframe: 'springMasukKiri', delay: 40 },
+          { el: document.getElementById('sidebar-kendali'), keyframe: 'springMasukKanan', delay: 120 },
+          { el: document.getElementById('wadah-dispatser'), keyframe: 'springMasukTengahBawah', delay: 200 },
+        ];
+        for (const { el, keyframe, delay } of komponen) {
+          if (!el) continue;
+          el.classList.add('animasi-masuk');
+          el.style.animationName = keyframe;
+          el.style.animationDelay = `${delay}ms`;
+          const hapus = () => {
+            el.classList.remove('animasi-masuk');
+            el.style.animationName = '';
+            el.style.animationDelay = '';
+          };
+          el.addEventListener('animationend', hapus, { once: true });
+          setTimeout(hapus, 900);
+        }
+      });
+    };
+    setTimeout(jalankan, 140);
+  };
+  mulaiAnimasiMuat();
+  pengelolaUI._awasiScrollRevealBento();
 });

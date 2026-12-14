@@ -2702,6 +2702,66 @@ body {
   animation: masukLembut 240ms var(--ts-ease) forwards;
 }
 
+/* HUD initial load — per-component gentle spring */
+@keyframes springMasukKiri {
+  from { opacity: 0; transform: translate3d(0, 20px, 0) scale(0.93); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes springMasukKanan {
+  from { opacity: 0; transform: translate3d(0, 20px, 0) scale(0.93); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes springMasukTengahBawah {
+  from { opacity: 0; transform: translate3d(-50%, 22px, 0) scale(0.93); }
+  to { opacity: 1; transform: translate3d(-50%, 0, 0) scale(1); }
+}
+
+.animasi-masuk {
+  animation-duration: 580ms;
+  animation-timing-function: cubic-bezier(0.22, 1.28, 0.36, 1);
+  animation-fill-mode: both;
+}
+
+/* Ladder animasi untuk daftar sesi & baris tabel log */
+@keyframes munculBarisLadder {
+  from { opacity: 0; transform: translate3d(0, 14px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+.animasi-ladder {
+  animation: munculBarisLadder both;
+  animation-duration: 0.38s;
+  animation-timing-function: cubic-bezier(0.22, 1.18, 0.36, 1);
+  animation-delay: calc(min(var(--urutan, 0), 8) * 45ms);
+}
+
+/* Bento Grid — hidden until scrolled into view, then spring */
+#bagian-riwayat:not(.sudah-terlihat) .bento-kartu {
+  opacity: 0;
+  transform: translate3d(0, 28px, 0) scale(0.94);
+}
+
+#bagian-riwayat.sudah-terlihat .bento-kartu {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  animation: springMasukBento 0.58s cubic-bezier(0.22, 1.28, 0.36, 1) both;
+}
+
+@keyframes springMasukBento {
+  from { opacity: 0; transform: translate3d(0, 28px, 0) scale(0.94); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animasi-masuk,
+  .animasi-ladder {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
+}
+
 /* ==========================================================================
    8. Responsivitas & Preferensi Gerak
    ========================================================================== */

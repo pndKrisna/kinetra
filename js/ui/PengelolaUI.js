@@ -1246,6 +1246,7 @@ export class PengelolaUI {
       this._pasangEvent(tombol, 'click', () => {
         document.querySelectorAll('.pil-skenario').forEach((t) => t.classList.toggle('aktif', t === tombol));
         this._renderBentoEvaluasi();
+        this._renderMasterDaftar();
       });
     }
 
@@ -2683,7 +2684,7 @@ export class PengelolaUI {
               ${daftarLog
                 .map(
                   (log, idx) => `
-                <tr>
+                <tr class="animasi-ladder" style="--urutan: ${idx}">
                   <td>${idx + 1}</td>
                   <td>${log?.jalur_asal ?? '-'}</td>
                   <td>${this._formatDurasi(log?.waktu_deteksi_detik)}</td>
@@ -2785,10 +2786,71 @@ export class PengelolaUI {
   }
 
   /**
+   * Mengawasi visibility `#bagian-riwayat` agar animasi Bento Grid & daftar sesi
+   * berjalan saat pertama kali masuk viewport.
+   */
+  _awasiScrollRevealBento() {
+    const bagian = document.getElementById('bagian-riwayat');
+    if (!bagian) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            bagian.classList.add('sudah-terlihat');
+
+            // Header & tombol filter skenario — ladder 35ms per item
+            const header = bagian.querySelector('.header-bagian');
+            const pilList = bagian.querySelectorAll('.pil-skenario');
+            if (header) {
+              header.classList.add('animasi-ladder');
+              header.style.setProperty('--urutan', '0');
+            }
+            pilList.forEach((pil, i) => {
+              pil.classList.add('animasi-ladder');
+              pil.style.setProperty('--urutan', String(i + 1));
+            });
+
+            // Keempat kartu Bento Grid — gentle spring 0.58s, delay bertahap
+            const kartuList = bagian.querySelectorAll('.bento-kartu');
+            const delaiKartu = [40, 120, 200, 280];
+            kartuList.forEach((kartu, i) => {
+              kartu.classList.add('animasi-masuk');
+              kartu.style.animationName = 'springMasukBento';
+              kartu.style.animationDuration = '580ms';
+              kartu.style.animationTimingFunction = 'cubic-bezier(0.22, 1.28, 0.36, 1)';
+              kartu.style.animationFillMode = 'both';
+              kartu.style.animationDelay = `${delaiKartu[i] ?? 280}ms`;
+              kartu.style.setProperty('--urutan', String(i));
+            });
+
+            // Trigger ulang animasi Bento agar angka & diagram mulai saat tampak
+            this._renderBentoEvaluasi();
+            this._renderGrafikSkenario();
+            this._renderMasterDaftar();
+
+            observer.disconnect();
+            break;
+          }
+        }
+      },
+      { threshold: 0.18 }
+    );
+    observer.observe(bagian);
+  }
+
+  /**
    * Merender daftar kartu sesi pada panel Master (kiri) berdasarkan #filterMode.
    * Item pertama (terbaru) aktif secara default jika belum ada yang dipilih.
    */
-  _renderMasterDaftar() {
+  /**
+   * Merender daftar kartu sesi pada panel Master (kiri) berdasarkan #filterMode.
+   * Item pertama (terbaru) aktif secara default jika belum ada yang dipilih.
+   * @param {Object} [opsi]
+   * @param {boolean} [opsi.hindariLadder=false] - Jika true, jangan pasang kelas animasi ladder
+   *       (digunakan saat klik baris agar daftar kiri tetap stabil, hanya highlight aktif).
+   */
+  _renderMasterDaftar({ hindariLadder = false } = {}) {
     const wadah = document.getElementById('daftar-sesi-master');
     const elJumlah = document.getElementById('eval-jumlah-riwayat');
     if (!wadah) return;
@@ -2819,47 +2881,53 @@ export class PengelolaUI {
       return;
     }
 
-    wadah.innerHTML = daftar
-      .map((sesi) => {
-        const aktif = this.#sesiTerpilih && sesi.id === this.#sesiTerpilih.id ? ' aktif' : '';
-        const waktu = sesi.dibuat_pada
-          ? new Date(sesi.dibuat_pada).toLocaleString('id-ID', {
-              day: '2-digit',
-              month: 'short',
-              year: 'numeric',
-              hour: '2-digit',
-              minute: '2-digit',
-            })
-          : '-';
-        return `
-          <article class="kartu-sesi${aktif}" data-id="${sesi.id}" role="button" tabindex="0" aria-pressed="${aktif ? 'true' : 'false'}">
-            <div class="kartu-sesi-kepala">
-              <span class="kartu-sesi-mode badge-mode mode-${sesi.mode.toLowerCase()}">${sesi.mode === 'RESPONSIF' ? 'Responsif' : 'Statis'}</span>
-              <span class="kartu-sesi-waktu">${waktu}</span>
-            </div>
-            <div class="kartu-sesi-isi">
-              <span class="kartu-sesi-skenario">${this._escapeHtml(this._labelSkenario(sesi.skenario))}</span>
-              <div class="kartu-sesi-metrik">
-                <span class="kartu-sesi-metakunci">AWT</span>
-                <span class="kartu-sesi-metranilai">${this._formatAngka(sesi.awt, 2)} dtk</span>
-                <span class="kartu-sesi-metakunci">Throughput</span>
-                <span class="kartu-sesi-metranilai">${this._formatAngka(sesi.throughput, 1)}</span>
-              </div>
-            </div>
-            <div class="kartu-sesi-footer">
-              <span class="kartu-sesi-darurat">${sesi.ambulans} darurat</span>
-            </div>
-          </article>
-        `;
-      })
-      .join('');
+    wadah.innerHTML = '';
+    for (const [index, sesi] of daftar.entries()) {
+      const aktif = this.#sesiTerpilih && sesi.id === this.#sesiTerpilih.id ? ' aktif' : '';
+      const waktu = sesi.dibuat_pada
+        ? new Date(sesi.dibuat_pada).toLocaleString('id-ID', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+          })
+        : '-';
+      const elKartu = document.createElement('article');
+      elKartu.className = `kartu-sesi${aktif}`;
+      if (!hindariLadder) elKartu.classList.add('animasi-ladder');
+      elKartu.dataset.id = sesi.id;
+      elKartu.role = 'button';
+      elKartu.tabIndex = 0;
+      elKartu.setAttribute('aria-pressed', aktif ? 'true' : 'false');
+      if (!hindariLadder) elKartu.style.setProperty('--urutan', String(index));
+      elKartu.innerHTML = `
+        <div class="kartu-sesi-kepala">
+          <span class="kartu-sesi-mode badge-mode mode-${sesi.mode.toLowerCase()}">${sesi.mode === 'RESPONSIF' ? 'Responsif' : 'Statis'}</span>
+          <span class="kartu-sesi-waktu">${waktu}</span>
+        </div>
+        <div class="kartu-sesi-isi">
+          <span class="kartu-sesi-skenario">${this._escapeHtml(this._labelSkenario(sesi.skenario))}</span>
+          <div class="kartu-sesi-metrik">
+            <span class="kartu-sesi-metakunci">AWT</span>
+            <span class="kartu-sesi-metranilai">${this._formatAngka(sesi.awt, 2)} dtk</span>
+            <span class="kartu-sesi-metakunci">Throughput</span>
+            <span class="kartu-sesi-metranilai">${this._formatAngka(sesi.throughput, 1)}</span>
+          </div>
+        </div>
+        <div class="kartu-sesi-footer">
+          <span class="kartu-sesi-darurat">${sesi.ambulans} darurat</span>
+        </div>
+      `;
+      wadah.appendChild(elKartu);
+    }
 
     // Event klik item master
     for (const el of wadah.querySelectorAll('.kartu-sesi')) {
       const id = Number(el.dataset.id);
       const pilih = () => {
         this.#sesiTerpilih = this.#daftarSesi.find((s) => s.id === id) || null;
-        this._renderMasterDaftar();
+        this._renderMasterDaftar({ hindariLadder: true });
         if (this.#sesiTerpilih) {
           this._renderDetailSesi(this.#sesiTerpilih);
         }
