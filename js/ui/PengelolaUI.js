@@ -947,6 +947,7 @@ export class PengelolaUI {
   #komposisiPerLengan = {};
   #arahBelokPerLengan = {};
   #lastSnapshot = null;
+  #rafSlider = new Map();
 
   constructor(opsi = {}) {
     this.opsi = {
@@ -1261,39 +1262,69 @@ export class PengelolaUI {
     this._pasangEvent(this.sliderSpawnUtara, 'input', () => {
       this._tanganiGeserSliderManual();
     });
+    this._pasangEvent(this.sliderSpawnUtara, 'pointerdown', () => {
+      this.batalkanAnimasiSlider(this.sliderSpawnUtara);
+    });
 
     this._pasangEvent(this.sliderSpawnTimur, 'input', () => {
       this._tanganiGeserSliderManual();
+    });
+    this._pasangEvent(this.sliderSpawnTimur, 'pointerdown', () => {
+      this.batalkanAnimasiSlider(this.sliderSpawnTimur);
     });
 
     this._pasangEvent(this.sliderSpawnSelatan, 'input', () => {
       this._tanganiGeserSliderManual();
     });
+    this._pasangEvent(this.sliderSpawnSelatan, 'pointerdown', () => {
+      this.batalkanAnimasiSlider(this.sliderSpawnSelatan);
+    });
 
     this._pasangEvent(this.sliderSpawnBarat, 'input', () => {
       this._tanganiGeserSliderManual();
+    });
+    this._pasangEvent(this.sliderSpawnBarat, 'pointerdown', () => {
+      this.batalkanAnimasiSlider(this.sliderSpawnBarat);
     });
 
     // Slider komponensi kendaraan (panel lanjutan)
     this._pasangEvent(this.sliderVehMotor, 'input', () => {
       this._tanganiGeserSliderVeh();
     });
+    this._pasangEvent(this.sliderVehMotor, 'pointerdown', () => {
+      this.batalkanAnimasiSlider(this.sliderVehMotor);
+    });
     this._pasangEvent(this.sliderVehMobil, 'input', () => {
       this._tanganiGeserSliderVeh();
     });
+    this._pasangEvent(this.sliderVehMobil, 'pointerdown', () => {
+      this.batalkanAnimasiSlider(this.sliderVehMobil);
+    });
     this._pasangEvent(this.sliderVehTruk, 'input', () => {
       this._tanganiGeserSliderVeh();
+    });
+    this._pasangEvent(this.sliderVehTruk, 'pointerdown', () => {
+      this.batalkanAnimasiSlider(this.sliderVehTruk);
     });
 
     // Slider arah belok (panel lanjutan)
     this._pasangEvent(this.sliderDirLurus, 'input', () => {
       this._tanganiGeserSliderDir();
     });
+    this._pasangEvent(this.sliderDirLurus, 'pointerdown', () => {
+      this.batalkanAnimasiSlider(this.sliderDirLurus);
+    });
     this._pasangEvent(this.sliderDirKiri, 'input', () => {
       this._tanganiGeserSliderDir();
     });
+    this._pasangEvent(this.sliderDirKiri, 'pointerdown', () => {
+      this.batalkanAnimasiSlider(this.sliderDirKiri);
+    });
     this._pasangEvent(this.sliderDirKanan, 'input', () => {
       this._tanganiGeserSliderDir();
+    });
+    this._pasangEvent(this.sliderDirKanan, 'pointerdown', () => {
+      this.batalkanAnimasiSlider(this.sliderDirKanan);
     });
 
     // Tombol toggle panel Mode Lanjutan
@@ -1551,6 +1582,13 @@ export class PengelolaUI {
         Number.isFinite(arus.BARAT?.spawnRate) ? arus.BARAT.spawnRate : PengelolaUI.STATE_AWAL.spawnBarat
       );
 
+      // Animate spawn sliders ke nilai preset
+      const fmtSpawn = (v) => `${v.toFixed(2)}/dtk`;
+      this.animasikanSliderKe(this.sliderSpawnUtara, arus.UTARA?.spawnRate ?? PengelolaUI.STATE_AWAL.spawnUtara, { formatLabelFn: fmtSpawn });
+      this.animasikanSliderKe(this.sliderSpawnTimur, arus.TIMUR?.spawnRate ?? PengelolaUI.STATE_AWAL.spawnTimur, { formatLabelFn: fmtSpawn });
+      this.animasikanSliderKe(this.sliderSpawnSelatan, arus.SELATAN?.spawnRate ?? PengelolaUI.STATE_AWAL.spawnSelatan, { formatLabelFn: fmtSpawn });
+      this.animasikanSliderKe(this.sliderSpawnBarat, arus.BARAT?.spawnRate ?? PengelolaUI.STATE_AWAL.spawnBarat, { formatLabelFn: fmtSpawn });
+
       // Salin komposisi & arah belok per-lengan dari preset (salinan baru per lengan, tidak dibagi referensi)
       for (const jalan of ['BARAT', 'TIMUR', 'UTARA', 'SELATAN']) {
         const dataJalan = arus[jalan];
@@ -1755,23 +1793,115 @@ export class PengelolaUI {
     this.state.spawnSelatan = selatan;
     this.state.spawnBarat = barat;
 
-    if (this.sliderSpawnUtara) {
-      this.sliderSpawnUtara.value = utara.toFixed(2);
-    }
-    if (this.sliderSpawnTimur) {
-      this.sliderSpawnTimur.value = timur.toFixed(2);
-    }
-    if (this.sliderSpawnSelatan) {
-      this.sliderSpawnSelatan.value = selatan.toFixed(2);
-    }
-    if (this.sliderSpawnBarat) {
-      this.sliderSpawnBarat.value = barat.toFixed(2);
-    }
+    // Animate slider progress fill & readout to new nilai (tidak memicu onSpawnRateChange)
+    const fmtSpawn = (v) => `${v.toFixed(2)}/dtk`;
+    this.animasikanSliderKe(this.sliderSpawnUtara, utara, { formatLabelFn: fmtSpawn });
+    this.animasikanSliderKe(this.sliderSpawnTimur, timur, { formatLabelFn: fmtSpawn });
+    this.animasikanSliderKe(this.sliderSpawnSelatan, selatan, { formatLabelFn: fmtSpawn });
+    this.animasikanSliderKe(this.sliderSpawnBarat, barat, { formatLabelFn: fmtSpawn });
 
     this._tulisLabelAngka(this.labelSpawnUtara, utara);
     this._tulisLabelAngka(this.labelSpawnTimur, timur);
     this._tulisLabelAngka(this.labelSpawnSelatan, selatan);
     this._tulisLabelAngka(this.labelSpawnBarat, barat);
+  }
+
+  /**
+   * Meng-animate sebuah input range ke nilai target secara mulus menggunakan requestAnimationFrame.
+   * Jika animasi sebelumnya masih berjalan pada elemen yang sama, animasi lama dibatalkan dan
+   * dilanjutkan mulus dari posisi terakhir. Drag manual pengguna (pointerdown) membatalkan animasi
+   * aktif sehingga respons 100% instan.
+   *
+   * @param {HTMLInputElement} inputEl - Elemen input type="range".
+   * @param {number} nilaiTarget - Nilai target (dicocokkan ke min/max elemen).
+   * @param {Object} [opsi={}]
+   * @param {number} [opsi.durasiMs=340] - Durasi animasi dalam milidetik.
+   * @param {Function} [opsi.formatLabelFn] - Callback format teks label per nilai (nilai) => string.
+   * @param {Function} [opsi.onUpdate] - Callback setiap frame dengan (inputEl, nilaiSaatIni).
+   * @param {Function} [opsi.onSelesai] - Callback saat animasi selesai.
+   * @returns {number} ID requestAnimationFrame yang sedang berjalan (atau null jika sudah selesai).
+   */
+  animasikanSliderKe(inputEl, nilaiTarget, { durasiMs = 340, formatLabelFn, onUpdate, onSelesai } = {}) {
+    if (!(inputEl instanceof HTMLInputElement)) return null;
+
+    // Simpan langkah asli sekali saja
+    if (inputEl.dataset.origStep === undefined) {
+      inputEl.dataset.origStep = inputEl.getAttribute('step') || '1';
+    }
+
+    // Batalkan animasi aktif pada elemen ini (jika ada)
+    this.batalkanAnimasiSlider(inputEl);
+
+    const min = Number(inputEl.min) || 0;
+    const max = Number(inputEl.max) || 100;
+    const target = Math.max(min, Math.min(max, Number.isFinite(nilaiTarget) ? nilaiTarget : min));
+    const mulai = parseFloat(inputEl.value) || min;
+    const waktuMulai = performance.now();
+
+    // Browser tidak membulatkan posisi thumb selama animasi berlangsung
+    inputEl.step = 'any';
+
+    const langkah = () => {
+      const sekarang = performance.now();
+      const t = Math.min(1, (sekarang - waktuMulai) / durasiMs);
+      const ease = 1 - Math.pow(1 - t, 3); // easeOutCubic
+      const nilai = mulai + (target - mulai) * ease;
+
+      inputEl.value = nilai;
+      const pct = ((nilai - min) / (max - min)) * 100;
+      inputEl.style.setProperty('--slider-pct', `${pct}%`);
+
+      if (typeof formatLabelFn === 'function') {
+        const elId = inputEl.id;
+        const labelEl = document.getElementById(`val-${elId.replace('input-', '')}`);
+        if (labelEl) labelEl.textContent = formatLabelFn(nilai);
+      }
+
+      if (typeof onUpdate === 'function') onUpdate(inputEl, nilai);
+
+      if (t < 1) {
+        const id = requestAnimationFrame(langkah);
+        this.#rafSlider.set(inputEl, id);
+      } else {
+        inputEl.step = inputEl.dataset.origStep;
+        inputEl.value = target;
+        inputEl.style.setProperty('--slider-pct', `${((target - min) / (max - min)) * 100}%`);
+        if (typeof formatLabelFn === 'function') {
+          const elId = inputEl.id;
+          const labelEl = document.getElementById(`val-${elId.replace('input-', '')}`);
+          if (labelEl) labelEl.textContent = formatLabelFn(target);
+        }
+        if (typeof onUpdate === 'function') onUpdate(inputEl, target);
+        this.#rafSlider.delete(inputEl);
+        if (typeof onSelesai === 'function') onSelesai();
+      }
+    };
+
+    const id = requestAnimationFrame(langkah);
+    this.#rafSlider.set(inputEl, id);
+    return id;
+  }
+
+  /**
+   * Membatalkan animasi rAF yang sedang berjalan pada sebuah slider (jika ada),
+   * mengembalikan step asli, dan memperbarui --slider-pct mengikuti posisi saat ini.
+   *
+   * @param {HTMLInputElement} inputEl
+   */
+  batalkanAnimasiSlider(inputEl) {
+    if (!(inputEl instanceof HTMLInputElement)) return;
+    const id = this.#rafSlider.get(inputEl);
+    if (id !== undefined) {
+      cancelAnimationFrame(id);
+      this.#rafSlider.delete(inputEl);
+    }
+    if (inputEl.dataset.origStep !== undefined) {
+      inputEl.step = inputEl.dataset.origStep;
+    }
+    const min = Number(inputEl.min) || 0;
+    const max = Number(inputEl.max) || 100;
+    const nilai = parseFloat(inputEl.value) || min;
+    inputEl.style.setProperty('--slider-pct', `${((nilai - min) / (max - min)) * 100}%`);
   }
 
   /**
@@ -1878,9 +2008,21 @@ export class PengelolaUI {
     this.setKecepatan(awal.kecepatan, { pemicuCallback: false });
     this.resetCooldownDarurat();
 
+    // Animate slider per-lengan ke nilai default saat reset
+    const fmtSpawn = (v) => `${v.toFixed(2)}/dtk`;
+    this.animasikanSliderKe(this.sliderSpawnUtara, awal.spawnUtara, { formatLabelFn: fmtSpawn });
+    this.animasikanSliderKe(this.sliderSpawnTimur, awal.spawnTimur, { formatLabelFn: fmtSpawn });
+    this.animasikanSliderKe(this.sliderSpawnSelatan, awal.spawnSelatan, { formatLabelFn: fmtSpawn });
+    this.animasikanSliderKe(this.sliderSpawnBarat, awal.spawnBarat, { formatLabelFn: fmtSpawn });
+
     requestAnimationFrame(() => {
       this._sinkronkanSemuaPill();
     });
+
+    // Tutup panel lanjutan saat reset jika sedang terbuka
+    if (this.panelLanjutan && this.panelLanjutan.classList.contains('terbuka')) {
+      this.tutupPanelLanjutan();
+    }
 
     if (typeof this.opsi.onReset === 'function') {
       this.opsi.onReset();
@@ -1895,23 +2037,40 @@ export class PengelolaUI {
 
   togglePanelLanjutan() {
     if (!this.panelLanjutan) return;
-    const tersembunyi = this.panelLanjutan.hasAttribute('hidden');
-    if (tersembunyi) {
-      this.bukaPanelLanjutan();
-    } else {
+    const terbuka = this.panelLanjutan.classList.contains('terbuka');
+    if (terbuka) {
       this.tutupPanelLanjutan();
+    } else {
+      this.bukaPanelLanjutan();
     }
   }
 
   bukaPanelLanjutan() {
-    if (!this.panelLanjutan) return;
-    this.panelLanjutan.removeAttribute('hidden');
+    if (!this.panelLanjutan || !this.btnToggleLanjutan) return;
+    this.panelLanjutan.classList.add('terbuka', 'is-open');
+    if (this.btnToggleLanjutan) {
+      this.btnToggleLanjutan.classList.add('aktif');
+      this.btnToggleLanjutan.setAttribute('aria-pressed', 'true');
+      this.btnToggleLanjutan.setAttribute('aria-expanded', 'true');
+    }
+
+    // Transform origin: sisi kanan panel, di vertikal pusat tombol Mode Lanjutan
+    const rectBtn = this.btnToggleLanjutan.getBoundingClientRect();
+    const panelRect = this.panelLanjutan.getBoundingClientRect();
+    const oy = Math.max(0, Math.min(panelRect.height, rectBtn.top - panelRect.top + rectBtn.height / 2));
+    this.panelLanjutan.style.setProperty('--panel-origin-y', `${oy}px`);
+
     this._muatTampilanPanelLanjutan(this.state.lanjutanLajur);
   }
 
   tutupPanelLanjutan() {
     if (!this.panelLanjutan) return;
-    this.panelLanjutan.setAttribute('hidden', '');
+    this.panelLanjutan.classList.remove('terbuka', 'is-open');
+    if (this.btnToggleLanjutan) {
+      this.btnToggleLanjutan.classList.remove('aktif');
+      this.btnToggleLanjutan.setAttribute('aria-pressed', 'false');
+      this.btnToggleLanjutan.setAttribute('aria-expanded', 'false');
+    }
   }
 
   /**
@@ -1953,19 +2112,15 @@ export class PengelolaUI {
     };
     const arah = this.#arahBelokPerLengan[jalan] || { lurus: 60, kiri: 20, kanan: 20 };
 
-    if (this.sliderVehMotor) this.sliderVehMotor.value = komposisi.motor;
-    if (this.sliderVehMobil) this.sliderVehMobil.value = komposisi.mobil;
-    if (this.sliderVehTruk) this.sliderVehTruk.value = komposisi.truk;
-    if (this.labelVehMotor) this.labelVehMotor.textContent = `${Math.round(komposisi.motor)}%`;
-    if (this.labelVehMobil) this.labelVehMobil.textContent = `${Math.round(komposisi.mobil)}%`;
-    if (this.labelVehTruk) this.labelVehTruk.textContent = `${Math.round(komposisi.truk)}%`;
-
-    if (this.sliderDirLurus) this.sliderDirLurus.value = arah.lurus;
-    if (this.sliderDirKiri) this.sliderDirKiri.value = arah.kiri;
-    if (this.sliderDirKanan) this.sliderDirKanan.value = arah.kanan;
-    if (this.labelDirLurus) this.labelDirLurus.textContent = `${Math.round(arah.lurus)}%`;
-    if (this.labelDirKiri) this.labelDirKiri.textContent = `${Math.round(arah.kiri)}%`;
-    if (this.labelDirKanan) this.labelDirKanan.textContent = `${Math.round(arah.kanan)}%`;
+    // Animate slider progress fill & label ke nilai lengan yang dipilih (tidak set .value sinkron di sini
+    // agar animasi rAF berjalan dari posisi saat ini ke target)
+    const fmtPct = (v) => `${Math.round(v)}%`;
+    this.animasikanSliderKe(this.sliderVehMotor, komposisi.motor, { formatLabelFn: fmtPct });
+    this.animasikanSliderKe(this.sliderVehMobil, komposisi.mobil, { formatLabelFn: fmtPct });
+    this.animasikanSliderKe(this.sliderVehTruk, komposisi.truk, { formatLabelFn: fmtPct });
+    this.animasikanSliderKe(this.sliderDirLurus, arah.lurus, { formatLabelFn: fmtPct });
+    this.animasikanSliderKe(this.sliderDirKiri, arah.kiri, { formatLabelFn: fmtPct });
+    this.animasikanSliderKe(this.sliderDirKanan, arah.kanan, { formatLabelFn: fmtPct });
   }
 
   /**

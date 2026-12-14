@@ -486,7 +486,7 @@ body {
   height: 17px;
 }
 
-/* Panel Mode Lanjutan — melayang di sebelah kiri panel utama, hidden by default */
+/* Panel Mode Lanjutan — animasi morph buka/tutup dari tombol Mode Lanjutan */
 #panel-lanjutan,
 .panel-lanjutan {
   position: absolute;
@@ -507,21 +507,62 @@ body {
   box-shadow: var(--ts-shadow-md);
   z-index: 35;
   clip-path: inset(0 0 0 0 round 20px);
+  opacity: 0;
+  transform: translate3d(22px, 0, 0) scale(0.84);
+  transform-origin: right var(--panel-origin-y, 140px);
+  visibility: hidden;
+  pointer-events: none;
+  will-change: clip-path, opacity, transform;
+  transition: opacity 0.24s cubic-bezier(0.4, 0, 0.2, 1) 0.04s, transform 0.30s cubic-bezier(0.4, 0, 0.2, 1), visibility 0s linear 0.30s;
+}
+
+#panel-lanjutan.terbuka,
+#panel-lanjutan.is-open,
+.panel-lanjutan.terbuka,
+.panel-lanjutan.is-open {
   opacity: 1;
-  transform: translateY(0);
+  transform: translate3d(0, 0, 0) scale(1);
   visibility: visible;
   pointer-events: auto;
-  will-change: clip-path, opacity, transform;
-  transition:
-    clip-path 380ms var(--ts-ease),
-    opacity 380ms var(--ts-ease),
-    transform 380ms var(--ts-ease),
-    visibility 0s linear 0s;
+  transition: opacity 0.26s cubic-bezier(0.22, 1, 0.36, 1), transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0s;
 }
 
 #panel-lanjutan[hidden],
-.panel-lanjutan[hidden] {
-  display: none !important;
+.panel-lanjutan[hidden] { display: none !important; }
+
+/* Staggered konten dalam panel */
+#panel-lanjutan > *,
+.panel-lanjutan > * {
+  opacity: 0;
+  transform: translate3d(0, 8px, 0);
+  transition: opacity 0.14s ease, transform 0.16s ease;
+}
+
+#panel-lanjutan.terbuka > *,
+.panel-lanjutan.is-open > * {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  transition: opacity 0.26s cubic-bezier(0.22, 1, 0.36, 1), transform 0.30s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#panel-lanjutan.terbuka > *:nth-child(1),
+.panel-lanjutan.is-open > *:nth-child(1) {
+  transition-delay: 0.08s;
+}
+
+#panel-lanjutan.terbuka > *:nth-child(2),
+.panel-lanjutan.is-open > *:nth-child(2) {
+  transition-delay: 0.13s;
+}
+
+#panel-lanjutan.terbuka > *:nth-child(3),
+.panel-lanjutan.is-open > *:nth-child(3) {
+  transition-delay: 0.18s;
+}
+
+#panel-lanjutan.terbuka > *:nth-child(4),
+.panel-lanjutan.is-open > *:nth-child(4) {
+  transition-delay: 0.23s;
 }
 
 /* Baris slider untuk komponensi & arah (panel lanjutan) */
@@ -714,6 +755,14 @@ body {
   transition: transform 280ms var(--ts-ease);
 }
 
+#panel-lanjutan .segmented-control.empat-kolom .segmented-pill {
+  width: calc(25% - 4px);
+  top: 2px;
+  bottom: 2px;
+  left: 2px;
+  border-radius: 6px;
+}
+
 .segmented-control.tiga-kolom .segmented-pill {
   width: calc(33.333% - 4px);
 }
@@ -776,6 +825,27 @@ body {
   font-weight: 600;
 }
 
+/* Status aktif & transisi hover/active pada seluruh tombol aksi & chip kontrol */
+.tombol-toggle-lanjutan.is-aktif,
+.tombol-aksi.is-aktif,
+.tombol-toggle-lanjutan:active:not(:disabled),
+.tombol-aksi:active:not(:disabled),
+.segmented-btn.is-aktif:active,
+.segmented-btn[aria-pressed="true"]:active {
+  transform: scale(0.98);
+}
+
+.tombol-toggle-lanjutan,
+.tombol-aksi,
+.segmented-btn {
+  transition:
+    transform 0.2s ease,
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
 .segmented-btn input[type="radio"] {
   position: absolute;
   width: 1px;
@@ -832,47 +902,29 @@ body {
   height: 6px;
   margin: 4px 0 2px;
   border-radius: var(--ts-radius-pill);
-  background: var(--ts-border-strong);
+  background: transparent;
   outline: none;
   cursor: pointer;
 }
 
-.input-slider::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 17px;
-  height: 17px;
-  border-radius: 50%;
-  background-color: var(--ts-surface-card);
-  border: 2px solid var(--ts-accent);
-  box-shadow: 0 2px 5px rgba(15, 23, 42, 0.18);
-  transition: transform 0.15s var(--ts-ease), border-color 0.15s ease;
-}
-
-.input-slider::-webkit-slider-thumb:hover {
-  transform: scale(1.1);
-  border-color: var(--ts-accent-hover);
-}
-
-.input-slider::-moz-range-thumb {
-  width: 17px;
-  height: 17px;
-  border-radius: 50%;
-  background-color: var(--ts-surface-card);
-  border: 2px solid var(--ts-accent);
-  box-shadow: 0 2px 5px rgba(15, 23, 42, 0.18);
-  transition: transform 0.15s var(--ts-ease), border-color 0.15s ease;
-}
-
-.input-slider::-moz-range-thumb:hover {
-  transform: scale(1.1);
-  border-color: var(--ts-accent-hover);
+.input-slider::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: var(--ts-radius-pill);
+  background: linear-gradient(to right, #2563eb 0%, #2563eb var(--slider-pct, 50%), #e2e8f0 var(--slider-pct, 50%), #e2e8f0 100%);
+  border: none;
 }
 
 .input-slider::-moz-range-track {
   height: 6px;
   border-radius: var(--ts-radius-pill);
-  background: var(--ts-border-strong);
+  background: linear-gradient(to right, #2563eb 0%, #2563eb var(--slider-pct, 50%), #e2e8f0 var(--slider-pct, 50%), #e2e8f0 100%);
+  border: none;
+}
+
+.input-slider::-moz-range-progress {
+  height: 6px;
+  border-radius: var(--ts-radius-pill);
+  background: #2563eb;
 }
 
 .pembatas-sidebar {
