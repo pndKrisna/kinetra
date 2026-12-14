@@ -1208,19 +1208,11 @@ export class Kendaraan {
     // Koordinat lokal (+x depan, +y kanan, -y kiri)
     const sisiY = this.#arahBelok === ARAH_BELOK.BELOK_KIRI ? -setengahLebar + 1.5 : setengahLebar - 1.5;
 
-    ctx.save();
-    ctx.fillStyle = 'rgba(251, 191, 36, 0.35)';
-    ctx.beginPath();
-    ctx.arc(setengahPanjang - 2, sisiY, 4.5, 0, Math.PI * 2);
-    ctx.arc(-setengahPanjang + 2, sisiY, 4.2, 0, Math.PI * 2);
-    ctx.fill();
-
     ctx.fillStyle = '#fde047';
     ctx.beginPath();
     ctx.arc(setengahPanjang - 2, sisiY, 2.2, 0, Math.PI * 2);
     ctx.arc(-setengahPanjang + 2, sisiY, 2.0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.restore();
   }
 }
 
@@ -1629,13 +1621,6 @@ export class Mobil extends Kendaraan {
     ctx.fillRect(-sp + 0.4, -sl + 2.5, 2.2, 4.4);
     ctx.fillRect(-sp + 0.4, sl - 6.9, 2.2, 4.4);
 
-    if (this.sedangMengerem) {
-      ctx.fillStyle = 'rgba(239, 68, 68, 0.38)';
-      ctx.beginPath();
-      ctx.arc(-sp, -sl + 4.7, 4.2, 0, Math.PI * 2);
-      ctx.arc(-sp, sl - 4.7, 4.2, 0, Math.PI * 2);
-      ctx.fill();
-    }
   }
 }
 
@@ -1713,13 +1698,6 @@ export class Truk extends Kendaraan {
     ctx.fillRect(-sp + 0.5, -sl + 2.5, 2.2, 5);
     ctx.fillRect(-sp + 0.5, sl - 7.5, 2.2, 5);
 
-    if (this.sedangMengerem) {
-      ctx.fillStyle = 'rgba(239, 68, 68, 0.35)';
-      ctx.beginPath();
-      ctx.arc(-sp, -sl + 5, 4.6, 0, Math.PI * 2);
-      ctx.arc(-sp, sl - 5, 4.6, 0, Math.PI * 2);
-      ctx.fill();
-    }
   }
 }
 
@@ -1826,22 +1804,10 @@ export class Ambulans extends Kendaraan {
     const biruAktif = !faseStrobo;
 
     // Sisi kiri lightbar (-y): Merah
-    if (merahAktif) {
-      ctx.fillStyle = 'rgba(239, 68, 68, 0.45)';
-      ctx.beginPath();
-      ctx.arc(6, -5.2, 10.5, 0, Math.PI * 2);
-      ctx.fill();
-    }
     ctx.fillStyle = merahAktif ? '#ff2a2a' : '#7f1d1d';
     ctx.fillRect(4.7, -8.5, 2.6, 7.6);
 
     // Sisi kanan lightbar (+y): Biru
-    if (biruAktif) {
-      ctx.fillStyle = 'rgba(59, 130, 246, 0.45)';
-      ctx.beginPath();
-      ctx.arc(6, 5.2, 10.5, 0, Math.PI * 2);
-      ctx.fill();
-    }
     ctx.fillStyle = biruAktif ? '#38bdf8' : '#1e3a8a';
     ctx.fillRect(4.7, 0.9, 2.6, 7.6);
 

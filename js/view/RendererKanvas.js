@@ -795,41 +795,13 @@ export class RendererKanvas {
     if (!segmen) return;
 
     const sekarangMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
-    const pulsaHold = isHold ? 0.5 + 0.5 * Math.sin(sekarangMs / 135) : 0;
 
     ctx.save();
     ctx.lineCap = 'butt';
 
-    // Lapisan casing tipis gelap di bawah batang sinyal agar warna tetap tegas di atas kereb/trotoar
-    ctx.strokeStyle = 'rgba(5, 5, 5, 0.90)';
-    ctx.lineWidth = UKURAN_VISUAL.TEBAL_BATANG_SINYAL + 1.8;
-    ctx.beginPath();
-    ctx.moveTo(segmen.x1, segmen.y1);
-    ctx.lineTo(segmen.x2, segmen.y2);
-    ctx.stroke();
-
-    // Glow cincin halus (stroke transparan lebih tebal) tanpa shadowBlur
-    const lebarGlow = isHold ? 10 : 8;
-    ctx.strokeStyle = isHold
-      ? `rgba(239, 68, 68, ${(0.35 + pulsaHold * 0.18).toFixed(2)})`
-      : gaya.glow;
-    ctx.lineWidth = UKURAN_VISUAL.TEBAL_BATANG_SINYAL + lebarGlow;
-    ctx.beginPath();
-    ctx.moveTo(segmen.x1, segmen.y1);
-    ctx.lineTo(segmen.x2, segmen.y2);
-    ctx.stroke();
-
-    // Batang sinyal utama gaya SUMO tepat 5 px
+    // Batang sinyal utama gaya SUMO tepat 5 px, solid tanpa glow
     ctx.strokeStyle = gaya.warna;
     ctx.lineWidth = UKURAN_VISUAL.TEBAL_BATANG_SINYAL;
-    ctx.beginPath();
-    ctx.moveTo(segmen.x1, segmen.y1);
-    ctx.lineTo(segmen.x2, segmen.y2);
-    ctx.stroke();
-
-    // Inti cahaya halus di sumbu tengah batang sinyal
-    ctx.strokeStyle = gaya.inti;
-    ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(segmen.x1, segmen.y1);
     ctx.lineTo(segmen.x2, segmen.y2);
@@ -858,13 +830,6 @@ export class RendererKanvas {
     ctx.font = '700 12px "JetBrains Mono", "Poppins", monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-
-    // Bayangan offset tipis (tanpa shadowBlur) agar balon tetap punya kedalaman
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
-    ctx.translate(0, 2);
-    ctx.beginPath();
-    this.#buatPathBalon(ctx, x, y, w, h, r, a, t, arah);
-    ctx.fill();
 
     ctx.fillStyle = warna;
     ctx.beginPath();
