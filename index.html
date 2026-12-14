@@ -10,7 +10,7 @@
     href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="./css/style.css?v=42" />
+  <link rel="stylesheet" href="./css/style.css?v=44" />
 </head>
 <body>
   <!-- Notifikasi Toast Minimalis (Pojok Kiri Atas) -->
@@ -597,11 +597,14 @@
               <span class="ambulans-status-pil fase-hold">Phase-Hold Aktif</span>
             </div>
             <div class="ambulans-footer">
-              <span>Rata-rata tunda Statis</span>
-              <span id="eval-tunda-statis">-</span>
-              <span>vs</span>
-              <span>Rata-rata tunda Responsif</span>
-              <span id="eval-tunda-responsif">-</span>
+              <div class="ambulans-tunda-kiri">
+                <span class="ambulans-tunda-label">Rata-rata tunda Statis</span>
+                <span id="eval-tunda-statis" class="ambulans-tunda-nilai">-</span>
+              </div>
+              <div class="ambulans-tunda-kanan">
+                <span class="ambulans-tunda-label">Rata-rata tunda Responsif</span>
+                <span id="eval-tunda-responsif" class="ambulans-tunda-nilai">-</span>
+              </div>
             </div>
           </div>
         </article>
@@ -625,9 +628,12 @@
       <div id="riwayat-master-detail" class="master-detail">
         <aside class="master-panel" id="panel-master-sesi">
           <div class="master-kepala">
-            <div>
-              <span class="master-eyebrow">RIWAYAT SESI TERSIMPAN</span>
-              <h3 class="master-judul">Pilih baris sesi untuk meninjau metrik sesi dan log ambulans</h3>
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
+              <div>
+                <h3 class="master-judul">Riwayat Sesi Tersimpan</h3>
+                <p class="master-subjudul">Pilih baris sesi untuk meninjau metrik sesi dan log ambulans</p>
+              </div>
+              <span id="eval-jumlah-riwayat" class="master-meta">0 sesi</span>
             </div>
             <div class="master-filter-mode">
               <button type="button" class="filter-mode-btn aktif" data-filter-mode="semua">Semua</button>
@@ -635,7 +641,6 @@
               <button type="button" class="filter-mode-btn" data-filter-mode="responsif">Responsif</button>
             </div>
           </div>
-          <span id="eval-jumlah-riwayat" class="master-meta">0 sesi</span>
           <div class="daftar-sesi-master" id="daftar-sesi-master">
             <!-- Baris sesi akan diisi oleh JS -->
           </div>
@@ -702,6 +707,6 @@
       tampilkanErrorRuntime(String(ev.reason), 'promise', 0, 0);
     });
   </script>
-  <script type="module" src="./js/main.js?v=42"></script>
+  <script type="module" src="./js/main.js?v=44"></script>
 </body>
 </html>

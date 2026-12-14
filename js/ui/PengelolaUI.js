@@ -3057,10 +3057,14 @@ export class PengelolaUI {
         return `
           <div class="grafik-kolom-skenario">
             <div class="grafik-batang-wrapper">
-              <span class="grafik-nilai grafik-nilai-statis" style="top: calc(50% - ${hStatis / 2}px)">${vStatis}</span>
-              <div class="grafik-batang bg-statis" style="height: ${hStatis}px" title="Statis: ${vStatis} dtk"></div>
-              <div class="grafik-batang bg-responsif" style="height: ${hResponsif}px" title="Responsif: ${vResponsif} dtk"></div>
-              <span class="grafik-nilai grafik-nilai-responsif" style="top: calc(50% - ${hResponsif / 2}px)">${vResponsif}</span>
+              <div class="grafik-subkolom">
+                <span class="grafik-nilai grafik-nilai-statis">${vStatis}</span>
+                <div class="grafik-batang bg-statis" style="height: ${hStatis}px" title="Statis: ${vStatis} dtk"></div>
+              </div>
+              <div class="grafik-subkolom">
+                <span class="grafik-nilai grafik-nilai-responsif">${vResponsif}</span>
+                <div class="grafik-batang bg-responsif" style="height: ${hResponsif}px" title="Responsif: ${vResponsif} dtk"></div>
+              </div>
             </div>
             <span class="grafik-label-skenario">${d.label}</span>
           </div>

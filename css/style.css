@@ -1895,8 +1895,9 @@ body {
 
 .efisiensi-batang-item {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 4px;
 }
 
 .efisiensi-batang-lingkaran {
@@ -1923,6 +1924,13 @@ body {
   font-weight: 600;
   color: #0f172a;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.efisiensi-batang-nama {
+  font-size: 11px;
+  color: #64748b;
+  font-weight: 500;
   white-space: nowrap;
 }
 
@@ -1988,14 +1996,14 @@ body {
   flex: 1;
   height: 8px;
   background-color: #f1f5f9;
-  border-radius: 4px;
+  border-radius: 999px;
   overflow: hidden;
   margin-left: 12px;
 }
 
 .metrik-progres-baris {
   height: 100%;
-  border-radius: 4px;
+  border-radius: 999px;
 }
 
 /* Ambulans Respons */
@@ -2049,19 +2057,39 @@ body {
 }
 
 .ambulans-footer {
-  display: flex;
-  gap: 10px;
-  margin-top: 10px;
-  padding-top: 10px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
   border-top: 1px solid #f1f5f9;
-  font-size: 12px;
-  color: #475569;
-  align-items: center;
+  padding-top: 12px;
 }
 
-.ambulans-footer > span:first-child,
-.ambulans-footer > span:nth-child(3) {
+.ambulans-tunda-kiri {
+  display: flex;
+  flex-direction: column;
+}
+
+.ambulans-tunda-kanan {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.ambulans-tunda-label {
+  font-size: 11px;
+  color: #64748b;
   font-weight: 500;
+}
+
+.ambulans-tunda-nilai {
+  font-size: 13px;
+  font-weight: 700;
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+}
+
+.ambulans-tunda-kanan .ambulans-tunda-nilai {
+  color: #2563eb;
 }
 
 /* Grafik Batang per Skenario */
@@ -2090,11 +2118,27 @@ body {
 
 .grafik-batang-wrapper {
   display: flex;
+  flex-direction: row;
   align-items: flex-end;
   justify-content: center;
-  gap: 8px;
+  gap: 6px;
   height: 120px;
-  position: relative;
+}
+
+.grafik-subkolom {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.grafik-nilai {
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1;
+  margin-bottom: 4px;
+  white-space: nowrap;
+  color: #475569;
 }
 
 .grafik-batang {
@@ -2104,15 +2148,6 @@ body {
 
 .grafik-batang.bg-statis { background-color: #94a3b8; }
 .grafik-batang.bg-responsif { background-color: #2563eb; }
-
-.grafik-nilai {
-  position: absolute;
-  font-size: 11px;
-  font-weight: 600;
-  color: #475569;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
 
 .grafik-label-skenario {
   font-size: 11px;
@@ -2181,6 +2216,13 @@ body {
   font-size: 1.05rem;
   font-weight: 700;
   color: #0f172a;
+  margin: 0;
+}
+
+.master-subjudul {
+  font-size: 0.8rem;
+  color: #64748b;
+  margin: 2px 0 0 0;
 }
 
 .master-meta {
@@ -2326,8 +2368,10 @@ body {
 
 .detail-kepala {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
   padding: 16px 18px;
   border-bottom: 1px solid #f1f5f9;
 }
