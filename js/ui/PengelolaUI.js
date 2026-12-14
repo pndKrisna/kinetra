@@ -2054,12 +2054,6 @@ export class PengelolaUI {
       this.btnToggleLanjutan.setAttribute('aria-expanded', 'true');
     }
 
-    // Transform origin: sisi kanan panel, di vertikal pusat tombol Mode Lanjutan
-    const rectBtn = this.btnToggleLanjutan.getBoundingClientRect();
-    const panelRect = this.panelLanjutan.getBoundingClientRect();
-    const oy = Math.max(0, Math.min(panelRect.height, rectBtn.top - panelRect.top + rectBtn.height / 2));
-    this.panelLanjutan.style.setProperty('--panel-origin-y', `${oy}px`);
-
     this._muatTampilanPanelLanjutan(this.state.lanjutanLajur);
   }
 
