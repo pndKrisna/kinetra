@@ -1,3 +1,0 @@
-IMPORT_ERR: Cannot find module 'C:\Users\Acer\Documents\GitHub\trafficsense\js\engine\JalurSimulasi.js' imported from C:\Users\Acer\Documents\GitHub\trafficsense\test_module.mjs
-  at     at finalizeResolution (node:internal/modules/esm/resolve:271:11)
-EXIT_CODE=0

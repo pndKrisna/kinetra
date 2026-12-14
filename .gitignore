@@ -27,3 +27,8 @@ Desktop.ini
 .DS_Store
 
 kode-v1-lengkap.txt
+
+# File dokumentasi dan spesifikasi yang tidak perlu dikomit ke publik
+*.txt
+*.prd
+

@@ -749,11 +749,12 @@ body {
 #kartu-statistik,
 .kartu-statistik {
   position: absolute;
-  bottom: 16px;
-  right: 20px;
+  top: var(--ts-edge-top);
+  left: var(--ts-edge-x);
   z-index: 25;
 
-  width: min(560px, calc(100vw - 40px));
+  width: min(480px, calc(100vw - 260px));
+  height: fit-content;
   display: flex;
   flex-direction: column;
   gap: 8px;
