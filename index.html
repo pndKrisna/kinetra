@@ -10,7 +10,7 @@
     href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="./css/style.css?v=29" />
+  <link rel="stylesheet" href="./css/style.css?v=42" />
 </head>
 <body>
   <!-- Notifikasi Toast Minimalis (Pojok Kiri Atas) -->
@@ -480,13 +480,6 @@
       </div>
     </section>
 
-    <!-- Tautan Gulir Halus ke Riwayat & Komparasi (Pojok Kiri Bawah) -->
-    <a href="#bagian-riwayat" class="tautan-gulir-riwayat" data-scroll-to="#bagian-riwayat">
-      <span>Komparasi dan riwayat</span>
-      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <polyline points="5 8 10 13 15 8" />
-      </svg>
-    </a>
 
     <!-- Wadah Dispatser Ambulans Melayang (Tengah Bawah) -->
     <div id="wadah-dispatser"></div>
@@ -496,153 +489,134 @@
   <main id="bagian-riwayat">
     <div class="wadah-riwayat">
       <header class="header-bagian">
-        <div>
-          <h2 class="judul-bagian">Evaluasi performa dan riwayat sesi</h2>
-          <p class="subjudul-bagian">Perbandingan langsung kendali lampu statis dan responsif adaptif berdasarkan skenario</p>
+        <div style="text-align: left;">
+          <span class="eyebrow-bagian">SIMPANG UNDIKSHA • EVALUASI &amp; KOMPARASI</span>
+          <h2 class="judul-bagian">Evaluasi Performa &amp; Riwayat Sesi</h2>
+          <p class="subjudul-bagian">Analisis head-to-head kendali lampu statis terhadap sinyal responsif adaptif</p>
         </div>
-        <div class="filter-evaluasi">
-          <label for="filter-skenario-evaluasi" class="label-kontrol">Skenario</label>
-          <select id="filter-skenario-evaluasi" class="input-pilih">
-            <option value="semua" selected>Semua Skenario</option>
-            <option value="kuliah_normal">Hari Kuliah Normal</option>
-            <option value="wisuda">Wisuda</option>
-            <option value="pkkmb">PKKMB</option>
-            <option value="gdemanik">Event Gde Manik / GOR</option>
-            <option value="pembangunan_malam">Pembangunan Kampus (Malam)</option>
-            <option value="kustom">Kustom</option>
-          </select>
+        <div class="filter-pil-evaluasi" role="group" aria-label="Filter skenario">
+          <button type="button" class="pil-skenario aktif" data-skenario="semua">Semua Skenario</button>
+          <button type="button" class="pil-skenario" data-skenario="kuliah_normal">Kuliah Normal</button>
+          <button type="button" class="pil-skenario" data-skenario="wisuda">Wisuda</button>
+          <button type="button" class="pil-skenario" data-skenario="pkkmb">PKKMB</button>
+          <button type="button" class="pil-skenario" data-skenario="gdemanik">Gde Manik</button>
+          <button type="button" class="pil-skenario" data-skenario="pembangunan_malam">Malam</button>
+          <button type="button" class="pil-skenario" data-skenario="kustom">Kustom</button>
         </div>
       </header>
 
-      <!-- Bento Grid 12-Kolom Evaluasi -->
+      <!-- Bento Grid Asimetris 2-Baris -->
       <div id="bento-evaluasi" class="bento-grid">
-        <!-- Kartu Hero Efisiensi (span 5) -->
-        <article class="bento-kartu bento-span-5" aria-label="Efisiensi waktu tunggu">
+        <!-- Kartu Kiri Tinggi — Ringkasan Efisiensi Adaptif (kolom 1, 2 baris penuh) -->
+        <article class="bento-kartu bento-efisiensi" aria-label="Ringkasan efisiensi adaptif">
           <div class="bento-kepala">
-            <span class="bento-label">Efisiensi waktu tunggu (AWT)</span>
-            <span class="bento-badge" id="eval-status-efisiensi">—</span>
+            <span class="bento-label">RINGKASAN EFISIENSI ADAPTIF</span>
+            <span class="bento-badge" id="eval-jumlah-sesi">0 Sesi Terkalibrasi</span>
           </div>
-          <div class="bento-tubuh">
-            <div class="bento-gauge-wrapper">
-              <svg class="gauge-lingkaran" viewBox="0 0 120 120" aria-hidden="true">
-                <circle class="gauge-latar" cx="60" cy="60" r="50" fill="none" stroke="#e2e8f0" stroke-width="10" />
-                <circle class="gauge-progress" id="eval-gauge-progress" cx="60" cy="60" r="50" fill="none" stroke="#2563eb" stroke-width="10" stroke-dasharray="0 314" stroke-linecap="round" />
-              </svg>
-              <span id="eval-persen-efisiensi" class="bento-nilai-tengah">—</span>
+          <div class="bento-tubuh bento-tubuh-tinggi">
+            <div class="efisiensi-kpi">
+              <span id="eval-selisih-persen" class="efisiensi-nilai">-</span>
+              <span class="efisiensi-label">waktu tunggu rata-rata</span>
+              <p class="efisiensi-keterangan" id="eval-keterangan">Belum cukup data pasangan Statis dan Responsif.</p>
             </div>
-          </div>
-          <div class="bento-perbandingan">
-            <div class="bento-baris-mode">
-              <span class="bento-mode-nama">Statis</span>
-              <span id="eval-awt-statis" class="bento-mode-nilai angka-tabular">—</span>
-              <span id="eval-count-statis" class="bento-mode-meta">0 sesi</span>
-              <div class="bento-baris-progres">
-                <div class="bento-progres-lingkaran bg-statis"></div>
+            <div class="efisiensi-visual">
+              <div class="efisiensi-gauge">
+                <svg class="gauge-lingkaran" viewBox="0 0 120 120" aria-hidden="true">
+                  <circle class="gauge-latar" cx="60" cy="60" r="50" fill="none" stroke="#e2e8f0" stroke-width="10" />
+                  <circle class="gauge-progress" id="eval-gauge-progress" cx="60" cy="60" r="50" fill="none" stroke="#2563eb" stroke-width="10" stroke-dasharray="314" stroke-dashoffset="314" stroke-linecap="round" />
+                </svg>
+                <span id="eval-persen-efisiensi" class="bento-nilai-tengah">-</span>
+              </div>
+              <div class="efisiensi-batang">
+                <div class="efisiensi-batang-item">
+                  <div class="efisiensi-batang-lingkaran">
+                    <div class="efisiensi-batang-baris bg-statis" id="eval-batang-statis"></div>
+                  </div>
+                  <div class="efisiensi-batang-label">
+                    <span class="efisiensi-batang-nilai" id="eval-nilai-statis">-</span>
+                    <span class="efisiensi-batang-nama">Statis</span>
+                  </div>
+                </div>
+                <div class="efisiensi-batang-item">
+                  <div class="efisiensi-batang-lingkaran">
+                    <div class="efisiensi-batang-baris bg-responsif" id="eval-batang-responsif"></div>
+                  </div>
+                  <div class="efisiensi-batang-label">
+                    <span class="efisiensi-batang-nilai" id="eval-nilai-responsif">-</span>
+                    <span class="efisiensi-batang-nama">Responsif</span>
+                  </div>
+                </div>
               </div>
             </div>
-            <div class="bento-baris-mode">
-              <span class="bento-mode-nama">Responsif</span>
-              <span id="eval-awt-responsif" class="bento-mode-nilai angka-tabular">—</span>
-              <span id="eval-count-responsif" class="bento-mode-meta">0 sesi</span>
-              <div class="bento-baris-progres">
-                <div class="bento-progres-lingkaran bg-responsif"></div>
+          </div>
+          <div class="efisiensi-footer">
+            <span>Penghematan rata-rata per kendaraan</span>
+            <span id="eval-penghematan-per-kendaraan">- detik / lintasan</span>
+          </div>
+        </article>
+
+        <!-- Kartu Kanan Atas 1 — Kapasitas Lintas (Throughput) -->
+        <article class="bento-kartu bento-throughput" aria-label="Kapasitas lintas throughput">
+          <div class="bento-kepala">
+            <span class="bento-label">KAPASITAS LINTAS (THROUGHPUT)</span>
+            <span class="bento-badge" id="eval-delta-throughput">-</span>
+          </div>
+          <div class="bento-tubuh bento-tubuh-metrik">
+            <div class="metrik-besar">
+              <span id="eval-throughput-responsif-nilai" class="nilai-besar">-</span>
+              <span class="metrik-keterangan">vs <span id="eval-throughput-statis-nilai">-</span> kend/sesi</span>
+            </div>
+            <div class="metrik-baris">
+              <div class="metrik-baris-item">
+                <span class="metrik-nama">Mode Responsif</span>
+                <span class="metrik-nilai-kanan" id="eval-throughput-responsif">-</span>
+                <div class="metrik-progres"><div class="metrik-progres-baris bg-responsif" id="eval-progres-responsif"></div></div>
+              </div>
+              <div class="metrik-baris-item">
+                <span class="metrik-nama">Mode Statis</span>
+                <span class="metrik-nilai-kanan" id="eval-throughput-statis">-</span>
+                <div class="metrik-progres"><div class="metrik-progres-baris bg-statis" id="eval-progres-statis"></div></div>
               </div>
             </div>
           </div>
         </article>
 
-        <!-- Kartu Throughput (span 4) -->
-        <article class="bento-kartu bento-span-4" aria-label="Kapasitas arus lewat">
+        <!-- Kartu Kanan Atas 2 — Respons Darurat Ambulans -->
+        <article class="bento-kartu bento-ambulans" aria-label="Respons darurat ambulans">
           <div class="bento-kepala">
-            <span class="bento-label">Kapasitas arus lewat</span>
-            <span class="bento-badge" id="eval-delta-throughput">—</span>
+            <span class="bento-label">RESPONS DARURAT AMBULANS</span>
+            <span class="bento-badge" id="eval-delta-respons">-</span>
           </div>
-          <div class="bento-tubuh">
-            <div class="bento-baris-mode">
-              <span class="bento-mode-nama">Statis</span>
-              <span id="eval-throughput-statis" class="bento-mode-nilai angka-tabular">—</span>
-              <div class="bento-baris-progres">
-                <div class="bento-progres-lingkaran bg-statis" style="width: 42%"></div>
-              </div>
+          <div class="bento-tubuh bento-tubuh-ambulans">
+            <div class="ambulans-utama">
+              <span id="eval-responsif-respons" class="ambulans-nilai">-</span>
+              <span class="ambulans-keterangan">dtk vs <span id="eval-statis-respons">-</span> dtk</span>
             </div>
-            <div class="bento-baris-mode">
-              <span class="bento-mode-nama">Responsif</span>
-              <span id="eval-throughput-responsif" class="bento-mode-nilai angka-tabular">—</span>
-              <div class="bento-baris-progres">
-                <div class="bento-progres-lingkaran bg-responsif" style="width: 68%"></div>
-              </div>
+            <div class="ambulans-status">
+              <span class="ambulans-status-label">Preemption Prioritas</span>
+              <span class="ambulans-status-pil fase-hold">Phase-Hold Aktif</span>
+            </div>
+            <div class="ambulans-footer">
+              <span>Rata-rata tunda Statis</span>
+              <span id="eval-tunda-statis">-</span>
+              <span>vs</span>
+              <span>Rata-rata tunda Responsif</span>
+              <span id="eval-tunda-responsif">-</span>
             </div>
           </div>
         </article>
 
-        <!-- Kartu Ambulans (span 3) -->
-        <article class="bento-kartu bento-span-3" aria-label="Respons ambulans">
+        <!-- Kartu Kanan Bawah Lebar — Waktu Tunggu per Skenario -->
+        <article class="bento-kartu bento-grafik" aria-label="Waktu tunggu rata-rata per skenario">
           <div class="bento-kepala">
-            <span class="bento-label">Respons ambulans</span>
-            <span class="bento-badge" id="eval-total-ambulans">0 unit</span>
-          </div>
-          <div class="bento-tubuh">
-            <div class="bento-baris-mode">
-              <span class="bento-mode-nama">Statis</span>
-              <span id="eval-ambulans-statis" class="bento-mode-nilai angka-tabular">—</span>
-            </div>
-            <div class="bento-baris-mode">
-              <span class="bento-mode-nama">Responsif</span>
-              <span id="eval-ambulans-responsif" class="bento-mode-nilai angka-tabular">—</span>
-            </div>
-          </div>
-        </article>
-
-        <!-- Kartu Grafik per Skenario (span 12) -->
-        <article class="bento-kartu bento-span-12" aria-label="Perbandingan waktu tunggu per skenario">
-          <div class="bento-kepala">
-            <span class="bento-label">Perbandingan waktu tunggu per skenario</span>
+            <span class="bento-label">WAKTU TUNGGU RATA-RATA PER SKENERIO (detik)</span>
             <div class="bento-legenda">
               <span class="bento-item-legenda"><span class="bento-warna-legenda bg-statis"></span>Statis</span>
               <span class="bento-item-legenda"><span class="bento-warna-legenda bg-responsif"></span>Responsif</span>
             </div>
           </div>
           <div class="bento-tubuh" id="eval-grafik-skenario">
-            <div class="grafik-kolom-skenario">
-              <div class="grafik-batang-wrapper">
-                <div class="grafik-batang bg-statis" style="height: 38%" title="Statis: 17,2 dtk"></div>
-                <div class="grafik-batang bg-responsif" style="height: 67%" title="Responsif: 11,4 dtk"></div>
-              </div>
-              <span class="grafik-label-skenario">Kuliah Normal</span>
-              <span class="grafik-nilai">17,2 / 11,4 dtk</span>
-            </div>
-            <div class="grafik-kolom-skenario">
-              <div class="grafik-batang-wrapper">
-                <div class="grafik-batang bg-statis" style="height: 55%" title="Statis: 22,1 dtk"></div>
-                <div class="grafik-batang bg-responsif" style="height: 73%" title="Responsif: 14,9 dtk"></div>
-              </div>
-              <span class="grafik-label-skenario">Wisuda</span>
-              <span class="grafik-nilai">22,1 / 14,9 dtk</span>
-            </div>
-            <div class="grafik-kolom-skenario">
-              <div class="grafik-batang-wrapper">
-                <div class="grafik-batang bg-statis" style="height: 72%" title="Statis: 25,4 dtk"></div>
-                <div class="grafik-batang bg-responsif" style="height: 82%" title="Responsif: 17,3 dtk"></div>
-              </div>
-              <span class="grafik-label-skenario">PKKMB</span>
-              <span class="grafik-nilai">25,4 / 17,3 dtk</span>
-            </div>
-            <div class="grafik-kolom-skenario">
-              <div class="grafik-batang-wrapper">
-                <div class="grafik-batang bg-statis" style="height: 60%" title="Statis: 18,7 dtk"></div>
-                <div class="grafik-batang bg-responsif" style="height: 79%" title="Responsif: 12,8 dtk"></div>
-              </div>
-              <span class="grafik-label-skenario">Gde Manik</span>
-              <span class="grafik-nilai">18,7 / 12,8 dtk</span>
-            </div>
-            <div class="grafik-kolom-skenario">
-              <div class="grafik-batang-wrapper">
-                <div class="grafik-batang bg-statis" style="height: 28%" title="Statis: 9,5 dtk"></div>
-                <div class="grafik-batang bg-responsif" style="height: 48%" title="Responsif: 6,2 dtk"></div>
-              </div>
-              <span class="grafik-label-skenario">Pembangunan Malam</span>
-              <span class="grafik-nilai">9,5 / 6,2 dtk</span>
-            </div>
+            <!-- diisi oleh JS -->
           </div>
         </article>
       </div>
@@ -651,14 +625,17 @@
       <div id="riwayat-master-detail" class="master-detail">
         <aside class="master-panel" id="panel-master-sesi">
           <div class="master-kepala">
-            <h3 class="master-judul">Riwayat sesi tersimpan</h3>
-            <span id="eval-jumlah-riwayat" class="master-meta">0 sesi</span>
+            <div>
+              <span class="master-eyebrow">RIWAYAT SESI TERSIMPAN</span>
+              <h3 class="master-judul">Pilih baris sesi untuk meninjau metrik sesi dan log ambulans</h3>
+            </div>
+            <div class="master-filter-mode">
+              <button type="button" class="filter-mode-btn aktif" data-filter-mode="semua">Semua</button>
+              <button type="button" class="filter-mode-btn" data-filter-mode="statis">Statis</button>
+              <button type="button" class="filter-mode-btn" data-filter-mode="responsif">Responsif</button>
+            </div>
           </div>
-          <div class="master-filter-mode">
-            <button type="button" class="filter-mode-btn aktif" data-filter-mode="semua">Semua</button>
-            <button type="button" class="filter-mode-btn" data-filter-mode="statis">Statis</button>
-            <button type="button" class="filter-mode-btn" data-filter-mode="responsif">Responsif</button>
-          </div>
+          <span id="eval-jumlah-riwayat" class="master-meta">0 sesi</span>
           <div class="daftar-sesi-master" id="daftar-sesi-master">
             <!-- Baris sesi akan diisi oleh JS -->
           </div>
@@ -666,9 +643,15 @@
 
         <section class="detail-panel" id="panel-detail-sesi">
           <div class="detail-kepala">
-            <h3 id="detail-judul-sesi" class="detail-judul">Pilih sesi</h3>
-            <span id="detail-badge-mode" class="detail-badge">—</span>
-            <button type="button" id="btn-hapus-sesi" class="btn-hapus-sesi" disabled>Hapus</button>
+            <div>
+              <span class="detail-eyebrow">INSPEKTUR DETAIL SESI TERPILIH</span>
+              <div class="detail-judul-grup">
+                <h3 id="detail-judul-sesi" class="detail-judul">Pilih sesi</h3>
+                <span id="detail-badge-mode" class="detail-badge">—</span>
+              </div>
+              <p id="detail-subjudul-sesi" class="detail-subjudul">—</p>
+            </div>
+            <span id="detail-awt-badge" class="detail-badge-awt">AWT -</span>
           </div>
           <div class="detail-metrik-grid">
             <div class="detail-metrik">
@@ -676,23 +659,27 @@
               <span id="detail-durasi" class="detail-metrik-nilai">—</span>
             </div>
             <div class="detail-metrik">
-              <span class="detail-metrik-label">Rata-rata tunggu</span>
+              <span class="detail-metrik-label">Rata-rata Tunggu</span>
               <span id="detail-awt" class="detail-metrik-nilai">—</span>
             </div>
             <div class="detail-metrik">
-              <span class="detail-metrik-label">Kendaraan lewat</span>
+              <span class="detail-metrik-label">Kendaraan Lewat</span>
               <span id="detail-throughput" class="detail-metrik-nilai">—</span>
             </div>
             <div class="detail-metrik">
-              <span class="detail-metrik-label">Unit ambulans</span>
+              <span class="detail-metrik-label">Unit Ambulans</span>
               <span id="detail-ambulans-count" class="detail-metrik-nilai">—</span>
             </div>
           </div>
           <div class="detail-log-ambulans">
-            <h4 class="detail-log-judul">Catatan respons ambulans</h4>
+            <h4 class="detail-log-judul">Catatan Log Ambulans <span id="detail-log-jumlah">(0 Kejadian)</span></h4>
             <div id="detail-log-ambulans" class="detail-log-tubuh">
               <p class="detail-log-kosong">Pilih sesi untuk melihat rincian.</p>
             </div>
+          </div>
+          <div class="detail-footer">
+            <span id="detail-info-sesi">ID Sesi #... • Tersimpan di MariaDB</span>
+            <button type="button" id="btn-hapus-sesi" class="btn-hapus-sesi" disabled>Hapus Sesi</button>
           </div>
         </section>
       </div>
@@ -715,6 +702,6 @@
       tampilkanErrorRuntime(String(ev.reason), 'promise', 0, 0);
     });
   </script>
-  <script type="module" src="./js/main.js?v=29"></script>
+  <script type="module" src="./js/main.js?v=42"></script>
 </body>
 </html>

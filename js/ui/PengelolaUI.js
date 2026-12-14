@@ -941,8 +941,12 @@ export class PengelolaUI {
   #akumulatorUi = 0;
   _waktuTerakhirUi = 0;
   #daftarSesi = [];
+  #api = null;
+  #sesiTerpilih = null;
+  #filterMode = 'semua';
   #komposisiPerLengan = {};
   #arahBelokPerLengan = {};
+  #lastSnapshot = null;
 
   constructor(opsi = {}) {
     this.opsi = {
@@ -1070,6 +1074,7 @@ export class PengelolaUI {
 
     // 7. Area riwayat & komparasi di bawah kanvas
     this.bagianRiwayat = document.getElementById('bagian-riwayat');
+    this._filterModeBtnList = Array.from(document.querySelectorAll('.filter-mode-btn'));
   }
 
   /**
@@ -1234,11 +1239,13 @@ export class PengelolaUI {
       this.setEventDanFase(eventDipilih);
     });
 
-    // Filter skenario evaluasi Bento Grid
-    const selectFilterEvaluasi = document.getElementById('filter-skenario-evaluasi');
-    this._pasangEvent(selectFilterEvaluasi, 'change', () => {
-      this._renderBentoEvaluasi();
-    });
+    // Filter skenario evaluasi Bento Grid (tombol pil horizontal)
+    for (const tombol of document.querySelectorAll('.pil-skenario')) {
+      this._pasangEvent(tombol, 'click', () => {
+        document.querySelectorAll('.pil-skenario').forEach((t) => t.classList.toggle('aktif', t === tombol));
+        this._renderBentoEvaluasi();
+      });
+    }
 
     // Segmented toggle fase Kedatangan | Bubaran
     for (const tombol of this.tombolFaseList) {
@@ -1342,6 +1349,13 @@ export class PengelolaUI {
 
     // Tombol Simpan Sesi
     this._pasangEvent(this.btnSimpanSesi, 'click', () => {
+      const snapshot = this.#lastSnapshot;
+      const kendaraanLewat = Number(snapshot?.total_kendaraan_selesai || 0);
+      const durasi = Number(snapshot?.waktuSimulasi || 0);
+      if (!kendaraanLewat || kendaraanLewat < 5 || durasi <= 0) {
+        this.tampilkanToast('Minimal 5 kendaraan harus melewati persimpangan sebelum sesi dapat disimpan.', 'peringatan');
+        return;
+      }
       if (typeof this.opsi.onSimpanSesi === 'function') {
         this.opsi.onSimpanSesi();
       } else {
@@ -1359,6 +1373,25 @@ export class PengelolaUI {
       event.preventDefault();
       this._toggleLaciDetailDarurat(tombolDetail);
     });
+
+    // Filter mode panel master (Semua / Statis / Responsif)
+    for (const tombol of this._filterModeBtnList) {
+      this._pasangEvent(tombol, 'click', () => {
+        this.#filterMode = String(tombol.dataset.filterMode || 'semua').toLowerCase();
+        this._sinkronkanTombolFilterMode();
+        this._renderMasterDaftar();
+        if (this.#daftarSesi.length > 0) {
+          const pertama = this.#daftarSesi
+            .filter((s) => this.#filterMode === 'semua' || s.mode === this.#filterMode.toUpperCase())[0];
+          this.#sesiTerpilih = pertama || null;
+          this._renderMasterDaftar();
+          if (pertama) this._renderDetailSesi(pertama);
+          else this._renderDetailKosong();
+        } else {
+          this._renderDetailKosong();
+        }
+      });
+    }
   }
 
   /**
@@ -2226,6 +2259,7 @@ export class PengelolaUI {
   perbaruiTelemetri(snapshot, paksa = false) {
     if (!snapshot) return;
 
+    this.#lastSnapshot = snapshot;
     const sekarang = performance.now();
     if (!paksa) {
       this.#akumulatorUi += sekarang - (this._waktuTerakhirUi || sekarang);
@@ -2331,33 +2365,7 @@ export class PengelolaUI {
    * @param {Object[]} data.riwayat
    */
   perbaruiRiwayatDanKomparasi(data) {
-    const komparasi = data?.komparasi ?? {};
     const riwayat = Array.isArray(data?.riwayat) ? data.riwayat : [];
-
-    // Kartu komparasi mode Statis
-    const elStatis = document.getElementById('comp-awt-statis');
-    if (elStatis && komparasi.STATIS) {
-      elStatis.textContent = `${this._formatAngka(komparasi.STATIS.rata_awt, 2)} dtk`;
-    }
-
-    // Kartu komparasi mode Responsif
-    const elResponsif = document.getElementById('comp-awt-responsif');
-    if (elResponsif && komparasi.RESPONSIF) {
-      elResponsif.textContent = `${this._formatAngka(komparasi.RESPONSIF.rata_awt, 2)} dtk`;
-    }
-
-    // Selisih efisiensi persen
-    const elSelisih = document.getElementById('comp-selisih-persen');
-    if (elSelisih) {
-      const selisih = komparasi.selisih_awt_persen;
-      if (selisih === null || selisih === undefined) {
-        elSelisih.textContent = 'Belum cukup data';
-      } else {
-        elSelisih.textContent = `${this._formatAngka(selisih, 2)}% lebih efisien`;
-      }
-    }
-
-    // Tabel riwayat sesi (opsional; elemen lama mungkin sudah dihapus)
     const tbody = document.getElementById('tabel-riwayat-sesi');
     if (tbody) {
       tbody.innerHTML = '';
@@ -2376,7 +2384,7 @@ export class PengelolaUI {
             })
           : '-';
 
-        const modePengendali = String(sesi.mode_pengendali || 'STATIS').toUpperCase();
+        const modePengendali = String(sesi.mode_kontrol || 'STATIS').toUpperCase();
         const presetTeks = String(sesi.preset_kepadatan || '-');
         const presetFormatted =
           presetTeks.charAt(0).toUpperCase() + presetTeks.slice(1).toLowerCase();
@@ -2477,8 +2485,8 @@ export class PengelolaUI {
   }
 
   /**
-   * Menyimpan daftar sesi dari server dan merender ulang seluruh kartu Bento evaluasi
-   * serta grafik 5 skenario. Dipanggil saat halaman dimuat, sesi disimpan, atau sesi dihapus.
+   * Menyimpan daftar sesi dari server dan merender ulang seluruh kartu Bento evaluasi,
+   * grafik 5 skenario, serta panel Master-Detail riwayat sesi.
    *
    * @param {Object} data
    * @param {Object} data.komparasi
@@ -2488,7 +2496,7 @@ export class PengelolaUI {
     const riwayat = Array.isArray(data?.riwayat) ? data.riwayat : [];
     this.#daftarSesi = riwayat.map((sesi) => ({
       id: Number(sesi.id) || 0,
-      mode: String(sesi.mode_pengendali || 'STATIS').toUpperCase(),
+      mode: String(sesi.mode_kontrol || 'STATIS').toUpperCase(),
       skenario: String(sesi.nama_skenario || '-'),
       durasi: Number(sesi.durasi_detik) || 0,
       awt: Number(sesi.rata_waktu_tunggu) || 0,
@@ -2496,11 +2504,289 @@ export class PengelolaUI {
       ambulans: Number(sesi.jumlah_darurat) || 0,
       responAmbulans: Number(sesi.rata_respon_darurat) || 0,
       logDarurat: Array.isArray(sesi.log_darurat) ? sesi.log_darurat : [],
+      dibuat_pada: sesi.created_at,
     }));
 
     this._renderBentoEvaluasi();
     this._renderGrafikSkenario();
+    this._renderMasterDaftar();
+    if (this.#daftarSesi.length > 0 && !this.#sesiTerpilih) {
+      this.#sesiTerpilih = this.#daftarSesi[0];
+      this._renderDetailSesi(this.#sesiTerpilih);
+    } else if (this.#daftarSesi.length === 0) {
+      this.#sesiTerpilih = null;
+      this._renderDetailKosong();
+    }
   }
+
+  /**
+   * Menyetel instance ApiService untuk muat/hapus riwayat sesi dari server.
+   *
+   * @param {ApiService} api
+   */
+  setApi(api) {
+    this.#api = api;
+  }
+
+  /**
+   * Memuat riwayat sesi dari server dan merender ulang Bento, Master, dan Detail.
+   */
+  async muatDataRiwayat() {
+    if (!this.#api) return;
+    try {
+      const data = await this.#api.muatRiwayatDanKomparasi();
+      const riwayat = Array.isArray(data?.riwayat) ? data.riwayat : [];
+      this.setDaftarSesi({ komparasi: data.komparasi, riwayat });
+      this._renderMasterDaftar();
+      if (this.#daftarSesi.length > 0) {
+        this.#sesiTerpilih = this.#daftarSesi[0];
+        this._renderDetailSesi(this.#sesiTerpilih);
+      } else {
+        this.#sesiTerpilih = null;
+        this._renderDetailKosong();
+      }
+    } catch (err) {
+      this.tampilkanToast(err.message || 'Gagal memuat riwayat.', 'error');
+    }
+  }
+
+  /**
+   * Merender daftar kartu sesi pada panel Master (kiri) berdasarkan #filterMode.
+   * Item pertama (terbaru) aktif secara default jika belum ada yang dipilih.
+   */
+  _renderMasterDaftar() {
+    const wadah = document.getElementById('daftar-sesi-master');
+    const elJumlah = document.getElementById('eval-jumlah-riwayat');
+    if (!wadah) return;
+
+    const daftar = this.#daftarSesi.filter((s) => {
+      if (this.#filterMode === 'semua') return true;
+      return s.mode === this.#filterMode.toUpperCase();
+    });
+
+    if (elJumlah) {
+      elJumlah.textContent = `${daftar.length} sesi`;
+    }
+
+    // Default: pilih sesi terbaru bila belum ada seleksi
+    if (!this.#sesiTerpilih || !daftar.some((s) => s.id === this.#sesiTerpilih.id)) {
+      this.#sesiTerpilih = daftar.length > 0 ? daftar[0] : null;
+    }
+
+    if (daftar.length === 0) {
+      wadah.innerHTML = `
+        <div class="master-empty">
+          <span class="master-empty-teks">Belum ada sesi tersimpan</span>
+        </div>
+      `;
+      if (!this.#sesiTerpilih) {
+        this._renderDetailKosong();
+      }
+      return;
+    }
+
+    wadah.innerHTML = daftar
+      .map((sesi) => {
+        const aktif = this.#sesiTerpilih && sesi.id === this.#sesiTerpilih.id ? ' aktif' : '';
+        const waktu = sesi.dibuat_pada
+          ? new Date(sesi.dibuat_pada).toLocaleString('id-ID', {
+              day: '2-digit',
+              month: 'short',
+              year: 'numeric',
+              hour: '2-digit',
+              minute: '2-digit',
+            })
+          : '-';
+        return `
+          <article class="kartu-sesi${aktif}" data-id="${sesi.id}" role="button" tabindex="0" aria-pressed="${aktif ? 'true' : 'false'}">
+            <div class="kartu-sesi-kepala">
+              <span class="kartu-sesi-mode badge-mode mode-${sesi.mode.toLowerCase()}">${sesi.mode === 'RESPONSIF' ? 'Responsif' : 'Statis'}</span>
+              <span class="kartu-sesi-waktu">${waktu}</span>
+            </div>
+            <div class="kartu-sesi-isi">
+              <span class="kartu-sesi-skenario">${this._escapeHtml(this._labelSkenario(sesi.skenario))}</span>
+              <div class="kartu-sesi-metrik">
+                <span class="kartu-sesi-metakunci">AWT</span>
+                <span class="kartu-sesi-metranilai">${this._formatAngka(sesi.awt, 2)} dtk</span>
+                <span class="kartu-sesi-metakunci">Throughput</span>
+                <span class="kartu-sesi-metranilai">${this._formatAngka(sesi.throughput, 1)}</span>
+              </div>
+            </div>
+            <div class="kartu-sesi-footer">
+              <span class="kartu-sesi-darurat">${sesi.ambulans} darurat</span>
+            </div>
+          </article>
+        `;
+      })
+      .join('');
+
+    // Event klik item master
+    for (const el of wadah.querySelectorAll('.kartu-sesi')) {
+      const id = Number(el.dataset.id);
+      const pilih = () => {
+        this.#sesiTerpilih = this.#daftarSesi.find((s) => s.id === id) || null;
+        this._renderMasterDaftar();
+        if (this.#sesiTerpilih) {
+          this._renderDetailSesi(this.#sesiTerpilih);
+        }
+      };
+      el.addEventListener('click', pilih);
+      el.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          pilih();
+        }
+      });
+    }
+  }
+
+  /**
+   * Merender panel Detail (kanan) untuk satu sesi yang dipilih.
+   * @param {Object} sesi
+   */
+  _renderDetailSesi(sesi) {
+    const elJudul = document.getElementById('detail-judul-sesi');
+    const elBadge = document.getElementById('detail-badge-mode');
+    const elDurasi = document.getElementById('detail-durasi');
+    const elAwat = document.getElementById('detail-awt');
+    const elThroughput = document.getElementById('detail-throughput');
+    const elAmbulans = document.getElementById('detail-ambulans-count');
+    const elSubJudul = document.getElementById('detail-subjudul-sesi');
+    const elAwatBadge = document.getElementById('detail-awt-badge');
+    const elLog = document.getElementById('detail-log-ambulans');
+    const elBtnHapus = document.getElementById('btn-hapus-sesi');
+    const elInfoSesi = document.getElementById('detail-info-sesi');
+
+    if (elJudul) {
+      elJudul.textContent = `Sesi #${sesi.id} • ${this._labelSkenario(sesi.skenario)}`;
+    }
+    if (elBadge) {
+      const modeTeks = sesi.mode === 'RESPONSIF' ? 'Responsif' : 'Statis';
+      elBadge.textContent = modeTeks;
+      elBadge.className = `detail-badge mode-${sesi.mode.toLowerCase()}`;
+    }
+    if (elSubJudul) {
+      elSubJudul.textContent = `Mode ${sesi.mode === 'RESPONSIF' ? 'Responsif' : 'Statis'} • Durasi ${this._formatDurasi(sesi.durasi)} • ${sesi.throughput} Kendaraan Lewat`;
+    }
+    if (elDurasi) elDurasi.textContent = this._formatDurasi(sesi.durasi);
+    if (elAwat) elAwat.textContent = `${this._formatAngka(sesi.awt, 2)} dtk`;
+    if (elThroughput) elThroughput.textContent = `${this._formatAngka(sesi.throughput, 1)}`;
+    if (elAmbulans) elAmbulans.textContent = `${sesi.ambulans} unit`;
+    if (elAwatBadge) elAwatBadge.textContent = `AWT ${this._formatAngka(sesi.awt, 2)} dtk`;
+
+    if (elBtnHapus) {
+      elBtnHapus.disabled = false;
+      elBtnHapus.onclick = () => this._hapusSesi(sesi.id);
+    }
+
+    if (elLog) {
+      const daftarLog = Array.isArray(sesi.logDarurat) ? sesi.logDarurat : [];
+      const elLogJudul = document.querySelector('.detail-log-judul');
+      const elLogJumlah = document.getElementById('detail-log-jumlah');
+      if (elLogJudul && elLogJumlah) {
+        elLogJudul.innerHTML = `Catatan Log Ambulans <span id="detail-log-jumlah">(${daftarLog.length} Kejadian)</span>`;
+      }
+      if (daftarLog.length === 0) {
+        elLog.innerHTML = `<p class="detail-log-kosong">Tidak ada panggilan darurat pada sesi ini.</p>`;
+      } else {
+        elLog.innerHTML = `
+          <table class="tabel-log-darurat">
+            <thead>
+              <tr>
+                <th scope="col">Urutan</th>
+                <th scope="col">Jalur asal</th>
+                <th scope="col">Waktu deteksi</th>
+                <th scope="col">Waktu melintas</th>
+                <th scope="col">Durasi respons</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${daftarLog
+                .map(
+                  (log, idx) => `
+                  <tr>
+                    <td>${idx + 1}</td>
+                    <td>${this._escapeHtml(log?.jalur_asal ?? '-')}</td>
+                    <td>${this._formatDurasi(log?.waktu_deteksi_detik)}</td>
+                    <td>${this._formatDurasi(Number(log?.waktu_deteksi_detik || 0) + Number(log?.waktu_respon_detik || 0))}</td>
+                    <td>${this._formatAngka(log?.waktu_respon_detik, 2)} dtk</td>
+                  </tr>
+                `
+                )
+                .join('')}
+            </tbody>
+          </table>
+        `;
+      }
+    }
+
+    if (elInfoSesi) elInfoSesi.textContent = `ID Sesi #${sesi.id} • Tersimpan di MariaDB`;
+  }
+
+  /**
+   * Menyinkronkan kelas aktif pada tombol filter mode panel master.
+   */
+  _sinkronkanTombolFilterMode() {
+    for (const tombol of this._filterModeBtnList) {
+      const aktif = tombol.dataset.filterMode === this.#filterMode;
+      tombol.classList.toggle('aktif', aktif);
+      tombol.setAttribute('aria-pressed', String(aktif));
+    }
+  }
+
+  /**
+   * Merender detail panel kosong (belum ada sesi terpilih).
+   */
+  _renderDetailKosong() {
+    const elJudul = document.getElementById('detail-judul-sesi');
+    const elBadge = document.getElementById('detail-badge-mode');
+    const elDurasi = document.getElementById('detail-durasi');
+    const elAwat = document.getElementById('detail-awt');
+    const elThroughput = document.getElementById('detail-throughput');
+    const elAmbulans = document.getElementById('detail-ambulans-count');
+    const elLog = document.getElementById('detail-log-ambulans');
+    const elBtnHapus = document.getElementById('btn-hapus-sesi');
+
+    if (elJudul) elJudul.textContent = 'Pilih sesi';
+    if (elBadge) {
+      elBadge.textContent = '—';
+      elBadge.className = 'detail-badge';
+    }
+    if (elDurasi) elDurasi.textContent = '—';
+    if (elAwat) elAwat.textContent = '—';
+    if (elThroughput) elThroughput.textContent = '—';
+    if (elAmbulans) elAmbulans.textContent = '—';
+    if (elBtnHapus) elBtnHapus.disabled = true;
+    if (elLog) elLog.innerHTML = `<p class="detail-log-kosong">Pilih sesi untuk melihat rincian.</p>`;
+  }
+
+  /**
+   * Hapus satu sesi melalui API, lalu muat ulang data dan render ulang.
+   * @param {number} idSesi
+   */
+  async _hapusSesi(idSesi) {
+    if (!this.#api) return;
+    if (!confirm(`Hapus sesi #${idSesi}?`)) return;
+    try {
+      await this.#api.hapusSesi(idSesi);
+      await this.muatDataRiwayat();
+      this.tampilkanToast('Sesi berhasil dihapus.', 'sukses');
+    } catch (err) {
+      this.tampilkanToast(err.message || 'Gagal menghapus sesi.', 'error');
+    }
+  }
+
+  /**
+   * Escape string untuk ditampilkan aman di HTML.
+   * @param {string} teks
+   * @returns {string}
+   */
+  _escapeHtml(teks) {
+    const el = document.createElement('span');
+    el.textContent = teks;
+    return el.innerHTML;
+  }
+
 
   /**
    * Mem-filter daftar sesi berdasarkan pilihan dropdown skenario evaluasi.
@@ -2540,12 +2826,28 @@ export class PengelolaUI {
   }
 
   /**
-   * Menghitung dan merender 3 kartu Bento atas (Awt, Throughput, Ambulans)
-   * berdasarkan daftar sesi yang telah difilter.
+   * Mengembalikan label ramah pengguna untuk nama skenario.
+   * @param {string} skenario
+   * @returns {string}
+   */
+  _labelSkenario(skenario) {
+    const peta = {
+      kuliah_normal: 'Kuliah Normal',
+      wisuda: 'Wisuda',
+      pkkmb: 'PKKMB',
+      gdemanik: 'Gde Manik',
+      pembangunan_malam: 'Pembangunan Malam',
+      kustom: 'Kustom',
+    };
+    return peta[this._normalisasiSkenario(skenario)] || String(skenario || '-');
+  }
+
+  /**
+   * Menghitung dan merender kartu Bento asimetris berdasarkan daftar sesi yang telah difilter.
    */
   _renderBentoEvaluasi() {
-    const opsi = document.getElementById('filter-skenario-evaluasi');
-    const opsiNilai = opsi ? String(opsi.value || 'semua') : 'semua';
+    const opsi = document.querySelector('.pil-skenario.aktif');
+    const opsiNilai = opsi ? String(opsi.dataset.skenario || 'semua') : 'semua';
     const daftar = this._filterSesiBento(opsiNilai);
 
     const statis = daftar.filter((s) => s.mode === 'STATIS');
@@ -2581,101 +2883,115 @@ export class PengelolaUI {
         ? resDarResponsif.reduce((a, b) => a + b.responAmbulans, 0) / resDarResponsif.length
         : null;
 
-    // Kartu 1 — Efisiensi AWT
-    const elAwtStatis = document.getElementById('eval-awt-statis');
-    const elAwtResponsif = document.getElementById('eval-awt-responsif');
-    const elCountStatis = document.getElementById('eval-count-statis');
-    const elCountResponsif = document.getElementById('eval-count-responsif');
-    const elPersen = document.getElementById('eval-persen-efisiensi');
-    const elBadge = document.getElementById('eval-status-efisiensi');
-    const elGauge = document.getElementById('eval-gauge-progress');
+    // Kartu Kiri Tinggi — Ringkasan Efisiensi Adaptif
+    const elJumlahSesi = document.getElementById('eval-jumlah-sesi');
+    if (elJumlahSesi) {
+      elJumlahSesi.textContent = `${daftar.length} Sesi Terkalibrasi`;
+    }
 
-    if (elAwtStatis) {
-      elAwtStatis.textContent = awtStatis !== null ? `${this._formatAngka(awtStatis, 2)} dtk` : '—';
-    }
-    if (elAwtResponsif) {
-      elAwtResponsif.textContent =
-        awtResponsif !== null ? `${this._formatAngka(awtResponsif, 2)} dtk` : '—';
-    }
-    if (elCountStatis) {
-      elCountStatis.textContent = `${statis.length} sesi`;
-    }
-    if (elCountResponsif) {
-      elCountResponsif.textContent = `${responsif.length} sesi`;
-    }
+    const elPersen = document.getElementById('eval-selisih-persen');
+    const elKeterangan = document.getElementById('eval-keterangan');
+    const elPenghematan = document.getElementById('eval-penghematan-per-kendaraan');
+    const elGauge = document.getElementById('eval-gauge-progress');
+    const elNilaiTengah = document.getElementById('eval-persen-efisiensi');
+    const elNilaiStatis = document.getElementById('eval-nilai-statis');
+    const elBarStatis = document.getElementById('eval-batang-statis');
+    const elNilaiResponsif = document.getElementById('eval-nilai-responsif');
+    const elBarResponsif = document.getElementById('eval-batang-responsif');
 
     if (awtStatis !== null && awtResponsif !== null && awtStatis > 0) {
       const efisiensi = ((awtStatis - awtResponsif) / awtStatis) * 100;
       const efisiensiClamp = Math.max(0, Math.min(100, efisiensi));
+      const lebihCepat = efisiensi > 0;
+
       if (elPersen) {
-        elPersen.textContent = efisiensi >= 0 ? `+${this._formatAngka(efisiensi, 1)}%` : `${this._formatAngka(efisiensi, 1)}%`;
+        elPersen.textContent = lebihCepat ? `-${this._formatAngka(efisiensi, 1)}%` : `+${this._formatAngka(Math.abs(efisiensi), 1)}%`;
+        elPersen.className = `efisiensi-nilai ${lebihCepat ? 'efisiensi-cepat' : ''}`;
       }
-      if (elBadge) {
-        const lebihCepat = efisiensi > 0;
-        elBadge.textContent = lebihCepat ? 'Lebih cepat' : 'Perlu kalibrasi';
-        elBadge.className = `bento-badge ${lebihCepat ? 'is-efisien' : 'is-perlu-kalibrasi'}`;
+      if (elKeterangan) {
+        elKeterangan.textContent = lebihCepat
+          ? `Responsif lebih cepat ${this._formatAngka(Math.abs(efisiensi), 1)}% dibanding Statis.`
+          : `Statis lebih cepat ${this._formatAngka(Math.abs(efisiensi), 1)}% dibanding Responsif.`;
+      }
+      if (elPenghematan) {
+        const detik = Math.max(0, awtStatis - awtResponsif);
+        elPenghematan.textContent = `${this._formatAngka(detik, 2)} detik / lintasan`;
+      }
+      if (elNilaiTengah) {
+        elNilaiTengah.textContent = `${this._formatAngka(Math.abs(efisiensi), 1)}%`;
       }
       if (elGauge) {
-        const offset = 314 - (efisiensiClamp / 100) * 314;
-        elGauge.style.strokeDashoffset = offset;
+        elGauge.style.strokeDashoffset = 314 - (efisiensiClamp / 100) * 314;
       }
 
       const maxAwt = Math.max(awtStatis, awtResponsif || 0);
-      this._aturBarProgres('Statis', awtStatis / maxAwt);
-      this._aturBarProgres('Responsif', (awtResponsif || 0) / maxAwt);
+      if (elNilaiStatis) elNilaiStatis.textContent = this._formatAngka(awtStatis, 2);
+      if (elBarStatis) elBarStatis.style.height = `${(awtStatis / maxAwt) * 100}%`;
+      if (elNilaiResponsif) elNilaiResponsif.textContent = this._formatAngka(awtResponsif, 2);
+      if (elBarResponsif) elBarResponsif.style.height = `${(awtResponsif / maxAwt) * 100}%`;
     } else {
-      if (elPersen) elPersen.textContent = '—';
-      if (elBadge) {
-        elBadge.textContent = 'Belum cukup data';
-        elBadge.className = 'bento-badge';
+      if (elPersen) {
+        elPersen.textContent = '-';
+        elPersen.className = 'efisiensi-nilai';
       }
+      if (elKeterangan) {
+        elKeterangan.textContent = 'Belum cukup data pasangan Statis dan Responsif.';
+      }
+      if (elPenghematan) elPenghematan.textContent = '- detik / lintasan';
+      if (elNilaiTengah) elNilaiTengah.textContent = '-';
       if (elGauge) elGauge.style.strokeDashoffset = '314';
-      this._aturBarProgres('Statis', 0);
-      this._aturBarProgres('Responsif', 0);
+      if (elNilaiStatis) elNilaiStatis.textContent = '-';
+      if (elBarStatis) elBarStatis.style.height = '0%';
+      if (elNilaiResponsif) elNilaiResponsif.textContent = '-';
+      if (elBarResponsif) elBarResponsif.style.height = '0%';
     }
 
-    // Kartu 2 — Throughput
-    const elThrStatis = document.getElementById('eval-throughput-statis');
-    const elThrResponsif = document.getElementById('eval-throughput-responsif');
-    const elDelta = document.getElementById('eval-delta-throughput');
+    // Kartu Kanan Atas 1 — Kapasitas Lintas (Throughput)
+    const elDeltaThr = document.getElementById('eval-delta-throughput');
+    const elNilaiThrResp = document.getElementById('eval-throughput-responsif-nilai');
+    const elNilaiThrStat = document.getElementById('eval-throughput-statis-nilai');
+    const elValThrResp = document.getElementById('eval-throughput-responsif');
+    const elBarThrResp = document.getElementById('eval-progres-responsif');
+    const elValThrStat = document.getElementById('eval-throughput-statis');
+    const elBarThrStat = document.getElementById('eval-progres-statis');
 
-    if (elThrStatis) {
-      elThrStatis.textContent = thrStatis > 0 ? `${this._formatAngka(thrStatis, 1)}` : '—';
-    }
-    if (elThrResponsif) {
-      elThrResponsif.textContent = thrResponsif > 0 ? `${this._formatAngka(thrResponsif, 1)}` : '—';
-    }
+    if (elNilaiThrResp) elNilaiThrResp.textContent = thrResponsif > 0 ? this._formatAngka(thrResponsif, 1) : '-';
+    if (elNilaiThrStat) elNilaiThrStat.textContent = thrStatis > 0 ? this._formatAngka(thrStatis, 1) : '-';
+    if (elValThrResp) elValThrResp.textContent = thrResponsif > 0 ? `${this._formatAngka(thrResponsif, 1)} kend/sesi` : '-';
+    if (elValThrStat) elValThrStat.textContent = thrStatis > 0 ? `${this._formatAngka(thrStatis, 1)} kend/sesi` : '-';
 
     const maxThr = Math.max(thrStatis, thrResponsif);
-    const barStatis = document.querySelector('#eval-throughput-statis ~ .bento-baris-progres .bento-progres-lingkaran');
-    const barResponsif = document.querySelector('#eval-throughput-responsif ~ .bento-baris-progres .bento-progres-lingkaran');
-    if (barStatis) {
-      barStatis.style.width = maxThr > 0 ? `${(thrStatis / maxThr) * 100}%` : '0%';
-    }
-    if (barResponsif) {
-      barResponsif.style.width = maxThr > 0 ? `${(thrResponsif / maxThr) * 100}%` : '0%';
-    }
+    if (elBarThrResp) elBarThrResp.style.width = maxThr > 0 ? `${(thrResponsif / maxThr) * 100}%` : '0%';
+    if (elBarThrStat) elBarThrStat.style.width = maxThr > 0 ? `${(thrStatis / maxThr) * 100}%` : '0%';
 
-    if (elDelta) {
+    if (elDeltaThr) {
       if (thrStatis > 0 && thrResponsif > 0) {
         const delta = ((thrResponsif - thrStatis) / thrStatis) * 100;
-        elDelta.textContent = delta >= 0 ? `+${this._formatAngka(delta, 1)}%` : `${this._formatAngka(delta, 1)}%`;
+        elDeltaThr.textContent = delta >= 0 ? `+${this._formatAngka(delta, 1)}%` : `${this._formatAngka(delta, 1)}%`;
       } else {
-        elDelta.textContent = '—';
+        elDeltaThr.textContent = '-';
       }
     }
 
-    // Kartu 3 — Ambulans
-    const elAmbulans = document.getElementById('eval-total-ambulans');
-    const elAmbulansStatis = document.getElementById('eval-ambulans-statis');
-    const elAmbulansResponsif = document.getElementById('eval-ambulans-responsif');
+    // Kartu Kanan Atas 2 — Respons Darurat Ambulans
+    const elDeltaRes = document.getElementById('eval-delta-respons');
+    const elNilaiResResp = document.getElementById('eval-responsif-respons');
+    const elNilaiResStat = document.getElementById('eval-statis-respons');
+    const elTundaStat = document.getElementById('eval-tunda-statis');
+    const elTundaResp = document.getElementById('eval-tunda-responsif');
 
-    if (elAmbulans) elAmbulans.textContent = `${totalAmbulans} unit`;
-    if (elAmbulansStatis) {
-      elAmbulansStatis.textContent = resStatis !== null ? `${this._formatAngka(resStatis, 1)} dtk` : '—';
-    }
-    if (elAmbulansResponsif) {
-      elAmbulansResponsif.textContent = resResponsif !== null ? `${this._formatAngka(resResponsif, 1)} dtk` : '—';
+    if (elNilaiResResp) elNilaiResResp.textContent = resResponsif !== null ? this._formatAngka(resResponsif, 2) : '-';
+    if (elNilaiResStat) elNilaiResStat.textContent = resStatis !== null ? this._formatAngka(resStatis, 2) : '-';
+    if (elTundaStat) elTundaStat.textContent = resStatis !== null ? this._formatAngka(resStatis, 2) : '-';
+    if (elTundaResp) elTundaResp.textContent = resResponsif !== null ? this._formatAngka(resResponsif, 2) : '-';
+
+    if (elDeltaRes) {
+      if (resStatis !== null && resResponsif !== null) {
+        const delta = ((resStatis - resResponsif) / resStatis) * 100;
+        elDeltaRes.textContent = delta >= 0 ? `+${this._formatAngka(delta, 1)}%` : `${this._formatAngka(delta, 1)}%`;
+      } else {
+        elDeltaRes.textContent = '-';
+      }
     }
   }
 
@@ -2708,6 +3024,7 @@ export class PengelolaUI {
       { kunci: 'pkkmb', label: 'PKKMB' },
       { kunci: 'gdemanik', label: 'Gde Manik' },
       { kunci: 'pembangunan_malam', label: 'Pembangunan Malam' },
+      { kunci: 'kustom', label: 'Kustom' },
     ];
 
     const dataPerSkenario = skenarioUrutan.map(({ kunci, label }) => {
@@ -2734,17 +3051,18 @@ export class PengelolaUI {
       .map((d) => {
         const hStatis = d.n > 0 && d.awtStatis !== null ? Math.max(6, (d.awtStatis / maxAwt) * 120) : 2;
         const hResponsif = d.n > 0 && d.awtResponsif !== null ? Math.max(6, (d.awtResponsif / maxAwt) * 120) : 2;
-        const vStatis = d.awtStatis !== null ? `${this._formatAngka(d.awtStatis, 1)}` : '—';
-        const vResponsif = d.awtResponsif !== null ? `${this._formatAngka(d.awtResponsif, 1)}` : '—';
+        const vStatis = d.awtStatis !== null ? `${this._formatAngka(d.awtStatis, 1)}` : '-';
+        const vResponsif = d.awtResponsif !== null ? `${this._formatAngka(d.awtResponsif, 1)}` : '-';
 
         return `
           <div class="grafik-kolom-skenario">
             <div class="grafik-batang-wrapper">
+              <span class="grafik-nilai grafik-nilai-statis" style="top: calc(50% - ${hStatis / 2}px)">${vStatis}</span>
               <div class="grafik-batang bg-statis" style="height: ${hStatis}px" title="Statis: ${vStatis} dtk"></div>
               <div class="grafik-batang bg-responsif" style="height: ${hResponsif}px" title="Responsif: ${vResponsif} dtk"></div>
+              <span class="grafik-nilai grafik-nilai-responsif" style="top: calc(50% - ${hResponsif / 2}px)">${vResponsif}</span>
             </div>
             <span class="grafik-label-skenario">${d.label}</span>
-            <span class="grafik-nilai">${vStatis} / ${vResponsif} dtk</span>
           </div>
         `;
       })

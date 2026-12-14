@@ -489,13 +489,15 @@ function tanganiPost(PDO $pdo): void
     }
 
     $durasiDetik = validasiDesimal($input['durasi_detik'] ?? null, 0.0, 99999999.99);
-    if ($durasiDetik === null) {
-        $galat['durasi_detik'] = 'Wajib berupa angka >= 0.';
+    if ($durasiDetik === null || $durasiDetik <= 0) {
+        $galat['durasi_detik'] = 'Durasi simulasi harus lebih dari 0 detik.';
     }
 
     $totalKendaraanSelesai = validasiBulat($input['total_kendaraan_selesai'] ?? null, 0);
     if ($totalKendaraanSelesai === null) {
         $galat['total_kendaraan_selesai'] = 'Wajib berupa bilangan bulat >= 0.';
+    } elseif ($totalKendaraanSelesai < 5) {
+        $galat['total_kendaraan_selesai'] = 'Minimal 5 kendaraan harus melewati persimpangan sebelum sesi dapat disimpan.';
     }
 
     $rataWaktuTunggu = validasiDesimal($input['rata_waktu_tunggu'] ?? null, 0.0, 999999.99);
@@ -579,7 +581,7 @@ function tanganiPost(PDO $pdo): void
     }
 
     if ($galat !== []) {
-        kirimJson(400, [
+        kirimJson(422, [
             'sukses' => false,
             'pesan' => 'Validasi data sesi simulasi gagal.',
             'errors' => $galat,
@@ -772,6 +774,7 @@ try {
     kirimJson(500, [
         'sukses' => false,
         'pesan' => 'Terjadi kesalahan pada koneksi atau operasi database.',
+        'detail' => $e->getMessage(),
     ]);
 } catch (Throwable $e) {
     error_log('[TrafficSense API Error] ' . $e->getMessage());

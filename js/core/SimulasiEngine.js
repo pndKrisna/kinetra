@@ -487,8 +487,8 @@ export class SimulasiEngine {
       const rate = Number(paramBersih.spawnRate);
       if (Number.isFinite(rate)) {
         paramBersih.spawnRate = Math.max(
-          0,
-          Math.min(Math.max(2.5, BATAS_KUSTOM_LANJUTAN.spawnRate.max), rate),
+          BATAS_KUSTOM_LANJUTAN.spawnRate.min,
+          Math.min(BATAS_KUSTOM_LANJUTAN.spawnRate.max, rate),
         );
       }
     }

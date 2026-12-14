@@ -8,6 +8,8 @@ import {
   ARAH_BELOK,
   ATURAN_SUBLAJUR,
   BATAS_KUSTOM_LANJUTAN,
+  JARAK_AMAN_ANTAR_KENDARAAN,
+  KAPASITAS_JALUR_TERLIHAT,
   KINEMATIKA,
   KONFIG_JALUR,
   SKENARIO_KAMPUS,
@@ -499,6 +501,7 @@ export class JalurSimulasi {
   /**
    * Menghitung jarak bersih (piksel) dari bumper depan kendaraan baru di titik spawn
    * menuju bumper belakang kendaraan paling belakang pada sub-lajur tertentu.
+   * Mengembalikan Infinity jika sub-lajur kosong (tidak ada penghalang).
    *
    * @param {string} subLajur
    * @param {number} panjangKendaraanBaru
@@ -595,6 +598,18 @@ export class JalurSimulasi {
     }
 
     if (kandidatAman.length === 0) {
+      // Fallback anti-total-lock: jika semua sub-lajur valid padat dekat titik spawn,
+      // pilih sub-lajur yang paling longgar agar spawn tidak ditunda selamanya.
+      const palingLonggar = kandidatValid.reduce((terbaik, sub) => {
+        const jarak = this.#hitungJarakBersihSpawn(sub, panjangKendaraanBaru);
+        if (jarak > terbaik.jarak) {
+          return { sub, jarak };
+        }
+        return terbaik;
+      }, { sub: null, jarak: -Infinity });
+      if (palingLonggar.sub) {
+        return palingLonggar.sub;
+      }
       return null;
     }
 
@@ -625,8 +640,17 @@ export class JalurSimulasi {
     const spek = SPEK_KENDARAAN[jenis] || SPEK_KENDARAAN.MOBIL;
     const arahBelok = pilihAcakBerbobot(this.#distribusiArah, KUNCI_ARAH_BELOK);
 
-    const subLajur = this.pilihSubLajurTersedia(arahBelok, spek.panjang);
+    const subLajur = this.pilihSubLajurTersedia(
+      arahBelok,
+      spek.panjang + KINEMATIKA.JARAK_AMAN_ANTAR_KENDARAAN,
+    );
     if (!subLajur) {
+      return null;
+    }
+
+    // Hard cap kapasitas jalan terlihat: hindari penumpukan kendaraan di luar kanvas.
+    const totalAktif = this.#daftarKendaraan.length;
+    if (totalAktif >= KAPASITAS_JALUR_TERLIHAT) {
       return null;
     }
 

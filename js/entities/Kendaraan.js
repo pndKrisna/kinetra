@@ -706,7 +706,8 @@ export class Kendaraan {
     }
 
     if (this.#waktuDiam > 1500) {
-      targetKecepatan = this.#kecepatanMaks;
+      this.#kecepatan = this.#kecepatanMaks;
+      this.#sedangMengerem = false;
     }
   }
 
@@ -803,6 +804,12 @@ export class Kendaraan {
       konteks,
       jarakBumper,
     );
+
+    // Failsafe deadlock: kendaraan yang tertahan >1.5s di zona persimpangan saat lampu HIJAU/KUNING
+    // dipaksa melaju dengan kecepatan maks agar tidak membeku total di tengah simpang.
+    if (this.#waktuDiam > 1500) {
+      targetFinal = this.#kecepatanMaks;
+    }
 
     this.#integrasiKecepatan(dt, targetFinal, faktorAkselerasi);
 

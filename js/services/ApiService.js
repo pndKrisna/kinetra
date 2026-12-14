@@ -17,12 +17,12 @@ export class ApiService {
 
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      throw new Error(err.pesan || 'Gagal memuat riwayat dan komparasi.');
+      throw new Error(`${err.pesan || 'Gagal memuat riwayat dan komparasi.'}${err.detail ? ` (${err.detail})` : ''}`);
     }
 
     const json = await res.json();
     if (!json.sukses || !json.data) {
-      throw new Error(json.pesan || 'Respons server tidak valid.');
+      throw new Error(`${json.pesan || 'Respons server tidak valid.'}${json.detail ? ` (${json.detail})` : ''}`);
     }
 
     return { komparasi: null, riwayat: json.data };
@@ -36,8 +36,9 @@ export class ApiService {
     });
 
     const json = await res.json().catch(() => ({}));
+    const detail = json.detail ? ` (${json.detail})` : '';
     if (!res.ok || !json.sukses) {
-      throw new Error(json.pesan || 'Gagal menyimpan sesi.');
+      throw new Error(`${json.pesan || 'Gagal menyimpan sesi.'}${detail}`);
     }
 
     return { sukses: true, pesan: json.pesan || 'Sesi berhasil disimpan.', data: json.data || null };

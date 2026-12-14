@@ -129,6 +129,7 @@ export const SPEK_KENDARAAN = beku({
 export const KINEMATIKA = beku({
   GAP_MIN: 14,
   SPAWN_GUARD_MIN: 24,
+  JARAK_AMAN_ANTAR_KENDARAAN: 20,
   CELAH_AMAN_GARIS_HENTI: 6,
   MARGIN_SPAWN_LAYAR: 60,
   AMBANG_BERHENTI: 5,
@@ -141,6 +142,9 @@ export const KINEMATIKA = beku({
     toleransiLongitudinal: 10,
   },
 });
+
+export const JARAK_AMAN_ANTAR_KENDARAAN = 20;
+export const KAPASITAS_JALUR_TERLIHAT = 22;
 
 export const TIMER_LAMPU = beku({
   STATIS_HIJAU: 15.0,

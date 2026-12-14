@@ -77,6 +77,8 @@ document.addEventListener('DOMContentLoaded', () => {
     },
   });
 
+  pengelolaUI.setApi(apiService);
+
   const paksaTelemetri = () => {
     pengelolaUI.perbaruiTelemetri(engine.ambilMetrikLangsung(), true);
   };
@@ -111,7 +113,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const payload = engine.eksporPayloadSesi();
       const res = await apiService.simpanSesi(payload);
       pengelolaUI.tampilkanToast(res.pesan || 'Sesi berhasil disimpan.', 'sukses');
-      await muatRiwayatDanKomparasi();
+      await pengelolaUI.muatDataRiwayat();
     } catch (err) {
       pengelolaUI.tampilkanToast(err.message || 'Gagal menyimpan sesi.', 'error');
     } finally {
@@ -119,15 +121,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  async function muatRiwayatDanKomparasi() {
-    try {
-      const data = await apiService.muatRiwayatDanKomparasi();
-      pengelolaUI.perbaruiRiwayatDanKomparasi(data);
-    } catch (err) {
-      pengelolaUI.tampilkanToast(err.message || 'Gagal memuat riwayat.', 'error');
-    }
-  }
-
   // Muat riwayat awal dari MySQL
-  muatRiwayatDanKomparasi();
+  pengelolaUI.muatDataRiwayat();
 });
