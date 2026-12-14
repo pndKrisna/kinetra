@@ -10,7 +10,7 @@
     href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="./css/style.css?v=62" />
+  <link rel="stylesheet" href="./css/style.css?v=71" />
   <script>
     if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       document.documentElement.classList.add('siap-animasi-hud');
@@ -524,33 +524,29 @@
               <span class="efisiensi-label">waktu tunggu rata-rata</span>
               <p class="efisiensi-keterangan" id="eval-keterangan">Belum cukup data pasangan Statis dan Responsif.</p>
             </div>
-            <div class="efisiensi-visual">
+            <div class="efisiensi-tengah">
               <div class="efisiensi-gauge">
-                <svg class="gauge-lingkaran" viewBox="0 0 120 120" aria-hidden="true">
-                  <circle class="gauge-latar" cx="60" cy="60" r="50" fill="none" stroke="#e2e8f0" stroke-width="10" />
-                  <circle class="gauge-progress" id="eval-gauge-progress" cx="60" cy="60" r="50" fill="none" stroke="#2563eb" stroke-width="10" stroke-dasharray="314" stroke-dashoffset="314" stroke-linecap="round" />
-                </svg>
-                <span id="eval-persen-efisiensi" class="bento-nilai-tengah">-</span>
-              </div>
-              <div class="efisiensi-batang">
-                <div class="efisiensi-batang-item">
-                  <div class="efisiensi-batang-lingkaran">
+                  <svg class="gauge-lingkaran" width="156" height="156" viewBox="0 0 160 160" aria-hidden="true">
+                    <circle class="gauge-latar" cx="80" cy="80" r="66" fill="none" stroke="#e2e8f0" stroke-width="16" />
+                    <circle class="gauge-progress" id="eval-gauge-progress" cx="80" cy="80" r="66" fill="none" stroke="#2563eb" stroke-width="16" stroke-dasharray="414.69" stroke-dashoffset="414.69" stroke-linecap="round" />
+                  </svg>
+                  <span id="eval-persen-efisiensi" class="bento-nilai-tengah">-</span>
+                </div>
+                <div class="efisiensi-batang">
+                  <div class="efisiensi-batang-item">
                     <div class="efisiensi-batang-baris bg-statis" id="eval-batang-statis"></div>
+                    <div class="efisiensi-batang-label">
+                      <span class="efisiensi-batang-nilai" id="eval-nilai-statis">-</span>
+                      <span class="efisiensi-batang-nama">Statis</span>
+                    </div>
                   </div>
-                  <div class="efisiensi-batang-label">
-                    <span class="efisiensi-batang-nilai" id="eval-nilai-statis">-</span>
-                    <span class="efisiensi-batang-nama">Statis</span>
-                  </div>
-                </div>
-                <div class="efisiensi-batang-item">
-                  <div class="efisiensi-batang-lingkaran">
+                  <div class="efisiensi-batang-item">
                     <div class="efisiensi-batang-baris bg-responsif" id="eval-batang-responsif"></div>
+                    <div class="efisiensi-batang-label">
+                      <span class="efisiensi-batang-nilai" id="eval-nilai-responsif">-</span>
+                      <span class="efisiensi-batang-nama">Responsif</span>
+                    </div>
                   </div>
-                  <div class="efisiensi-batang-label">
-                    <span class="efisiensi-batang-nilai" id="eval-nilai-responsif">-</span>
-                    <span class="efisiensi-batang-nama">Responsif</span>
-                  </div>
-                </div>
               </div>
             </div>
           </div>
@@ -561,9 +557,9 @@
         </article>
 
         <!-- Kartu Kanan Atas 1 — Kapasitas Lintas (Throughput) -->
-        <article class="bento-kartu bento-throughput" aria-label="Kapasitas lintas throughput">
+        <article class="bento-kartu bento-throughput" aria-label="Kapasitas lintas">
           <div class="bento-kepala">
-            <span class="bento-label">KAPASITAS LINTAS (THROUGHPUT)</span>
+            <span class="bento-label">KAPASITAS LINTAS</span>
             <span class="bento-badge" id="eval-delta-throughput">-</span>
           </div>
           <div class="bento-tubuh bento-tubuh-metrik">
@@ -575,12 +571,12 @@
               <div class="metrik-baris-item">
                 <span class="metrik-nama">Mode Responsif</span>
                 <span class="metrik-nilai-kanan" id="eval-throughput-responsif">-</span>
-                <div class="metrik-progres"><div class="metrik-progres-baris bg-responsif" id="eval-progres-responsif"></div></div>
+                <div class="trek-kapasitas"><div id="isian-kapasitas-responsif" style="width: 100%; background-color: #2563eb;"></div></div>
               </div>
               <div class="metrik-baris-item">
                 <span class="metrik-nama">Mode Statis</span>
                 <span class="metrik-nilai-kanan" id="eval-throughput-statis">-</span>
-                <div class="metrik-progres"><div class="metrik-progres-baris bg-statis" id="eval-progres-statis"></div></div>
+                <div class="trek-kapasitas"><div id="isian-kapasitas-statis"></div></div>
               </div>
             </div>
           </div>
@@ -617,7 +613,7 @@
         <!-- Kartu Kanan Bawah Lebar — Waktu Tunggu per Skenario -->
         <article class="bento-kartu bento-grafik" aria-label="Waktu tunggu rata-rata per skenario">
           <div class="bento-kepala">
-            <span class="bento-label">WAKTU TUNGGU RATA-RATA PER SKENERIO (detik)</span>
+            <span class="bento-label">WAKTU TUNGGU RATA-RATA PER SKENARIO</span>
             <div class="bento-legenda">
               <span class="bento-item-legenda"><span class="bento-warna-legenda bg-statis"></span>Statis</span>
               <span class="bento-item-legenda"><span class="bento-warna-legenda bg-responsif"></span>Responsif</span>
@@ -713,6 +709,6 @@
       tampilkanErrorRuntime(String(ev.reason), 'promise', 0, 0);
     });
   </script>
-  <script type="module" src="./js/main.js?v=62"></script>
+  <script type="module" src="./js/main.js?v=71"></script>
 </body>
 </html>

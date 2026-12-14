@@ -3290,14 +3290,16 @@ export class PengelolaUI {
         this.animasikanAngkaKe(elNilaiTengah, absEfisiensi, { desimal: 1, suffix: '%' });
       }
       if (elGauge) {
-        elGauge.style.strokeDashoffset = 314 - (efisiensiClamp / 100) * 314;
+        elGauge.style.strokeDashoffset = 414.69 - (efisiensiClamp / 100) * 414.69;
       }
 
-      const maxAwt = Math.max(awtStatis, awtResponsif || 0);
+      const maksAwt = Math.max(awtStatis, awtResponsif || 0, 1);
+      const tStatis = awtStatis > 0 ? Math.max(14, Math.round((awtStatis / maksAwt) * 76)) : 6;
+      const tResp = awtResponsif > 0 ? Math.max(14, Math.round((awtResponsif / maksAwt) * 76)) : 6;
       if (elNilaiStatis) this.animasikanAngkaKe(elNilaiStatis, awtStatis, { desimal: 2, suffix: ' dtk' });
-      if (elBarStatis) elBarStatis.style.height = `${(awtStatis / maxAwt) * 100}%`;
+      if (elBarStatis) elBarStatis.style.height = tStatis + 'px';
       if (elNilaiResponsif) this.animasikanAngkaKe(elNilaiResponsif, awtResponsif, { desimal: 2 });
-      if (elBarResponsif) elBarResponsif.style.height = `${(awtResponsif / maxAwt) * 100}%`;
+      if (elBarResponsif) elBarResponsif.style.height = tResp + 'px';
     } else {
       if (elPersen) {
         elPersen.textContent = '-';
@@ -3308,11 +3310,11 @@ export class PengelolaUI {
       }
       if (elPenghematan) elPenghematan.textContent = '- detik / lintasan';
       if (elNilaiTengah) elNilaiTengah.textContent = '-';
-      if (elGauge) elGauge.style.strokeDashoffset = '314';
+      if (elGauge) elGauge.style.strokeDashoffset = '414.69';
       if (elNilaiStatis) elNilaiStatis.textContent = '-';
-      if (elBarStatis) elBarStatis.style.height = '0%';
+      if (elBarStatis) elBarStatis.style.height = '6px';
       if (elNilaiResponsif) elNilaiResponsif.textContent = '-';
-      if (elBarResponsif) elBarResponsif.style.height = '0%';
+      if (elBarResponsif) elBarResponsif.style.height = '6px';
     }
 
     // Kartu Kanan Atas 1 — Kapasitas Lintas (Throughput)
@@ -3320,18 +3322,20 @@ export class PengelolaUI {
     const elNilaiThrResp = document.getElementById('eval-throughput-responsif-nilai');
     const elNilaiThrStat = document.getElementById('eval-throughput-statis-nilai');
     const elValThrResp = document.getElementById('eval-throughput-responsif');
-    const elBarThrResp = document.getElementById('eval-progres-responsif');
+    const elBarThrResp = document.getElementById('isian-kapasitas-responsif');
     const elValThrStat = document.getElementById('eval-throughput-statis');
-    const elBarThrStat = document.getElementById('eval-progres-statis');
+    const elBarThrStat = document.getElementById('isian-kapasitas-statis');
 
     if (elNilaiThrResp) this.animasikanAngkaKe(elNilaiThrResp, thrResponsif > 0 ? thrResponsif : null, { desimal: 1 });
     if (elNilaiThrStat) this.animasikanAngkaKe(elNilaiThrStat, thrStatis > 0 ? thrStatis : null, { desimal: 1 });
     if (elValThrResp) this.animasikanAngkaKe(elValThrResp, thrResponsif > 0 ? thrResponsif : null, { desimal: 1, suffix: ' kend/sesi' });
     if (elValThrStat) this.animasikanAngkaKe(elValThrStat, thrStatis > 0 ? thrStatis : null, { desimal: 1, suffix: ' kend/sesi' });
 
-    const maxThr = Math.max(thrStatis, thrResponsif);
-    if (elBarThrResp) elBarThrResp.style.width = maxThr > 0 ? `${(thrResponsif / maxThr) * 100}%` : '0%';
-    if (elBarThrStat) elBarThrStat.style.width = maxThr > 0 ? `${(thrStatis / maxThr) * 100}%` : '0%';
+    const maksTp = Math.max(thrStatis, thrResponsif, 1);
+    const persenResp = thrResponsif > 0 ? Math.max(8, Math.round((thrResponsif / maksTp) * 100)) : 0;
+    const persenStatis = thrStatis > 0 ? Math.max(8, Math.round((thrStatis / maksTp) * 100)) : 0;
+    if (elBarThrResp) elBarThrResp.style.width = `${persenResp}%`;
+    if (elBarThrStat) elBarThrStat.style.width = `${persenStatis}%`;
 
     if (elDeltaThr) {
       if (thrStatis > 0 && thrResponsif > 0) {

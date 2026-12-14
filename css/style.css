@@ -1804,12 +1804,13 @@ body {
   color: #FFFFFF;
 }
 
-/* Bento Grid Asimetris 3-Kolom */
+/* Bento Grid Asimetris 3-Kolom x 2-Baris */
 .bento-grid {
   display: grid;
-  grid-template-columns: 1.15fr 1fr 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   grid-template-rows: auto auto;
-  gap: 16px;
+  gap: 20px;
+  align-items: stretch;
   margin-bottom: 32px;
 }
 
@@ -1818,7 +1819,7 @@ body {
   border: 1px solid #e2e8f0;
   border-radius: 16px;
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
-  overflow: hidden;
+  padding: 24px;
   display: flex;
   flex-direction: column;
 }
@@ -1827,6 +1828,34 @@ body {
 .bento-throughput { grid-column: 2; grid-row: 1; }
 .bento-ambulans { grid-column: 3; grid-row: 1; }
 .bento-grafik { grid-column: 2 / 4; grid-row: 2; }
+
+@media (max-width: 1024px) and (min-width: 769px) {
+  .bento-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto auto auto auto;
+  }
+  .bento-efisiensi,
+  .bento-throughput,
+  .bento-ambulans,
+  .bento-grafik {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+}
+
+@media (max-width: 768px) {
+  .bento-grid {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto auto auto;
+  }
+  .bento-efisiensi,
+  .bento-throughput,
+  .bento-ambulans,
+  .bento-grafik {
+    grid-column: 1;
+    grid-row: auto;
+  }
+}
 
 .bento-kepala {
   display: flex;
@@ -1863,8 +1892,10 @@ body {
 }
 
 .bento-tubuh-tinggi {
+  display: flex;
   flex-direction: column;
   justify-content: space-between;
+  gap: 18px;
 }
 
 .bento-tubuh-metrik,
@@ -1904,31 +1935,38 @@ body {
   line-height: 1.5;
 }
 
-.efisiensi-visual {
+.efisiensi-tengah {
   display: flex;
-  gap: 16px;
-  align-items: flex-end;
-  margin-top: 8px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  width: 100%;
 }
 
 .efisiensi-gauge {
   position: relative;
-  width: 120px;
-  height: 120px;
+  width: 156px;
+  height: 156px;
   flex-shrink: 0;
   overflow: visible;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto;
 }
 
 .efisiensi-gauge .gauge-lingkaran {
-  width: 120px;
-  height: 120px;
+  width: 156px;
+  height: 156px;
   transform: rotate(-90deg);
+  transform-origin: center;
 }
 
 .efisiensi-gauge .gauge-latar { stroke: #e2e8f0; }
 .efisiensi-gauge .gauge-progress {
-  stroke-dasharray: 314;
-  stroke-dashoffset: 314;
+  stroke-dasharray: 414.69;
+  stroke-dashoffset: 414.69;
   transition: stroke-dashoffset 0.45s cubic-bezier(0.22, 1, 0.36, 1);
   stroke: #2563eb;
 }
@@ -1939,40 +1977,34 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.5rem;
-  font-weight: 700;
+  font-size: 1.45rem;
+  font-weight: 800;
+  line-height: 1;
   color: #0f172a;
+  pointer-events: none;
 }
 
 .efisiensi-batang {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
-  flex: 1;
+  flex-direction: row;
+  align-items: flex-end;
   justify-content: center;
+  gap: 36px;
+  width: 100%;
+  padding-top: 8px;
+  border-top: 1px dashed #e2e8f0;
 }
 
 .efisiensi-batang-item {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-}
-
-.efisiensi-batang-lingkaran {
-  width: 30px;
-  height: 80px;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  position: relative;
-  border-radius: 6px 6px 0 0;
-  overflow: hidden;
+  gap: 6px;
 }
 
 .efisiensi-batang-baris {
-  width: 100%;
-  border-radius: 6px 6px 0 0;
+  width: 38px;
+  border-radius: 8px 8px 2px 2px;
   transition: height 0.42s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -1980,17 +2012,15 @@ body {
 .efisiensi-batang-baris.bg-responsif { background-color: #2563eb; }
 
 .efisiensi-batang-nilai {
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 0.75rem;
+  font-weight: 700;
   color: #0f172a;
-  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .efisiensi-batang-nama {
-  font-size: 11px;
+  font-size: 0.72rem;
   color: #64748b;
-  font-weight: 500;
   white-space: nowrap;
 }
 
@@ -2003,6 +2033,7 @@ body {
   font-size: 12px;
   color: #475569;
   font-weight: 500;
+  gap: 16px;
 }
 
 /* Metrik Besar Throughput */
@@ -2069,6 +2100,27 @@ body {
   border-radius: 999px;
   transition: width 0.42s cubic-bezier(0.22, 1, 0.36, 1);
 }
+
+.trek-kapasitas {
+  display: block;
+  width: 100%;
+  height: 10px;
+  background-color: #e2e8f0;
+  border-radius: 999px;
+  overflow: hidden;
+  margin-top: 6px;
+}
+
+#isian-kapasitas-responsif,
+#isian-kapasitas-statis {
+  display: block !important;
+  height: 100% !important;
+  border-radius: 999px;
+  transition: width 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#isian-kapasitas-responsif { background-color: #2563eb; }
+#isian-kapasitas-statis { background-color: #94a3b8; }
 
 /* Ambulans Respons */
 .ambulans-utama {
