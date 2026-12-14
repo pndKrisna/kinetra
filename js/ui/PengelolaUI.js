@@ -948,6 +948,7 @@ export class PengelolaUI {
   #arahBelokPerLengan = {};
   #lastSnapshot = null;
   #rafSlider = new Map();
+  #rafAngka = new Map();
 
   constructor(opsi = {}) {
     this.opsi = {
@@ -1905,6 +1906,90 @@ export class PengelolaUI {
   }
 
   /**
+   * Meng-animate teks angka DOM menuju target menggunakan requestAnimationFrame.
+   * Simpan rAF ID per elemen dan nilai terakhir di `el.dataset.nilaiTerakhir`.
+   * Panggilan ulang sebelum selesai membatalkan rAF lama dan melanjutkan dari nilai tampil.
+   *
+   * @param {HTMLElement|null} el - Elemen DOM yang menampilkan angka.
+   * @param {number|null} nilaiTarget - Target numerik. null/NaN -> tampilkan '-' dan batalkan rAF.
+   * @param {Object} [opsi={}]
+   * @param {number} [opsi.durasiMs=400] - Durasi animasi.
+   * @param {number} [opsi.desimal=1] - Jumlah desimal.
+   * @param {string} [opsi.prefix=''] - Prefix ('+' / '-').
+   * @param {string} [opsi.suffix=''] - Suffix (' dtk' / '%' / ' unit').
+   * @param {Function} [opsi.formatFn] - Fungsi custom format(nilai, desimal) => string.
+   * @param {Function} [opsi.onSelesai] - Callback saat selesai.
+   * @returns {number|null} ID rAF atau null.
+   */
+  animasikanAngkaKe(el, nilaiTarget, { durasiMs = 400, desimal = 1, prefix = '', suffix = '', formatFn, onSelesai } = {}) {
+    if (!el) return null;
+
+    // Batalkan rAF aktif pada elemen ini
+    const idLama = this.#rafAngka.get(el);
+    if (idLama !== undefined) {
+      cancelAnimationFrame(idLama);
+      this.#rafAngka.delete(el);
+    }
+
+    // Target invalid -> tampilkan '-'
+    if (nilaiTarget === null || nilaiTarget === undefined || !Number.isFinite(Number(nilaiTarget))) {
+      el.textContent = '-';
+      delete el.dataset.nilaiTerakhir;
+      return null;
+    }
+
+    const target = Number(nilaiTarget);
+    const mulai = Number(el.dataset.nilaiTerakhir) ?? target;
+    const waktuMulai = performance.now();
+
+    const format = (v) => {
+      if (typeof formatFn === 'function') return formatFn(v, desimal);
+      let teks = this._formatAngka(v, desimal).replace('.', ',');
+      const negatif = v < 0;
+      const angkaSaja = teks.replace(/^-/, '');
+      return (prefix || (negatif ? '-' : '')) + angkaSaja + suffix;
+    };
+
+    const langkah = () => {
+      const sekarang = performance.now();
+      const t = Math.min(1, (sekarang - waktuMulai) / durasiMs);
+      const ease = 1 - Math.pow(1 - t, 3); // easeOutCubic
+      const nilai = mulai + (target - mulai) * ease;
+
+      el.textContent = format(nilai);
+      el.dataset.nilaiTerakhir = nilai.toString();
+
+      if (t < 1) {
+        const id = requestAnimationFrame(langkah);
+        this.#rafAngka.set(el, id);
+      } else {
+        el.textContent = format(target);
+        el.dataset.nilaiTerakhir = target.toString();
+        this.#rafAngka.delete(el);
+        if (typeof onSelesai === 'function') onSelesai();
+      }
+    };
+
+    const id = requestAnimationFrame(langkah);
+    this.#rafAngka.set(el, id);
+    return id;
+  }
+
+  /**
+   * Membatalkan animasi angka aktif pada elemen (jika ada).
+   *
+   * @param {HTMLElement} el
+   */
+  batalkanAnimasiAngka(el) {
+    if (!el) return;
+    const id = this.#rafAngka.get(el);
+    if (id !== undefined) {
+      cancelAnimationFrame(id);
+      this.#rafAngka.delete(el);
+    }
+  }
+
+  /**
    * Menulis teks angka pada elemen label slider dengan menghormati atribut opsional `data-satuan`.
    *
    * @param {HTMLElement|null} labelEl
@@ -2818,9 +2903,9 @@ export class PengelolaUI {
       elSubJudul.textContent = `Mode ${sesi.mode === 'RESPONSIF' ? 'Responsif' : 'Statis'} • Durasi ${this._formatDurasi(sesi.durasi)} • ${sesi.throughput} Kendaraan Lewat`;
     }
     if (elDurasi) elDurasi.textContent = this._formatDurasi(sesi.durasi);
-    if (elAwat) elAwat.textContent = `${this._formatAngka(sesi.awt, 2)} dtk`;
-    if (elThroughput) elThroughput.textContent = `${this._formatAngka(sesi.throughput, 1)}`;
-    if (elAmbulans) elAmbulans.textContent = `${sesi.ambulans} unit`;
+    if (elAwat) this.animasikanAngkaKe(elAwat, sesi.awt, { desimal: 2, suffix: ' dtk' });
+    if (elThroughput) this.animasikanAngkaKe(elThroughput, sesi.throughput, { desimal: 1 });
+    if (elAmbulans) this.animasikanAngkaKe(elAmbulans, sesi.ambulans, { desimal: 0, suffix: ' unit' });
     if (elAwatBadge) elAwatBadge.textContent = `AWT ${this._formatAngka(sesi.awt, 2)} dtk`;
 
     if (elBtnHapus) {
@@ -3035,7 +3120,7 @@ export class PengelolaUI {
     // Kartu Kiri Tinggi — Ringkasan Efisiensi Adaptif
     const elJumlahSesi = document.getElementById('eval-jumlah-sesi');
     if (elJumlahSesi) {
-      elJumlahSesi.textContent = `${daftar.length} Sesi Terkalibrasi`;
+      this.animasikanAngkaKe(elJumlahSesi, daftar.length, { desimal: 0, suffix: ' Sesi Terkalibrasi' });
     }
 
     const elPersen = document.getElementById('eval-selisih-persen');
@@ -3052,31 +3137,36 @@ export class PengelolaUI {
       const efisiensi = ((awtStatis - awtResponsif) / awtStatis) * 100;
       const efisiensiClamp = Math.max(0, Math.min(100, efisiensi));
       const lebihCepat = efisiensi > 0;
+      const absEfisiensi = Math.abs(efisiensi);
 
       if (elPersen) {
-        elPersen.textContent = lebihCepat ? `-${this._formatAngka(efisiensi, 1)}%` : `+${this._formatAngka(Math.abs(efisiensi), 1)}%`;
+        this.animasikanAngkaKe(elPersen, absEfisiensi, {
+          desimal: 1,
+          prefix: lebihCepat ? '-' : '+',
+          suffix: '%',
+        });
         elPersen.className = `efisiensi-nilai ${lebihCepat ? 'efisiensi-cepat' : ''}`;
       }
       if (elKeterangan) {
         elKeterangan.textContent = lebihCepat
-          ? `Responsif lebih cepat ${this._formatAngka(Math.abs(efisiensi), 1)}% dibanding Statis.`
-          : `Statis lebih cepat ${this._formatAngka(Math.abs(efisiensi), 1)}% dibanding Responsif.`;
+          ? `Responsif lebih cepat ${this._formatAngka(absEfisiensi, 1)}% dibanding Statis.`
+          : `Statis lebih cepat ${this._formatAngka(absEfisiensi, 1)}% dibanding Responsif.`;
       }
       if (elPenghematan) {
         const detik = Math.max(0, awtStatis - awtResponsif);
-        elPenghematan.textContent = `${this._formatAngka(detik, 2)} detik / lintasan`;
+        this.animasikanAngkaKe(elPenghematan, detik, { desimal: 2, suffix: ' detik / lintasan' });
       }
       if (elNilaiTengah) {
-        elNilaiTengah.textContent = `${this._formatAngka(Math.abs(efisiensi), 1)}%`;
+        this.animasikanAngkaKe(elNilaiTengah, absEfisiensi, { desimal: 1, suffix: '%' });
       }
       if (elGauge) {
         elGauge.style.strokeDashoffset = 314 - (efisiensiClamp / 100) * 314;
       }
 
       const maxAwt = Math.max(awtStatis, awtResponsif || 0);
-      if (elNilaiStatis) elNilaiStatis.textContent = this._formatAngka(awtStatis, 2);
+      if (elNilaiStatis) this.animasikanAngkaKe(elNilaiStatis, awtStatis, { desimal: 2, suffix: ' dtk' });
       if (elBarStatis) elBarStatis.style.height = `${(awtStatis / maxAwt) * 100}%`;
-      if (elNilaiResponsif) elNilaiResponsif.textContent = this._formatAngka(awtResponsif, 2);
+      if (elNilaiResponsif) this.animasikanAngkaKe(elNilaiResponsif, awtResponsif, { desimal: 2 });
       if (elBarResponsif) elBarResponsif.style.height = `${(awtResponsif / maxAwt) * 100}%`;
     } else {
       if (elPersen) {
@@ -3104,10 +3194,10 @@ export class PengelolaUI {
     const elValThrStat = document.getElementById('eval-throughput-statis');
     const elBarThrStat = document.getElementById('eval-progres-statis');
 
-    if (elNilaiThrResp) elNilaiThrResp.textContent = thrResponsif > 0 ? this._formatAngka(thrResponsif, 1) : '-';
-    if (elNilaiThrStat) elNilaiThrStat.textContent = thrStatis > 0 ? this._formatAngka(thrStatis, 1) : '-';
-    if (elValThrResp) elValThrResp.textContent = thrResponsif > 0 ? `${this._formatAngka(thrResponsif, 1)} kend/sesi` : '-';
-    if (elValThrStat) elValThrStat.textContent = thrStatis > 0 ? `${this._formatAngka(thrStatis, 1)} kend/sesi` : '-';
+    if (elNilaiThrResp) this.animasikanAngkaKe(elNilaiThrResp, thrResponsif > 0 ? thrResponsif : null, { desimal: 1 });
+    if (elNilaiThrStat) this.animasikanAngkaKe(elNilaiThrStat, thrStatis > 0 ? thrStatis : null, { desimal: 1 });
+    if (elValThrResp) this.animasikanAngkaKe(elValThrResp, thrResponsif > 0 ? thrResponsif : null, { desimal: 1, suffix: ' kend/sesi' });
+    if (elValThrStat) this.animasikanAngkaKe(elValThrStat, thrStatis > 0 ? thrStatis : null, { desimal: 1, suffix: ' kend/sesi' });
 
     const maxThr = Math.max(thrStatis, thrResponsif);
     if (elBarThrResp) elBarThrResp.style.width = maxThr > 0 ? `${(thrResponsif / maxThr) * 100}%` : '0%';
@@ -3116,7 +3206,7 @@ export class PengelolaUI {
     if (elDeltaThr) {
       if (thrStatis > 0 && thrResponsif > 0) {
         const delta = ((thrResponsif - thrStatis) / thrStatis) * 100;
-        elDeltaThr.textContent = delta >= 0 ? `+${this._formatAngka(delta, 1)}%` : `${this._formatAngka(delta, 1)}%`;
+        this.animasikanAngkaKe(elDeltaThr, delta, { desimal: 1, prefix: delta >= 0 ? '+' : '', suffix: '%' });
       } else {
         elDeltaThr.textContent = '-';
       }
@@ -3129,15 +3219,15 @@ export class PengelolaUI {
     const elTundaStat = document.getElementById('eval-tunda-statis');
     const elTundaResp = document.getElementById('eval-tunda-responsif');
 
-    if (elNilaiResResp) elNilaiResResp.textContent = resResponsif !== null ? this._formatAngka(resResponsif, 2) : '-';
-    if (elNilaiResStat) elNilaiResStat.textContent = resStatis !== null ? this._formatAngka(resStatis, 2) : '-';
-    if (elTundaStat) elTundaStat.textContent = resStatis !== null ? this._formatAngka(resStatis, 2) : '-';
-    if (elTundaResp) elTundaResp.textContent = resResponsif !== null ? this._formatAngka(resResponsif, 2) : '-';
+    if (elNilaiResResp) this.animasikanAngkaKe(elNilaiResResp, resResponsif !== null ? resResponsif : null, { desimal: 2 });
+    if (elNilaiResStat) this.animasikanAngkaKe(elNilaiResStat, resStatis !== null ? resStatis : null, { desimal: 2 });
+    if (elTundaStat) this.animasikanAngkaKe(elTundaStat, resStatis !== null ? resStatis : null, { desimal: 2 });
+    if (elTundaResp) this.animasikanAngkaKe(elTundaResp, resResponsif !== null ? resResponsif : null, { desimal: 2 });
 
     if (elDeltaRes) {
       if (resStatis !== null && resResponsif !== null) {
         const delta = ((resStatis - resResponsif) / resStatis) * 100;
-        elDeltaRes.textContent = delta >= 0 ? `+${this._formatAngka(delta, 1)}%` : `${this._formatAngka(delta, 1)}%`;
+        this.animasikanAngkaKe(elDeltaRes, delta, { desimal: 1, prefix: delta >= 0 ? '+' : '', suffix: '%' });
       } else {
         elDeltaRes.textContent = '-';
       }
@@ -3196,30 +3286,39 @@ export class PengelolaUI {
       0
     );
 
-    wadah.innerHTML = dataPerSkenario
-      .map((d) => {
-        const hStatis = d.n > 0 && d.awtStatis !== null ? Math.max(6, (d.awtStatis / maxAwt) * 120) : 2;
-        const hResponsif = d.n > 0 && d.awtResponsif !== null ? Math.max(6, (d.awtResponsif / maxAwt) * 120) : 2;
-        const vStatis = d.awtStatis !== null ? `${this._formatAngka(d.awtStatis, 1)}` : '-';
-        const vResponsif = d.awtResponsif !== null ? `${this._formatAngka(d.awtResponsif, 1)}` : '-';
+    // Pertahankan elemen DOM kolom agar animasi height/opacity bisa berjalan
+    // saat ganti tab filter (tidak di-reset innerHTML secara paksa).
+    wadah.innerHTML = '';
+    for (const d of dataPerSkenario) {
+      const kolom = document.createElement('div');
+      kolom.className = 'grafik-kolom-skenario';
 
-        return `
-          <div class="grafik-kolom-skenario">
-            <div class="grafik-batang-wrapper">
-              <div class="grafik-subkolom">
-                <span class="grafik-nilai grafik-nilai-statis">${vStatis}</span>
-                <div class="grafik-batang bg-statis" style="height: ${hStatis}px" title="Statis: ${vStatis} dtk"></div>
-              </div>
-              <div class="grafik-subkolom">
-                <span class="grafik-nilai grafik-nilai-responsif">${vResponsif}</span>
-                <div class="grafik-batang bg-responsif" style="height: ${hResponsif}px" title="Responsif: ${vResponsif} dtk"></div>
-              </div>
-            </div>
-            <span class="grafik-label-skenario">${d.label}</span>
+      const hStatis = d.n > 0 && d.awtStatis !== null ? Math.max(6, (d.awtStatis / maxAwt) * 120) : 2;
+      const hResponsif = d.n > 0 && d.awtResponsif !== null ? Math.max(6, (d.awtResponsif / maxAwt) * 120) : 2;
+      const vStatis = d.awtStatis !== null ? `${this._formatAngka(d.awtStatis, 1)}` : '-';
+      const vResponsif = d.awtResponsif !== null ? `${this._formatAngka(d.awtResponsif, 1)}` : '-';
+
+      kolom.innerHTML = `
+        <div class="grafik-batang-wrapper">
+          <div class="grafik-subkolom">
+            <span class="grafik-nilai grafik-nilai-statis">${vStatis}</span>
+            <div class="grafik-batang bg-statis" style="height: ${hStatis}px" title="Statis: ${vStatis} dtk"></div>
           </div>
-        `;
-      })
-      .join('');
+          <div class="grafik-subkolom">
+            <span class="grafik-nilai grafik-nilai-responsif">${vResponsif}</span>
+            <div class="grafik-batang bg-responsif" style="height: ${hResponsif}px" title="Responsif: ${vResponsif} dtk"></div>
+          </div>
+        </div>
+        <span class="grafik-label-skenario">${d.label}</span>
+      `;
+      wadah.appendChild(kolom);
+
+      // Animate angka di atas tiap batang
+      const elStatis = kolom.querySelector('.grafik-nilai-statis');
+      const elResponsif = kolom.querySelector('.grafik-nilai-responsif');
+      if (elStatis) this.animasikanAngkaKe(elStatis, d.awtStatis !== null ? d.awtStatis : null, { desimal: 1 });
+      if (elResponsif) this.animasikanAngkaKe(elResponsif, d.awtResponsif !== null ? d.awtResponsif : null, { desimal: 1 });
+    }
   }
 
   /**
