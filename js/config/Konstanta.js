@@ -294,6 +294,222 @@ export const SKENARIO_KAMPUS = beku({
       },
     },
   },
+  KULIAH_NORMAL: {
+    id: 'KULIAH_NORMAL',
+    nama: 'Hari Kuliah Normal',
+    deskripsi: 'Arus rutin harian Jl. Udayana dengan dominasi motor mahasiswa dari Plaza Undiksha dan Gerbang Rektorat.',
+    arusPerJalur: {
+      BARAT: {
+        spawnRate: 0.35,
+        distribusiKendaraan: { MOTOR: 65, MOBIL: 30, TRUK: 5 },
+        distribusiArah: { LURUS: 70, BELOK_KIRI: 15, BELOK_KANAN: 15 },
+      },
+      TIMUR: {
+        spawnRate: 0.35,
+        distribusiKendaraan: { MOTOR: 65, MOBIL: 30, TRUK: 5 },
+        distribusiArah: { LURUS: 70, BELOK_KIRI: 15, BELOK_KANAN: 15 },
+      },
+      UTARA: {
+        spawnRate: 0.15,
+        distribusiKendaraan: { MOTOR: 75, MOBIL: 22, TRUK: 3 },
+        distribusiArah: { LURUS: 30, BELOK_KIRI: 35, BELOK_KANAN: 35 },
+      },
+      SELATAN: {
+        spawnRate: 0.10,
+        distribusiKendaraan: { MOTOR: 70, MOBIL: 25, TRUK: 5 },
+        distribusiArah: { LURUS: 30, BELOK_KIRI: 35, BELOK_KANAN: 35 },
+      },
+    },
+  },
+  WISUDA_DATANG: {
+    id: 'WISUDA_DATANG',
+    nama: 'Kedatangan Wisuda (Pagi)',
+    deskripsi: 'Lonjakan mobil keluarga dan tamu dari arah Jl. Udayana menuju Gerbang Rektorat dan Plaza Undiksha pada pagi hari.',
+    arusPerJalur: {
+      BARAT: {
+        spawnRate: 0.45,
+        distribusiKendaraan: { MOTOR: 40, MOBIL: 55, TRUK: 5 },
+        distribusiArah: { LURUS: 35, BELOK_KIRI: 45, BELOK_KANAN: 20 },
+      },
+      TIMUR: {
+        spawnRate: 0.45,
+        distribusiKendaraan: { MOTOR: 40, MOBIL: 55, TRUK: 5 },
+        distribusiArah: { LURUS: 35, BELOK_KIRI: 20, BELOK_KANAN: 45 },
+      },
+      UTARA: {
+        spawnRate: 0.10,
+        distribusiKendaraan: { MOTOR: 60, MOBIL: 35, TRUK: 5 },
+        distribusiArah: { LURUS: 40, BELOK_KIRI: 30, BELOK_KANAN: 30 },
+      },
+      SELATAN: {
+        spawnRate: 0.15,
+        distribusiKendaraan: { MOTOR: 55, MOBIL: 40, TRUK: 5 },
+        distribusiArah: { LURUS: 40, BELOK_KIRI: 30, BELOK_KANAN: 30 },
+      },
+    },
+  },
+  WISUDA_BUBAR: {
+    id: 'WISUDA_BUBAR',
+    nama: 'Bubaran Wisuda (Siang)',
+    deskripsi: 'Arus keluar padat didominasi mobil dari lajur tunggal Gerbang Rektorat menuju Jl. Udayana usai upacara wisuda.',
+    arusPerJalur: {
+      BARAT: {
+        spawnRate: 0.25,
+        distribusiKendaraan: { MOTOR: 45, MOBIL: 50, TRUK: 5 },
+        distribusiArah: { LURUS: 70, BELOK_KIRI: 15, BELOK_KANAN: 15 },
+      },
+      TIMUR: {
+        spawnRate: 0.25,
+        distribusiKendaraan: { MOTOR: 45, MOBIL: 50, TRUK: 5 },
+        distribusiArah: { LURUS: 70, BELOK_KIRI: 15, BELOK_KANAN: 15 },
+      },
+      UTARA: {
+        spawnRate: 0.55,
+        distribusiKendaraan: { MOTOR: 45, MOBIL: 50, TRUK: 5 },
+        distribusiArah: { LURUS: 20, BELOK_KIRI: 40, BELOK_KANAN: 40 },
+      },
+      SELATAN: {
+        spawnRate: 0.45,
+        distribusiKendaraan: { MOTOR: 45, MOBIL: 50, TRUK: 5 },
+        distribusiArah: { LURUS: 20, BELOK_KIRI: 40, BELOK_KANAN: 40 },
+      },
+    },
+  },
+  PKKMB_DATANG: {
+    id: 'PKKMB_DATANG',
+    nama: 'Kedatangan PKKMB (Pagi)',
+    deskripsi: 'Gelombang tinggi sepeda motor mahasiswa baru memadati Jl. Udayana dan akses masuk Plaza Undiksha serta Rektorat.',
+    arusPerJalur: {
+      BARAT: {
+        spawnRate: 0.50,
+        distribusiKendaraan: { MOTOR: 80, MOBIL: 17, TRUK: 3 },
+        distribusiArah: { LURUS: 35, BELOK_KIRI: 45, BELOK_KANAN: 20 },
+      },
+      TIMUR: {
+        spawnRate: 0.50,
+        distribusiKendaraan: { MOTOR: 80, MOBIL: 17, TRUK: 3 },
+        distribusiArah: { LURUS: 35, BELOK_KIRI: 20, BELOK_KANAN: 45 },
+      },
+      UTARA: {
+        spawnRate: 0.10,
+        distribusiKendaraan: { MOTOR: 80, MOBIL: 18, TRUK: 2 },
+        distribusiArah: { LURUS: 40, BELOK_KIRI: 30, BELOK_KANAN: 30 },
+      },
+      SELATAN: {
+        spawnRate: 0.10,
+        distribusiKendaraan: { MOTOR: 80, MOBIL: 18, TRUK: 2 },
+        distribusiArah: { LURUS: 40, BELOK_KIRI: 30, BELOK_KANAN: 30 },
+      },
+    },
+  },
+  PKKMB_BUBAR: {
+    id: 'PKKMB_BUBAR',
+    nama: 'Bubaran PKKMB (Sore)',
+    deskripsi: 'Arus pulang mahasiswa baru menuju Jl. Udayana usai serangkaian kegiatan PKKMB.',
+    arusPerJalur: {
+      BARAT: {
+        spawnRate: 0.25,
+        distribusiKendaraan: { MOTOR: 75, MOBIL: 22, TRUK: 3 },
+        distribusiArah: { LURUS: 70, BELOK_KIRI: 15, BELOK_KANAN: 15 },
+      },
+      TIMUR: {
+        spawnRate: 0.25,
+        distribusiKendaraan: { MOTOR: 75, MOBIL: 22, TRUK: 3 },
+        distribusiArah: { LURUS: 70, BELOK_KIRI: 15, BELOK_KANAN: 15 },
+      },
+      UTARA: {
+        spawnRate: 0.60,
+        distribusiKendaraan: { MOTOR: 82, MOBIL: 16, TRUK: 2 },
+        distribusiArah: { LURUS: 20, BELOK_KIRI: 40, BELOK_KANAN: 40 },
+      },
+      SELATAN: {
+        spawnRate: 0.40,
+        distribusiKendaraan: { MOTOR: 80, MOBIL: 18, TRUK: 2 },
+        distribusiArah: { LURUS: 20, BELOK_KIRI: 40, BELOK_KANAN: 40 },
+      },
+    },
+  },
+  GDEMANIK_DATANG: {
+    id: 'GDEMANIK_DATANG',
+    nama: 'Kedatangan Event Gde Manik / GOR',
+    deskripsi: 'Aktivitas acara besar di Gedung Kesenian Gde Manik dengan arus masuk-keluar padat dan kendaraan logistik/bus rombongan.',
+    arusPerJalur: {
+      BARAT: {
+        spawnRate: 0.45,
+        distribusiKendaraan: { MOTOR: 60, MOBIL: 35, TRUK: 5 },
+        distribusiArah: { LURUS: 45, BELOK_KIRI: 15, BELOK_KANAN: 40 },
+      },
+      TIMUR: {
+        spawnRate: 0.45,
+        distribusiKendaraan: { MOTOR: 60, MOBIL: 35, TRUK: 5 },
+        distribusiArah: { LURUS: 45, BELOK_KIRI: 40, BELOK_KANAN: 15 },
+      },
+      UTARA: {
+        spawnRate: 0.15,
+        distribusiKendaraan: { MOTOR: 65, MOBIL: 30, TRUK: 5 },
+        distribusiArah: { LURUS: 60, BELOK_KIRI: 20, BELOK_KANAN: 20 },
+      },
+      SELATAN: {
+        spawnRate: 0.15,
+        distribusiKendaraan: { MOTOR: 65, MOBIL: 30, TRUK: 5 },
+        distribusiArah: { LURUS: 30, BELOK_KIRI: 35, BELOK_KANAN: 35 },
+      },
+    },
+  },
+  GDEMANIK_BUBAR: {
+    id: 'GDEMANIK_BUBAR',
+    nama: 'Bubaran Event Gde Manik / GOR',
+    deskripsi: 'Arus keluar acara besar menuju Jl. Udayana dengan kendaraan logistik dan rombongan bus.',
+    arusPerJalur: {
+      BARAT: {
+        spawnRate: 0.25,
+        distribusiKendaraan: { MOTOR: 60, MOBIL: 35, TRUK: 5 },
+        distribusiArah: { LURUS: 70, BELOK_KIRI: 15, BELOK_KANAN: 15 },
+      },
+      TIMUR: {
+        spawnRate: 0.25,
+        distribusiKendaraan: { MOTOR: 60, MOBIL: 35, TRUK: 5 },
+        distribusiArah: { LURUS: 70, BELOK_KIRI: 15, BELOK_KANAN: 15 },
+      },
+      UTARA: {
+        spawnRate: 0.15,
+        distribusiKendaraan: { MOTOR: 65, MOBIL: 30, TRUK: 5 },
+        distribusiArah: { LURUS: 30, BELOK_KIRI: 35, BELOK_KANAN: 35 },
+      },
+      SELATAN: {
+        spawnRate: 0.65,
+        distribusiKendaraan: { MOTOR: 65, MOBIL: 30, TRUK: 5 },
+        distribusiArah: { LURUS: 20, BELOK_KIRI: 40, BELOK_KANAN: 40 },
+      },
+    },
+  },
+  PEMBANGUNAN_MALAM: {
+    id: 'PEMBANGUNAN_MALAM',
+    nama: 'Pembangunan Proyek Kampus (Malam)',
+    deskripsi: 'Arus ringan malam hari didominasi kendaraan logistik dan konstruksi menuju lokasi proyek kampus.',
+    arusPerJalur: {
+      BARAT: {
+        spawnRate: 0.10,
+        distribusiKendaraan: { MOTOR: 35, MOBIL: 30, TRUK: 35 },
+        distribusiArah: { LURUS: 60, BELOK_KIRI: 20, BELOK_KANAN: 20 },
+      },
+      TIMUR: {
+        spawnRate: 0.10,
+        distribusiKendaraan: { MOTOR: 35, MOBIL: 30, TRUK: 35 },
+        distribusiArah: { LURUS: 60, BELOK_KIRI: 20, BELOK_KANAN: 20 },
+      },
+      UTARA: {
+        spawnRate: 0.05,
+        distribusiKendaraan: { MOTOR: 40, MOBIL: 30, TRUK: 30 },
+        distribusiArah: { LURUS: 40, BELOK_KIRI: 30, BELOK_KANAN: 30 },
+      },
+      SELATAN: {
+        spawnRate: 0.05,
+        distribusiKendaraan: { MOTOR: 40, MOBIL: 30, TRUK: 30 },
+        distribusiArah: { LURUS: 40, BELOK_KIRI: 30, BELOK_KANAN: 30 },
+      },
+    },
+  },
 });
 
 export const BATAS_KUSTOM_LANJUTAN = beku({

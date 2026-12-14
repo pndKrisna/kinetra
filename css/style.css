@@ -150,13 +150,29 @@ html {
 body {
   width: 100vw;
   min-height: 100vh;
-  height: 100vh;
-  overflow: hidden;
+  height: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
   font-family: var(--ts-font-sans);
   font-size: 14px;
   line-height: 1.5;
   color: var(--ts-text-primary);
   background-color: var(--ts-bg-halaman);
+}
+
+#viewport-simulasi {
+  position: relative;
+  width: 100%;
+  height: 100vh;
+  overflow: hidden;
+}
+
+#viewport-simulasi #kanvas-simulasi {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
 #viewport-simulasi .dispatser-dock {
@@ -269,12 +285,12 @@ body {
   right: var(--ts-edge-x);
   z-index: 35;
 
-  width: var(--ts-sidebar-width);
-  max-height: calc(100vh - 235px);
+  width: 316px;
+  height: auto !important;
+  max-height: none !important;
   display: flex;
   flex-direction: column;
-  overflow-y: auto;
-  overflow-x: hidden;
+  overflow: visible !important;
   scrollbar-width: thin;
   scrollbar-color: var(--ts-border-strong) transparent;
 
@@ -308,6 +324,129 @@ body {
   border-radius: var(--ts-radius-pill);
 }
 
+/* Header baris Skenario dengan tombol Mode Lanjutan di sisi kanan */
+.skenario-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Spasi vertikal antar kelompok kontrol di sidebar utama */
+#sidebar-kendali .grup-kontrol {
+  gap: 6px;
+}
+
+#sidebar-kendali .label-kontrol {
+  font-size: 12px;
+  gap: 6px;
+}
+
+#sidebar-kendali .grup-kontrol.skenario-grup {
+  gap: 6px;
+  margin-bottom: 0;
+}
+
+#sidebar-kendali .input-pilih {
+  min-height: 34px;
+  padding: 6px 30px 6px 10px;
+  font-size: 12px;
+}
+
+#sidebar-kendali .tombol-toggle-lanjutan {
+  min-height: 34px;
+  padding: 5px 10px;
+  font-size: 12px;
+}
+
+#sidebar-kendali .grup-kontrol:has(.input-slider) {
+  margin-bottom: -3px;
+  gap: 2px;
+}
+
+#sidebar-kendali .input-slider {
+  margin: 0;
+  height: 6px;
+}
+
+#sidebar-kendali .nilai-slider {
+  padding: 1px 6px;
+  font-size: 11px;
+}
+
+#sidebar-kendali .segmented-btn {
+  min-height: 34px;
+  padding: 6px 8px;
+  font-size: 12px;
+}
+
+#sidebar-kendali #grup-fase .label-kontrol {
+  font-size: 12px;
+  margin-left: 0;
+  padding-left: 0;
+}
+
+#sidebar-kendali #grup-fase .segmented-control {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+#sidebar-kendali #grup-fase .segmented-btn {
+  min-height: 32px;
+  padding: 5px 7px;
+  font-size: 11.5px;
+}
+
+#sidebar-kendali .input-pilih,
+#sidebar-kendali .segmented-control,
+#sidebar-kendali .tombol-toggle-lanjutan {
+  min-height: 34px;
+}
+
+/* Animasi grid-morph seksi Fase: 0fr (tersembunyi) <-> 1fr (terlihat) */
+#grup-fase {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  margin: 0 !important;
+  padding: 0 !important;
+  min-height: 0 !important;
+  pointer-events: none;
+  transition:
+    grid-template-rows 0.28s var(--ts-ease),
+    opacity 0.2s ease,
+    margin-top 0.28s var(--ts-ease);
+}
+
+#grup-fase.aktif {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  margin-top: 8px !important;
+  margin-bottom: 0 !important;
+  pointer-events: auto;
+}
+
+#grup-fase .grup-fase-inner {
+  overflow: hidden;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  transform: translateY(-4px);
+  transition: transform 0.28s var(--ts-ease);
+}
+
+#grup-fase.aktif .grup-fase-inner {
+  transform: translateY(0);
+}
+
+#sidebar-kendali .tombol-aksi {
+  min-height: 34px;
+  padding: 7px 12px;
+  font-size: 12px;
+}
+
 /* Status tertutup: menguncup rapi ke pojok kanan atas tanpa mendistorsi teks */
 #sidebar-kendali.is-tertutup,
 #sidebar-kendali.is-collapsed,
@@ -325,6 +464,114 @@ body {
     opacity 380ms var(--ts-ease),
     transform 380ms var(--ts-ease),
     visibility 0s linear 380ms;
+}
+
+/* Tombol toggle panel Mode Lanjutan */
+.tombol-toggle-lanjutan {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: var(--ts-radius-md);
+  border: 1px solid var(--ts-border);
+  background-color: var(--ts-surface-card);
+  color: var(--ts-text-primary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.tombol-toggle-lanjutan:hover:not(:disabled) {
+  background-color: var(--ts-surface-subtle);
+  border-color: var(--ts-border-strong);
+}
+
+.tombol-toggle-lanjutan:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.tombol-tutup-lanjutan {
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: var(--ts-radius-sm);
+  background-color: transparent;
+  color: var(--ts-text-secondary);
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.tombol-tutup-lanjutan:hover {
+  background-color: var(--ts-surface-muted);
+  color: var(--ts-text-primary);
+}
+
+.tombol-tutup-lanjutan svg {
+  width: 17px;
+  height: 17px;
+}
+
+/* Panel Mode Lanjutan — melayang di sebelah kiri panel utama, hidden by default */
+#panel-lanjutan,
+.panel-lanjutan {
+  position: absolute;
+  top: var(--ts-edge-top);
+  right: calc(var(--ts-edge-x) + 316px + 6px);
+  width: 300px;
+  max-height: calc(100vh - 235px);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ts-border-strong) transparent;
+
+  background-color: var(--ts-surface-panel);
+  border: 1px solid var(--ts-border-panel);
+  border-radius: var(--ts-radius-panel);
+  box-shadow: var(--ts-shadow-md);
+  z-index: 35;
+  clip-path: inset(0 0 0 0 round 20px);
+  opacity: 1;
+  transform: translateY(0);
+  visibility: visible;
+  pointer-events: auto;
+  will-change: clip-path, opacity, transform;
+  transition:
+    clip-path 380ms var(--ts-ease),
+    opacity 380ms var(--ts-ease),
+    transform 380ms var(--ts-ease),
+    visibility 0s linear 0s;
+}
+
+#panel-lanjutan[hidden],
+.panel-lanjutan[hidden] {
+  display: none !important;
+}
+
+/* Baris slider untuk komponensi & arah (panel lanjutan) */
+.baris-slider {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 7px;
+}
+
+.label-slider {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ts-text-secondary);
+  line-height: 1.3;
 }
 
 .sidebar-header {
@@ -390,12 +637,11 @@ body {
 .sidebar-isi {
   display: flex;
   flex-direction: column;
-  gap: 9px;
-  padding: 11px 15px 13px;
+  gap: 10px;
+  padding: 12px 14px;
   flex: 1 1 auto;
   min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
+  overflow: visible;
   scrollbar-width: thin;
   scrollbar-color: var(--ts-border-strong) transparent;
 }
@@ -464,6 +710,22 @@ body {
 .segmented-control.tiga-kolom {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 2px;
+}
+
+.segmented-control.empat-kolom {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.segmented-control.empat-kolom .segmented-pill {
+  width: calc(25% - 4px);
+}
+
+#panel-lanjutan .segmented-control.empat-kolom .segmented-btn {
+  padding: 6px 4px;
+  font-size: 12px;
+  white-space: nowrap;
+  text-align: center;
 }
 
 /* Latar geser aktif mengisi penuh 1 slot opsi */
@@ -1557,11 +1819,6 @@ body {
     --ts-edge-bottom: 14px;
   }
 
-  #sidebar-kendali,
-  .sidebar-kendali {
-    max-height: calc(100vh - 235px);
-  }
-
   #kartu-statistik,
   .kartu-statistik {
     bottom: 14px;
@@ -1616,11 +1873,6 @@ body {
   :root {
     --ts-edge-top: 12px;
     --ts-edge-bottom: 12px;
-  }
-
-  #sidebar-kendali,
-  .sidebar-kendali {
-    max-height: calc(100vh - 215px);
   }
 
   .sidebar-header {

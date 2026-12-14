@@ -8,8 +8,11 @@ docs/
 .vscode/
 .idea/
 
-# File uji coba kalibrasi sementara & cadangan
+# File uji coba kalibrasi sementara, skrip tes & output log
 test-*.html
+test_*.mjs
+*.txt
+*.prd
 *.bak
 *.tmp
 *.orig
@@ -20,15 +23,9 @@ test-*.html
 *.log
 api/config.local.php
 
-# File bawaan sistem operasi (Windows & macOS)
+# File bawaan sistem operasi & perangkat reserved Windows
 Thumbs.db
 ehthumbs.db
 Desktop.ini
 .DS_Store
-
-kode-v1-lengkap.txt
-
-# File dokumentasi dan spesifikasi yang tidak perlu dikomit ke publik
-*.txt
-*.prd
-
+NUL

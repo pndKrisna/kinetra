@@ -26,8 +26,19 @@ document.addEventListener('DOMContentLoaded', () => {
     onModeChange(mode) {
       engine.setPengendali(mode);
     },
-    onSpawnRateChange({ us, tb, preset }) {
-      engine.setSpawnRate({ us, tb });
+    onSpawnRateChange({ utara, timur, selatan, barat, preset, jalur, distribusiKendaraan, distribusiArah }) {
+      engine.setSpawnRate({ utara, timur, selatan, barat });
+      const targetJalur = jalur ? [jalur] : ['UTARA', 'TIMUR', 'SELATAN', 'BARAT'];
+      if (distribusiKendaraan) {
+        targetJalur.forEach((j) => {
+          engine.aturParameterJalur(j, { distribusiKendaraan });
+        });
+      }
+      if (distribusiArah) {
+        targetJalur.forEach((j) => {
+          engine.aturParameterJalur(j, { distribusiArah });
+        });
+      }
       engine.setPresetKepadatan(preset);
     },
     onSpeedChange(kecepatan) {

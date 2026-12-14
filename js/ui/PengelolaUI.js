@@ -673,18 +673,248 @@ export class DispatserDarurat {
  */
 export class PengelolaUI {
   static PRESET_KEPADATAN = Object.freeze({
-    SEPI: Object.freeze({ us: 0.15, tb: 0.15 }),
-    NORMAL: Object.freeze({ us: 0.35, tb: 0.35 }),
-    PADAT_ASIMETRIS: Object.freeze({ us: 0.65, tb: 0.15 }),
+    KULIAH_NORMAL: Object.freeze({
+      us: 0.35,
+      tb: 0.35,
+      arusPerJalur: {
+        UTARA: Object.freeze({
+          spawnRate: 0.15,
+          distribusiKendaraan: Object.freeze({ MOTOR: 75, MOBIL: 22, TRUK: 3 }),
+          distribusiArah: Object.freeze({ LURUS: 30, BELOK_KIRI: 35, BELOK_KANAN: 35 }),
+        }),
+        TIMUR: Object.freeze({
+          spawnRate: 0.35,
+          distribusiKendaraan: Object.freeze({ MOTOR: 65, MOBIL: 30, TRUK: 5 }),
+          distribusiArah: Object.freeze({ LURUS: 70, BELOK_KIRI: 15, BELOK_KANAN: 15 }),
+        }),
+        SELATAN: Object.freeze({
+          spawnRate: 0.10,
+          distribusiKendaraan: Object.freeze({ MOTOR: 70, MOBIL: 25, TRUK: 5 }),
+          distribusiArah: Object.freeze({ LURUS: 30, BELOK_KIRI: 35, BELOK_KANAN: 35 }),
+        }),
+        BARAT: Object.freeze({
+          spawnRate: 0.35,
+          distribusiKendaraan: Object.freeze({ MOTOR: 65, MOBIL: 30, TRUK: 5 }),
+          distribusiArah: Object.freeze({ LURUS: 70, BELOK_KIRI: 15, BELOK_KANAN: 15 }),
+        }),
+      },
+    }),
+    WISUDA_DATANG: Object.freeze({
+      us: 0.45,
+      tb: 0.45,
+      arusPerJalur: {
+        UTARA: Object.freeze({
+          spawnRate: 0.10,
+          distribusiKendaraan: Object.freeze({ MOTOR: 60, MOBIL: 35, TRUK: 5 }),
+          distribusiArah: Object.freeze({ LURUS: 40, BELOK_KIRI: 30, BELOK_KANAN: 30 }),
+        }),
+        TIMUR: Object.freeze({
+          spawnRate: 0.45,
+          distribusiKendaraan: Object.freeze({ MOTOR: 40, MOBIL: 55, TRUK: 5 }),
+          distribusiArah: Object.freeze({ LURUS: 35, BELOK_KIRI: 20, BELOK_KANAN: 45 }),
+        }),
+        SELATAN: Object.freeze({
+          spawnRate: 0.15,
+          distribusiKendaraan: Object.freeze({ MOTOR: 55, MOBIL: 40, TRUK: 5 }),
+          distribusiArah: Object.freeze({ LURUS: 40, BELOK_KIRI: 30, BELOK_KANAN: 30 }),
+        }),
+        BARAT: Object.freeze({
+          spawnRate: 0.45,
+          distribusiKendaraan: Object.freeze({ MOTOR: 40, MOBIL: 55, TRUK: 5 }),
+          distribusiArah: Object.freeze({ LURUS: 35, BELOK_KIRI: 45, BELOK_KANAN: 20 }),
+        }),
+      },
+    }),
+    WISUDA_BUBAR: Object.freeze({
+      us: 0.55,
+      tb: 0.25,
+      arusPerJalur: {
+        UTARA: Object.freeze({
+          spawnRate: 0.55,
+          distribusiKendaraan: Object.freeze({ MOTOR: 45, MOBIL: 50, TRUK: 5 }),
+          distribusiArah: Object.freeze({ LURUS: 20, BELOK_KIRI: 40, BELOK_KANAN: 40 }),
+        }),
+        TIMUR: Object.freeze({
+          spawnRate: 0.25,
+          distribusiKendaraan: Object.freeze({ MOTOR: 45, MOBIL: 50, TRUK: 5 }),
+          distribusiArah: Object.freeze({ LURUS: 70, BELOK_KIRI: 15, BELOK_KANAN: 15 }),
+        }),
+        SELATAN: Object.freeze({
+          spawnRate: 0.45,
+          distribusiKendaraan: Object.freeze({ MOTOR: 45, MOBIL: 50, TRUK: 5 }),
+          distribusiArah: Object.freeze({ LURUS: 20, BELOK_KIRI: 40, BELOK_KANAN: 40 }),
+        }),
+        BARAT: Object.freeze({
+          spawnRate: 0.25,
+          distribusiKendaraan: Object.freeze({ MOTOR: 45, MOBIL: 50, TRUK: 5 }),
+          distribusiArah: Object.freeze({ LURUS: 70, BELOK_KIRI: 15, BELOK_KANAN: 15 }),
+        }),
+      },
+    }),
+    PKKMB_DATANG: Object.freeze({
+      us: 0.10,
+      tb: 0.50,
+      arusPerJalur: {
+        UTARA: Object.freeze({
+          spawnRate: 0.10,
+          distribusiKendaraan: Object.freeze({ MOTOR: 80, MOBIL: 18, TRUK: 2 }),
+          distribusiArah: Object.freeze({ LURUS: 40, BELOK_KIRI: 30, BELOK_KANAN: 30 }),
+        }),
+        TIMUR: Object.freeze({
+          spawnRate: 0.50,
+          distribusiKendaraan: Object.freeze({ MOTOR: 80, MOBIL: 17, TRUK: 3 }),
+          distribusiArah: Object.freeze({ LURUS: 35, BELOK_KIRI: 20, BELOK_KANAN: 45 }),
+        }),
+        SELATAN: Object.freeze({
+          spawnRate: 0.10,
+          distribusiKendaraan: Object.freeze({ MOTOR: 80, MOBIL: 18, TRUK: 2 }),
+          distribusiArah: Object.freeze({ LURUS: 40, BELOK_KIRI: 30, BELOK_KANAN: 30 }),
+        }),
+        BARAT: Object.freeze({
+          spawnRate: 0.50,
+          distribusiKendaraan: Object.freeze({ MOTOR: 80, MOBIL: 17, TRUK: 3 }),
+          distribusiArah: Object.freeze({ LURUS: 35, BELOK_KIRI: 45, BELOK_KANAN: 20 }),
+        }),
+      },
+    }),
+    PKKMB_BUBAR: Object.freeze({
+      us: 0.60,
+      tb: 0.25,
+      arusPerJalur: {
+        UTARA: Object.freeze({
+          spawnRate: 0.60,
+          distribusiKendaraan: Object.freeze({ MOTOR: 82, MOBIL: 16, TRUK: 2 }),
+          distribusiArah: Object.freeze({ LURUS: 20, BELOK_KIRI: 40, BELOK_KANAN: 40 }),
+        }),
+        TIMUR: Object.freeze({
+          spawnRate: 0.25,
+          distribusiKendaraan: Object.freeze({ MOTOR: 75, MOBIL: 22, TRUK: 3 }),
+          distribusiArah: Object.freeze({ LURUS: 70, BELOK_KIRI: 15, BELOK_KANAN: 15 }),
+        }),
+        SELATAN: Object.freeze({
+          spawnRate: 0.40,
+          distribusiKendaraan: Object.freeze({ MOTOR: 80, MOBIL: 18, TRUK: 2 }),
+          distribusiArah: Object.freeze({ LURUS: 20, BELOK_KIRI: 40, BELOK_KANAN: 40 }),
+        }),
+        BARAT: Object.freeze({
+          spawnRate: 0.25,
+          distribusiKendaraan: Object.freeze({ MOTOR: 75, MOBIL: 22, TRUK: 3 }),
+          distribusiArah: Object.freeze({ LURUS: 70, BELOK_KIRI: 15, BELOK_KANAN: 15 }),
+        }),
+      },
+    }),
+    GDEMANIK_DATANG: Object.freeze({
+      us: 0.15,
+      tb: 0.45,
+      arusPerJalur: {
+        UTARA: Object.freeze({
+          spawnRate: 0.15,
+          distribusiKendaraan: Object.freeze({ MOTOR: 65, MOBIL: 30, TRUK: 5 }),
+          distribusiArah: Object.freeze({ LURUS: 60, BELOK_KIRI: 20, BELOK_KANAN: 20 }),
+        }),
+        TIMUR: Object.freeze({
+          spawnRate: 0.45,
+          distribusiKendaraan: Object.freeze({ MOTOR: 60, MOBIL: 35, TRUK: 5 }),
+          distribusiArah: Object.freeze({ LURUS: 45, BELOK_KIRI: 40, BELOK_KANAN: 15 }),
+        }),
+        SELATAN: Object.freeze({
+          spawnRate: 0.15,
+          distribusiKendaraan: Object.freeze({ MOTOR: 65, MOBIL: 30, TRUK: 5 }),
+          distribusiArah: Object.freeze({ LURUS: 30, BELOK_KIRI: 35, BELOK_KANAN: 35 }),
+        }),
+        BARAT: Object.freeze({
+          spawnRate: 0.45,
+          distribusiKendaraan: Object.freeze({ MOTOR: 60, MOBIL: 35, TRUK: 5 }),
+          distribusiArah: Object.freeze({ LURUS: 45, BELOK_KIRI: 15, BELOK_KANAN: 40 }),
+        }),
+      },
+    }),
+    GDEMANIK_BUBAR: Object.freeze({
+      us: 0.15,
+      tb: 0.25,
+      arusPerJalur: {
+        UTARA: Object.freeze({
+          spawnRate: 0.15,
+          distribusiKendaraan: Object.freeze({ MOTOR: 65, MOBIL: 30, TRUK: 5 }),
+          distribusiArah: Object.freeze({ LURUS: 30, BELOK_KIRI: 35, BELOK_KANAN: 35 }),
+        }),
+        TIMUR: Object.freeze({
+          spawnRate: 0.25,
+          distribusiKendaraan: Object.freeze({ MOTOR: 60, MOBIL: 35, TRUK: 5 }),
+          distribusiArah: Object.freeze({ LURUS: 70, BELOK_KIRI: 15, BELOK_KANAN: 15 }),
+        }),
+        SELATAN: Object.freeze({
+          spawnRate: 0.65,
+          distribusiKendaraan: Object.freeze({ MOTOR: 65, MOBIL: 30, TRUK: 5 }),
+          distribusiArah: Object.freeze({ LURUS: 20, BELOK_KIRI: 40, BELOK_KANAN: 40 }),
+        }),
+        BARAT: Object.freeze({
+          spawnRate: 0.25,
+          distribusiKendaraan: Object.freeze({ MOTOR: 60, MOBIL: 35, TRUK: 5 }),
+          distribusiArah: Object.freeze({ LURUS: 70, BELOK_KIRI: 15, BELOK_KANAN: 15 }),
+        }),
+      },
+    }),
+    PEMBANGUNAN_MALAM: Object.freeze({
+      us: 0.05,
+      tb: 0.10,
+      arusPerJalur: {
+        UTARA: Object.freeze({
+          spawnRate: 0.05,
+          distribusiKendaraan: Object.freeze({ MOTOR: 40, MOBIL: 30, TRUK: 30 }),
+          distribusiArah: Object.freeze({ LURUS: 40, BELOK_KIRI: 30, BELOK_KANAN: 30 }),
+        }),
+        TIMUR: Object.freeze({
+          spawnRate: 0.10,
+          distribusiKendaraan: Object.freeze({ MOTOR: 35, MOBIL: 30, TRUK: 35 }),
+          distribusiArah: Object.freeze({ LURUS: 60, BELOK_KIRI: 20, BELOK_KANAN: 20 }),
+        }),
+        SELATAN: Object.freeze({
+          spawnRate: 0.05,
+          distribusiKendaraan: Object.freeze({ MOTOR: 40, MOBIL: 30, TRUK: 30 }),
+          distribusiArah: Object.freeze({ LURUS: 40, BELOK_KIRI: 30, BELOK_KANAN: 30 }),
+        }),
+        BARAT: Object.freeze({
+          spawnRate: 0.10,
+          distribusiKendaraan: Object.freeze({ MOTOR: 35, MOBIL: 30, TRUK: 35 }),
+          distribusiArah: Object.freeze({ LURUS: 60, BELOK_KIRI: 20, BELOK_KANAN: 20 }),
+        }),
+      },
+    }),
   });
 
   static STATE_AWAL = Object.freeze({
     mode: 'STATIS',
-    preset: 'NORMAL',
-    spawnUs: 0.35,
-    spawnTb: 0.35,
+    preset: 'KULIAH_NORMAL',
+    spawnUtara: 0.15,
+    spawnTimur: 0.35,
+    spawnSelatan: 0.10,
+    spawnBarat: 0.35,
+    lanjutanLajur: 'BARAT',
+    fase: 'KEDATANGAN',
+    eventAktif: 'kuliah_normal',
+    presetTerakhir: 'KULIAH_NORMAL',
     kecepatan: 1,
     berjalan: false,
+  });
+
+  static MAP_EVENT_KE_PRESET = Object.freeze({
+    kuliah_normal: Object.freeze({ KEDATANGAN: 'KULIAH_NORMAL', BUBARAN: 'KULIAH_NORMAL' }),
+    wisuda: Object.freeze({ KEDATANGAN: 'WISUDA_DATANG', BUBARAN: 'WISUDA_BUBAR' }),
+    pkkmb: Object.freeze({ KEDATANGAN: 'PKKMB_DATANG', BUBARAN: 'PKKMB_BUBAR' }),
+    gdemanik: Object.freeze({ KEDATANGAN: 'GDEMANIK_DATANG', BUBARAN: 'GDEMANIK_BUBAR' }),
+    pembangunan_malam: Object.freeze({ KEDATANGAN: 'PEMBANGUNAN_MALAM', BUBARAN: 'PEMBANGUNAN_MALAM' }),
+  });
+
+  static MAP_PRESET_KE_EVENT = Object.freeze({
+    KULIAH_NORMAL: 'kuliah_normal',
+    WISUDA_DATANG: 'wisuda',
+    WISUDA_BUBAR: 'wisuda',
+    PKKMB_DATANG: 'pkkmb',
+    PKKMB_BUBAR: 'pkkmb',
+    GDEMANIK_DATANG: 'gdemanik',
+    GDEMANIK_BUBAR: 'gdemanik',
+    PEMBANGUNAN_MALAM: 'pembangunan_malam',
   });
 
   static IKON_TOAST = Object.freeze({
@@ -759,12 +989,42 @@ export class PengelolaUI {
     this.tombolModeList = Array.from(document.querySelectorAll('[data-mode]'));
     this.badgeModeAktif = document.getElementById('badge-mode-aktif');
 
-    // 3. Preset & slider kepadatan
+    // 3. Preset & slider kepadatan per lengan
     this.selectPreset = document.getElementById('input-preset-kepadatan');
-    this.sliderSpawnUs = document.getElementById('input-spawn-us');
-    this.sliderSpawnTb = document.getElementById('input-spawn-tb');
-    this.labelSpawnUs = this._cariLabelSlider(this.sliderSpawnUs, 'val-spawn-us');
-    this.labelSpawnTb = this._cariLabelSlider(this.sliderSpawnTb, 'val-spawn-tb');
+    this.sliderSpawnUtara = document.getElementById('input-spawn-utara');
+    this.sliderSpawnTimur = document.getElementById('input-spawn-timur');
+    this.sliderSpawnSelatan = document.getElementById('input-spawn-selatan');
+    this.sliderSpawnBarat = document.getElementById('input-spawn-barat');
+    this.labelSpawnUtara = this._cariLabelSlider(this.sliderSpawnUtara, 'val-spawn-utara');
+    this.labelSpawnTimur = this._cariLabelSlider(this.sliderSpawnTimur, 'val-spawn-timur');
+    this.labelSpawnSelatan = this._cariLabelSlider(this.sliderSpawnSelatan, 'val-spawn-selatan');
+    this.labelSpawnBarat = this._cariLabelSlider(this.sliderSpawnBarat, 'val-spawn-barat');
+
+    // 3b. Panel Mode Lanjutan & tombol toggle
+    this.btnToggleLanjutan = document.getElementById('btn-toggle-lanjutan');
+    this.btnTutupLanjutan = document.getElementById('btn-tutup-lanjutan');
+    this.panelLanjutan = document.getElementById('panel-lanjutan');
+    this.sliderVehMotor = document.getElementById('input-veh-motor');
+    this.sliderVehMobil = document.getElementById('input-veh-mobil');
+    this.sliderVehTruk = document.getElementById('input-veh-truk');
+    this.labelVehMotor = this._cariLabelSlider(this.sliderVehMotor, 'val-veh-motor');
+    this.labelVehMobil = this._cariLabelSlider(this.sliderVehMobil, 'val-veh-mobil');
+    this.labelVehTruk = this._cariLabelSlider(this.sliderVehTruk, 'val-veh-truk');
+    this.sliderDirLurus = document.getElementById('input-dir-lurus');
+    this.sliderDirKiri = document.getElementById('input-dir-kiri');
+    this.sliderDirKanan = document.getElementById('input-dir-kanan');
+    this.labelDirLurus = this._cariLabelSlider(this.sliderDirLurus, 'val-dir-lurus');
+    this.labelDirKiri = this._cariLabelSlider(this.sliderDirKiri, 'val-dir-kiri');
+    this.labelDirKanan = this._cariLabelSlider(this.sliderDirKanan, 'val-dir-kanan');
+
+    // 3c. Tab pemilih lengan panel lanjutan
+    this.tombolLanjutanLajurList = Array.from(
+      document.querySelectorAll('[data-lanjutan-lajur]')
+    );
+
+    // 3d. Segmented toggle fase Kedatangan | Bubaran
+    this.wrapperFase = document.getElementById('grup-fase');
+    this.tombolFaseList = Array.from(document.querySelectorAll('[data-fase]'));
 
     // 4. Kecepatan simulasi (1x, 2x, 4x)
     this.tombolKecepatanList = Array.from(
@@ -943,20 +1203,76 @@ export class PengelolaUI {
       });
     }
 
-    // Dropdown preset kepadatan
+    // Dropdown preset kepadatan (event + fase)
     this._pasangEvent(this.selectPreset, 'change', () => {
-      const presetDipilih = String(this.selectPreset.value || '').toUpperCase();
-      this.setPreset(presetDipilih);
+      const eventDipilih = String(this.selectPreset.value || '').toLowerCase();
+      this.setEventDanFase(eventDipilih);
     });
 
-    // Slider laju kendaraan Utara-Selatan & Timur-Barat
-    this._pasangEvent(this.sliderSpawnUs, 'input', () => {
+    // Segmented toggle fase Kedatangan | Bubaran
+    for (const tombol of this.tombolFaseList) {
+      this._pasangEvent(tombol, 'click', () => {
+        const faseBaru = String(tombol.dataset.fase || '').toUpperCase();
+        if (faseBaru) {
+          this.setFase(faseBaru);
+        }
+      });
+    }
+
+    // Slider laju kendaraan per lengan
+    this._pasangEvent(this.sliderSpawnUtara, 'input', () => {
       this._tanganiGeserSliderManual();
     });
 
-    this._pasangEvent(this.sliderSpawnTb, 'input', () => {
+    this._pasangEvent(this.sliderSpawnTimur, 'input', () => {
       this._tanganiGeserSliderManual();
     });
+
+    this._pasangEvent(this.sliderSpawnSelatan, 'input', () => {
+      this._tanganiGeserSliderManual();
+    });
+
+    this._pasangEvent(this.sliderSpawnBarat, 'input', () => {
+      this._tanganiGeserSliderManual();
+    });
+
+    // Slider komponensi kendaraan (panel lanjutan)
+    this._pasangEvent(this.sliderVehMotor, 'input', () => {
+      this._tanganiGeserSliderVeh();
+    });
+    this._pasangEvent(this.sliderVehMobil, 'input', () => {
+      this._tanganiGeserSliderVeh();
+    });
+    this._pasangEvent(this.sliderVehTruk, 'input', () => {
+      this._tanganiGeserSliderVeh();
+    });
+
+    // Slider arah belok (panel lanjutan)
+    this._pasangEvent(this.sliderDirLurus, 'input', () => {
+      this._tanganiGeserSliderDir();
+    });
+    this._pasangEvent(this.sliderDirKiri, 'input', () => {
+      this._tanganiGeserSliderDir();
+    });
+    this._pasangEvent(this.sliderDirKanan, 'input', () => {
+      this._tanganiGeserSliderDir();
+    });
+
+    // Tombol toggle panel Mode Lanjutan
+    this._pasangEvent(this.btnToggleLanjutan, 'click', () => {
+      this.togglePanelLanjutan();
+    });
+
+    this._pasangEvent(this.btnTutupLanjutan, 'click', () => {
+      this.tutupPanelLanjutan();
+    });
+
+    // Tab pemilih lengan panel lanjutan
+    for (const tombol of this.tombolLanjutanLajurList) {
+      this._pasangEvent(tombol, 'click', () => {
+        this.setLanjutanLajur(tombol.dataset.lanjutanLajur);
+      });
+    }
 
     // Segmented control: Kecepatan simulasi (1x, 2x, 4x)
     for (const tombol of this.tombolKecepatanList) {
@@ -1026,6 +1342,13 @@ export class PengelolaUI {
 
     this.setMode(this.state.mode, { pemicuCallback: false });
     this.setPreset(this.state.preset, { pemicuCallback: false });
+    this._tampilkanToggleFase(this.state.eventAktif || 'kuliah_normal');
+    this._perbaruiNilaiSliderPerLengan(
+      this.state.spawnUtara,
+      this.state.spawnTimur,
+      this.state.spawnSelatan,
+      this.state.spawnBarat
+    );
     this.setKecepatan(this.state.kecepatan, { pemicuCallback: false });
     this.setStatusBerjalan(this.state.berjalan, { pemicuCallback: false });
 
@@ -1080,6 +1403,8 @@ export class PengelolaUI {
       this.tombolToggleSidebar.classList.remove('is-hidden');
       this.tombolToggleSidebar.setAttribute('aria-expanded', 'false');
     }
+
+    this.tutupPanelLanjutan();
   }
 
   toggleSidebar() {
@@ -1133,33 +1458,41 @@ export class PengelolaUI {
   }
 
   /**
-   * Menerapkan preset kepadatan dan menyelaraskan nilai kedua slider.
+   * Menerapkan preset kepadatan dan menyelaraskan nilai slider per lengan.
    *
-   * @param {'SEPI'|'NORMAL'|'PADAT_ASIMETRIS'|'KUSTOM'} preset
+   * @param {'KULIAH_NORMAL'|'WISUDA_DATANG'|'WISUDA_BUBAR'|'PKKMB_DATANG'|'PKKMB_BUBAR'|'GDEMANIK_DATANG'|'GDEMANIK_BUBAR'|'PEMBANGUNAN_MALAM'|'KUSTOM'} preset
    * @param {Object} [opsi]
    * @param {boolean} [opsi.pemicuCallback=true]
    */
   setPreset(preset, { pemicuCallback = true } = {}) {
-    const kunci = String(preset || 'NORMAL').toUpperCase();
+    const kunci = String(preset || 'KULIAH_NORMAL').toUpperCase();
     this.state.preset = kunci;
 
-    if (this.selectPreset && this.selectPreset.value !== kunci) {
-      const adaOpsi = Array.from(this.selectPreset.options).some(
-        (opt) => opt.value === kunci
-      );
-      if (adaOpsi) {
-        this.selectPreset.value = kunci;
-      }
+    if (kunci !== 'KUSTOM') {
+      this.state.presetTerakhir = kunci;
+    }
+
+    const eventId = PengelolaUI.MAP_PRESET_KE_EVENT[kunci];
+    if (eventId && this.selectPreset && this.selectPreset.value !== eventId) {
+      this.selectPreset.value = eventId;
     }
 
     const konfigurasi = PengelolaUI.PRESET_KEPADATAN[kunci];
     if (konfigurasi) {
-      this._perbaruiNilaiSlider(konfigurasi.us, konfigurasi.tb);
+      const arus = konfigurasi.arusPerJalur || {};
+      this._perbaruiNilaiSliderPerLengan(
+        Number.isFinite(arus.UTARA?.spawnRate) ? arus.UTARA.spawnRate : PengelolaUI.STATE_AWAL.spawnUtara,
+        Number.isFinite(arus.TIMUR?.spawnRate) ? arus.TIMUR.spawnRate : PengelolaUI.STATE_AWAL.spawnTimur,
+        Number.isFinite(arus.SELATAN?.spawnRate) ? arus.SELATAN.spawnRate : PengelolaUI.STATE_AWAL.spawnSelatan,
+        Number.isFinite(arus.BARAT?.spawnRate) ? arus.BARAT.spawnRate : PengelolaUI.STATE_AWAL.spawnBarat
+      );
 
       if (pemicuCallback && typeof this.opsi.onSpawnRateChange === 'function') {
         this.opsi.onSpawnRateChange({
-          us: this.state.spawnUs,
-          tb: this.state.spawnTb,
+          utara: this.state.spawnUtara,
+          timur: this.state.spawnTimur,
+          selatan: this.state.spawnSelatan,
+          barat: this.state.spawnBarat,
           preset: this.state.preset,
         });
       }
@@ -1167,60 +1500,180 @@ export class PengelolaUI {
   }
 
   /**
+   * Memilih event utama (wisuda, pkkmb, gdemanik, dll.) dan fase (KEDATANGAN / BUBARAN),
+   * lalu menerapkan preset lengkap yang terkombinasi ke seluruh slider dan mesin simulasi.
+   *
+   * @param {'kuliah_normal'|'wisuda'|'pkkmb'|'gdemanik'|'pembangunan_malam'|'kustom'} eventId
+   * @param {'KEDATANGAN'|'BUBARAN'} [fase='KEDATANGAN']
+   */
+  setEventDanFase(eventId, fase = 'KEDATANGAN') {
+    this.state.eventAktif = eventId;
+    this.state.fase = fase;
+
+    // Tampilkan toggle fase hanya untuk event yang memiliki kedua fase
+    this._tampilkanToggleFase(eventId);
+
+    if (eventId === 'kustom') {
+      this.state.preset = 'KUSTOM';
+      if (this.selectPreset) this.selectPreset.value = 'kustom';
+      if (typeof this.opsi.onSpawnRateChange === 'function') {
+        this.opsi.onSpawnRateChange({
+          utara: this.state.spawnUtara,
+          timur: this.state.spawnTimur,
+          selatan: this.state.spawnSelatan,
+          barat: this.state.spawnBarat,
+          preset: this.state.preset,
+        });
+      }
+      return;
+    }
+
+    const mapping = PengelolaUI.MAP_EVENT_KE_PRESET[eventId];
+    if (!mapping) return;
+
+    const presetKunci = mapping[fase];
+    this.setPreset(presetKunci, { pemicuCallback: true });
+
+    // Sinkronkan radio fase agar UI mencerminkan state.fase
+    for (const tombol of this.tombolFaseList) {
+      const aktif = String(tombol.dataset.fase || '').toUpperCase() === this.state.fase;
+      tombol.classList.toggle('is-aktif', aktif);
+      tombol.setAttribute('aria-pressed', aktif ? 'true' : 'false');
+      const radio = tombol.querySelector('input[type="radio"]');
+      if (radio) radio.checked = aktif;
+    }
+  }
+
+  /**
+   * Mengubah fase (KEDATANGAN | BUBARAN) pada event aktif dan menerapkan preset gabungan.
+   *
+   * @param {'KEDATANGAN'|'BUBARAN'} faseBaru
+   */
+  setFase(faseBaru) {
+    const fase = String(faseBaru || '').toUpperCase();
+    if (fase !== 'KEDATANGAN' && fase !== 'BUBARAN') return;
+
+    this.state.fase = fase;
+
+    for (const tombol of this.tombolFaseList) {
+      const aktif = String(tombol.dataset.fase || '').toUpperCase() === fase;
+      tombol.classList.toggle('is-aktif', aktif);
+      tombol.setAttribute('aria-pressed', aktif ? 'true' : 'false');
+      const radio = tombol.querySelector('input[type="radio"]');
+      if (radio) radio.checked = aktif;
+      if (aktif) this._perbaruiIndikatorPilihan(tombol);
+    }
+
+    const mapping = PengelolaUI.MAP_EVENT_KE_PRESET[this.state.eventAktif];
+    if (!mapping) return;
+
+    this.setPreset(mapping[fase], { pemicuCallback: true });
+  }
+
+  /**
+   * Menampilkan atau menyembunyikan toggle fase Kedatangan | Bubaran tergantung event aktif.
+   *
+   * @param {string} eventId
+   */
+  _perbaruiVisibilitasFase(eventId) {
+    if (!this.wrapperFase) return;
+    const tampilkan =
+      eventId === 'wisuda' || eventId === 'pkkmb' || eventId === 'gdemanik';
+    this.wrapperFase.classList.toggle('aktif', tampilkan);
+  }
+
+  /**
+   * Alias kompatibilitas untuk `_perbaruiVisibilitasFase`.
+   *
+   * @param {string} eventId
+   */
+  _tampilkanToggleFase(eventId) {
+    this._perbaruiVisibilitasFase(eventId);
+  }
+
+  /**
    * Menangani perubahan manual salah satu slider oleh pengguna:
    * memperbarui label angka dan mengubah dropdown preset menjadi 'KUSTOM'.
    */
   _tanganiGeserSliderManual() {
-    const us = this.sliderSpawnUs
-      ? Number(this.sliderSpawnUs.value)
-      : this.state.spawnUs;
-    const tb = this.sliderSpawnTb
-      ? Number(this.sliderSpawnTb.value)
-      : this.state.spawnTb;
+    const utara = this.sliderSpawnUtara
+      ? Number(this.sliderSpawnUtara.value)
+      : this.state.spawnUtara;
+    const timur = this.sliderSpawnTimur
+      ? Number(this.sliderSpawnTimur.value)
+      : this.state.spawnTimur;
+    const selatan = this.sliderSpawnSelatan
+      ? Number(this.sliderSpawnSelatan.value)
+      : this.state.spawnSelatan;
+    const barat = this.sliderSpawnBarat
+      ? Number(this.sliderSpawnBarat.value)
+      : this.state.spawnBarat;
 
-    this._perbaruiNilaiSlider(us, tb);
+    this._perbaruiNilaiSliderPerLengan(utara, timur, selatan, barat);
     this.state.preset = 'KUSTOM';
 
     if (this.selectPreset) {
       const adaOpsiKustom = Array.from(this.selectPreset.options).some(
-        (opt) => opt.value === 'KUSTOM'
+        (opt) => opt.value === 'kustom'
       );
       if (adaOpsiKustom) {
-        this.selectPreset.value = 'KUSTOM';
+        this.selectPreset.value = 'kustom';
       }
     }
 
+    this._perbaruiVisibilitasFase('kustom');
+
     if (typeof this.opsi.onSpawnRateChange === 'function') {
       this.opsi.onSpawnRateChange({
-        us: this.state.spawnUs,
-        tb: this.state.spawnTb,
+        utara: this.state.spawnUtara,
+        timur: this.state.spawnTimur,
+        selatan: this.state.spawnSelatan,
+        barat: this.state.spawnBarat,
         preset: this.state.preset,
       });
     }
   }
 
   /**
-   * Memperbarui posisi slider dan teks label angka dengan format 2 desimal.
+   * Memperbarui posisi slider dan teks label angka per lengan (format 2 desimal).
    *
-   * @param {number} nilaiUs
-   * @param {number} nilaiTb
+   * @param {number} nilaiUtara
+   * @param {number} nilaiTimur
+   * @param {number} nilaiSelatan
+   * @param {number} nilaiBarat
    */
-  _perbaruiNilaiSlider(nilaiUs, nilaiTb) {
-    const us = Number.isFinite(nilaiUs) ? nilaiUs : PengelolaUI.STATE_AWAL.spawnUs;
-    const tb = Number.isFinite(nilaiTb) ? nilaiTb : PengelolaUI.STATE_AWAL.spawnTb;
+  _perbaruiNilaiSliderPerLengan(nilaiUtara, nilaiTimur, nilaiSelatan, nilaiBarat) {
+    const utara =
+      Number.isFinite(nilaiUtara) ? nilaiUtara : PengelolaUI.STATE_AWAL.spawnUtara;
+    const timur =
+      Number.isFinite(nilaiTimur) ? nilaiTimur : PengelolaUI.STATE_AWAL.spawnTimur;
+    const selatan =
+      Number.isFinite(nilaiSelatan) ? nilaiSelatan : PengelolaUI.STATE_AWAL.spawnSelatan;
+    const barat =
+      Number.isFinite(nilaiBarat) ? nilaiBarat : PengelolaUI.STATE_AWAL.spawnBarat;
 
-    this.state.spawnUs = us;
-    this.state.spawnTb = tb;
+    this.state.spawnUtara = utara;
+    this.state.spawnTimur = timur;
+    this.state.spawnSelatan = selatan;
+    this.state.spawnBarat = barat;
 
-    if (this.sliderSpawnUs) {
-      this.sliderSpawnUs.value = us.toFixed(2);
+    if (this.sliderSpawnUtara) {
+      this.sliderSpawnUtara.value = utara.toFixed(2);
     }
-    if (this.sliderSpawnTb) {
-      this.sliderSpawnTb.value = tb.toFixed(2);
+    if (this.sliderSpawnTimur) {
+      this.sliderSpawnTimur.value = timur.toFixed(2);
+    }
+    if (this.sliderSpawnSelatan) {
+      this.sliderSpawnSelatan.value = selatan.toFixed(2);
+    }
+    if (this.sliderSpawnBarat) {
+      this.sliderSpawnBarat.value = barat.toFixed(2);
     }
 
-    this._tulisLabelAngka(this.labelSpawnUs, us);
-    this._tulisLabelAngka(this.labelSpawnTb, tb);
+    this._tulisLabelAngka(this.labelSpawnUtara, utara);
+    this._tulisLabelAngka(this.labelSpawnTimur, timur);
+    this._tulisLabelAngka(this.labelSpawnSelatan, selatan);
+    this._tulisLabelAngka(this.labelSpawnBarat, barat);
   }
 
   /**
@@ -1316,7 +1769,7 @@ export class PengelolaUI {
 
     this.setStatusBerjalan(false, { pemicuCallback: false });
     this.setMode(awal.mode, { pemicuCallback: false });
-    this.setPreset(awal.preset, { pemicuCallback: false });
+    this.setEventDanFase(this.state.eventAktif || awal.eventAktif, this.state.fase || awal.fase);
     this.setKecepatan(awal.kecepatan, { pemicuCallback: false });
     this.resetCooldownDarurat();
 
@@ -1329,6 +1782,129 @@ export class PengelolaUI {
     }
 
     this.tampilkanToast('Simulasi diatur ulang', 'info');
+  }
+
+  /* ========================================================================
+     2b. Panel Mode Lanjutan (buka/tutup & sinkronisasi slider komposisi & arah)
+     ======================================================================== */
+
+  togglePanelLanjutan() {
+    if (!this.panelLanjutan) return;
+    const tersembunyi = this.panelLanjutan.hasAttribute('hidden');
+    if (tersembunyi) {
+      this.bukaPanelLanjutan();
+    } else {
+      this.tutupPanelLanjutan();
+    }
+  }
+
+  bukaPanelLanjutan() {
+    if (!this.panelLanjutan) return;
+    this.panelLanjutan.removeAttribute('hidden');
+  }
+
+  tutupPanelLanjutan() {
+    if (!this.panelLanjutan) return;
+    this.panelLanjutan.setAttribute('hidden', '');
+  }
+
+  /**
+   * Mengatur lengan aktif pada tab panel lanjutan (Barat | Timur | Utara | Selatan).
+   * Slider komponensi & arah belok berlaku hanya untuk lengan yang dipilih.
+   * @param {'BARAT'|'TIMUR'|'UTARA'|'SELATAN'} jalur
+   */
+  setLanjutanLajur(jalur) {
+    const valid = ['BARAT', 'TIMUR', 'UTARA', 'SELATAN'];
+    const nilai = String(jalur || '').toUpperCase();
+    if (!valid.includes(nilai)) return;
+
+    this.state.lanjutanLajur = nilai;
+
+    for (const tombol of this.tombolLanjutanLajurList) {
+      const aktif = String(tombol.dataset.lanjutanLajur || '').toUpperCase() === nilai;
+      tombol.classList.toggle('is-aktif', aktif);
+      tombol.setAttribute('aria-pressed', aktif ? 'true' : 'false');
+      const radio = tombol.querySelector('input[type="radio"]');
+      if (radio) radio.checked = aktif;
+      if (aktif) this._perbaruiIndikatorPilihan(tombol);
+    }
+  }
+
+  /**
+   * Menangani perubahan manual slider komponensi kendaraan di panel lanjutan.
+   * Membangun peta bobot jenis kendaraan untuk lengan yang sedang dipilih.
+   */
+  _tanganiGeserSliderVeh() {
+    const jalur = this.state.lanjutanLajur;
+    const motor = this.sliderVehMotor
+      ? Number(this.sliderVehMotor.value)
+      : 70;
+    const mobil = this.sliderVehMobil
+      ? Number(this.sliderVehMobil.value)
+      : 25;
+    const truk = this.sliderVehTruk
+      ? Number(this.sliderVehTruk.value)
+      : 5;
+
+    this._tulisLabelAngka(this.labelVehMotor, motor);
+    this._tulisLabelAngka(this.labelVehMobil, mobil);
+    this._tulisLabelAngka(this.labelVehTruk, truk);
+
+    this.state.preset = 'KUSTOM';
+    if (this.selectPreset) {
+      this.selectPreset.value = 'kustom';
+    }
+    this._perbaruiVisibilitasFase('kustom');
+
+    if (typeof this.opsi.onSpawnRateChange === 'function') {
+      this.opsi.onSpawnRateChange({
+        jalur,
+        utara: this.state.spawnUtara,
+        timur: this.state.spawnTimur,
+        selatan: this.state.spawnSelatan,
+        barat: this.state.spawnBarat,
+        preset: this.state.preset,
+        distribusiKendaraan: { MOTOR: motor, MOBIL: mobil, TRUK: truk },
+      });
+    }
+  }
+
+  /**
+   * Menangani perubahan manual slider arah belok di panel lanjutan.
+   */
+  _tanganiGeserSliderDir() {
+    const jalur = this.state.lanjutanLajur;
+    const lurus = this.sliderDirLurus
+      ? Number(this.sliderDirLurus.value)
+      : 60;
+    const kiri = this.sliderDirKiri
+      ? Number(this.sliderDirKiri.value)
+      : 20;
+    const kanan = this.sliderDirKanan
+      ? Number(this.sliderDirKanan.value)
+      : 20;
+
+    this._tulisLabelAngka(this.labelDirLurus, lurus);
+    this._tulisLabelAngka(this.labelDirKiri, kiri);
+    this._tulisLabelAngka(this.labelDirKanan, kanan);
+
+    this.state.preset = 'KUSTOM';
+    if (this.selectPreset) {
+      this.selectPreset.value = 'kustom';
+    }
+    this._perbaruiVisibilitasFase('kustom');
+
+    if (typeof this.opsi.onSpawnRateChange === 'function') {
+      this.opsi.onSpawnRateChange({
+        jalur,
+        utara: this.state.spawnUtara,
+        timur: this.state.spawnTimur,
+        selatan: this.state.spawnSelatan,
+        barat: this.state.spawnBarat,
+        preset: this.state.preset,
+        distribusiArah: { LURUS: lurus, BELOK_KIRI: kiri, BELOK_KANAN: kanan },
+      });
+    }
   }
 
   /* ========================================================================
