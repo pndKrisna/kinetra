@@ -10,7 +10,7 @@
     href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="./css/style.css?v=82" />
+  <link rel="stylesheet" href="./css/style.css?v=86" />
   <script>
     if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       document.documentElement.classList.add('siap-animasi-hud');
@@ -644,14 +644,12 @@
       <div id="riwayat-master-detail" class="master-detail">
         <aside class="master-panel" id="panel-master-sesi">
           <div class="master-kepala">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
-              <div style="display:flex;flex-direction:column;gap:2px;">
-                <span class="eyebrow-kartu">LOG SIMULASI TERKALIBRASI</span>
-                <h3 class="master-judul">Riwayat Sesi Tersimpan</h3>
-                <p class="master-subjudul">Pilih baris sesi untuk meninjau metrik sesi dan log ambulans</p>
-              </div>
-              <strong id="eval-jumlah-riwayat" class="master-meta pil-badge">0 sesi</strong>
+            <div class="baris-eyebrow-kartu">
+              <span class="eyebrow-kartu">LOG SIMULASI TERKALIBRASI</span>
+              <strong id="eval-jumlah-riwayat" class="pil-eyebrow-kartu">0 sesi</strong>
             </div>
+            <h3 class="master-judul">Riwayat Sesi Tersimpan</h3>
+            <p class="master-subjudul">Pilih baris sesi untuk meninjau metrik sesi dan log ambulans</p>
             <div class="master-filter-mode">
               <span class="filter-pill-indicator" aria-hidden="true"></span>
               <button type="button" class="filter-mode-btn aktif" data-filter-mode="semua">Semua</button>
@@ -666,15 +664,15 @@
 
         <section class="detail-panel" id="panel-detail-sesi">
           <div class="detail-kepala">
-            <div>
+            <div class="baris-eyebrow-kartu">
               <span class="detail-eyebrow">INSPEKTUR DETAIL SESI TERPILIH</span>
-              <div class="detail-judul-grup">
-                <h3 id="detail-judul-sesi" class="detail-judul">Pilih sesi</h3>
-                <span id="detail-badge-mode" class="detail-badge">—</span>
-              </div>
-              <p id="detail-subjudul-sesi" class="detail-subjudul">—</p>
+              <span id="detail-awt-badge" class="pil-eyebrow-kartu">AWT -</span>
             </div>
-            <span id="detail-awt-badge" class="detail-badge-awt">AWT -</span>
+            <div class="detail-judul-grup">
+              <h3 id="detail-judul-sesi" class="detail-judul">Pilih sesi</h3>
+              <span id="detail-badge-mode" class="detail-badge">—</span>
+            </div>
+            <p id="detail-subjudul-sesi" class="detail-subjudul">—</p>
           </div>
           <div class="detail-metrik-grid">
             <div class="detail-metrik">
@@ -725,6 +723,6 @@
       tampilkanErrorRuntime(String(ev.reason), 'promise', 0, 0);
     });
   </script>
-  <script type="module" src="./js/main.js?v=82"></script>
+  <script type="module" src="./js/main.js?v=86"></script>
 </body>
 </html>
