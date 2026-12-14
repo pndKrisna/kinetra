@@ -1407,7 +1407,7 @@ body {
   padding: 48px 24px 72px;
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  gap: 14px;
 }
 
 .header-bagian {
@@ -1760,7 +1760,7 @@ body {
   align-items: flex-end;
   flex-wrap: wrap;
   gap: 16px;
-  margin-bottom: 24px;
+  margin-bottom: 0;
 }
 
 #bagian-riwayat .header-bagian > div:first-child {
@@ -1773,35 +1773,105 @@ body {
   color: #64748b;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+  margin: 0 0 4px 0;
+}
+
+#bagian-riwayat .judul-bagian {
+  color: #0f172a;
+  margin: 0 0 6px 0;
+}
+
+#bagian-riwayat .subjudul-bagian {
+  color: #475569;
+  margin: 0 0 20px 0;
 }
 
 #bagian-riwayat .filter-pil-evaluasi {
+  position: relative;
   display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
+  align-items: center;
+  gap: 24px;
+  width: 100%;
+  border-bottom: 1px solid #e2e8f0;
+  padding: 0;
+  margin: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+#bagian-riwayat .filter-pil-evaluasi::-webkit-scrollbar {
+  display: none;
 }
 
 .pil-skenario {
-  padding: 6px 12px;
-  border-radius: 8px;
-  border: 1px solid #cbd5e1;
-  background-color: #ffffff;
-  color: #475569;
-  font-size: 11.5px;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 2px 12px 2px;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  font-size: 0.875rem;
   font-weight: 500;
+  color: #64748b;
+  white-space: nowrap;
   cursor: pointer;
-  transition: all 0.16s ease;
+  transition: color 0.22s ease, opacity 0.3s ease;
 }
 
 .pil-skenario:hover {
-  border-color: #94a3b8;
   color: #0f172a;
 }
 
 .pil-skenario.aktif {
-  border-color: #2563eb;
-  background-color: #2563eb;
-  color: #FFFFFF;
+  color: #2563eb;
+  font-weight: 600;
+}
+
+.pil-skenario[aria-selected="true"] {
+  color: #2563eb;
+  font-weight: 600;
+}
+
+.hitung-tab-skenario {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #64748b;
+  transition: background-color 0.22s ease, color 0.22s ease;
+}
+
+.pil-skenario.aktif .hitung-tab-skenario,
+.pil-skenario[aria-selected="true"] .hitung-tab-skenario {
+  background: #eff6ff;
+  color: #2563eb;
+}
+
+.indikator-tab-skenario {
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  height: 2.5px;
+  background: #2563eb;
+  border-radius: 2px 2px 0 0;
+  pointer-events: none;
+  opacity: 0;
+  transform-origin: center;
+  transition:
+    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.25s ease;
+}
+
+.indikator-tab-skenario.siap {
+  opacity: 1;
 }
 
 /* Bento Grid Asimetris 3-Kolom x 2-Baris */
@@ -1811,7 +1881,7 @@ body {
   grid-template-rows: auto auto;
   gap: 20px;
   align-items: stretch;
-  margin-bottom: 32px;
+  margin: 0 0 20px 0;
 }
 
 .bento-kartu {
@@ -2302,7 +2372,8 @@ body {
 .master-detail {
   display: grid;
   grid-template-columns: 380px 1fr;
-  gap: 16px;
+  margin-top: 6px;
+  gap: 20px;
   align-items: start;
 }
 
@@ -2325,16 +2396,29 @@ body {
   flex-wrap: wrap;
   padding: 16px 18px;
   border-bottom: 1px solid #f1f5f9;
+  margin-bottom: 0;
 }
 
-.master-meta {
-  font-size: 11px;
-  font-weight: 500;
-  color: #64748b;
+.master-meta.pil-badge {
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
 }
 
 .master-eyebrow {
   font-size: 0.8rem;
+  color: #64748b;
+}
+
+.eyebrow-kartu {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
   color: #64748b;
 }
 
@@ -2343,10 +2427,11 @@ body {
   font-weight: 700;
   color: #0f172a;
   margin: 0;
+  line-height: 1.3;
 }
 
 .master-subjudul {
-  font-size: 0.8rem;
+  font-size: 0.82rem;
   color: #64748b;
   margin: 2px 0 0 0;
 }

@@ -1241,10 +1241,15 @@ export class PengelolaUI {
       this.setEventDanFase(eventDipilih);
     });
 
-    // Filter skenario evaluasi Bento Grid (tombol pil horizontal)
+    // Filter skenario evaluasi Bento Grid (tab underline dengan indikator sliding)
     for (const tombol of document.querySelectorAll('.pil-skenario')) {
       this._pasangEvent(tombol, 'click', () => {
-        document.querySelectorAll('.pil-skenario').forEach((t) => t.classList.toggle('aktif', t === tombol));
+        document.querySelectorAll('.pil-skenario').forEach((t) => {
+          t.classList.toggle('aktif', t === tombol);
+          t.setAttribute('aria-selected', t === tombol ? 'true' : 'false');
+        });
+        this.#perbaruiIndikatorTabSkenario();
+        tombol.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
         this._renderBentoEvaluasi();
         this._renderMasterDaftar();
       });
@@ -1452,6 +1457,7 @@ export class PengelolaUI {
     requestAnimationFrame(() => {
       this._sinkronkanSemuaPill();
       this._sinkronkanTombolFilterMode();
+      this._awasiIndikatorTabSkenario();
     });
 
     if (document.fonts?.ready) {
@@ -2399,6 +2405,96 @@ export class PengelolaUI {
     }
   }
 
+  /**
+   * Memperbarui posisi dan lebar indikator garis bawah tab skenario.
+   * @param {boolean} [animasiMasuk=false] - Jika true, tambahkan class .siap setelah frame berikutnya untuk fade-in.
+   */
+  #perbaruiIndikatorTabSkenario(animasiMasuk = false) {
+    const wadah = document.querySelector('.filter-pil-evaluasi');
+    if (!wadah) return;
+
+    const tabAktif = wadah.querySelector('.pil-skenario.aktif');
+    const indikator = wadah.querySelector('.indikator-tab-skenario');
+    if (!tabAktif || !indikator) return;
+
+    const x = tabAktif.offsetLeft;
+    const w = tabAktif.offsetWidth;
+
+    // Hapus class siap terlebih dahulu untuk reset animasi
+    indikator.classList.remove('siap');
+
+    // Set posisi dan lebar
+    indikator.style.width = `${w}px`;
+    indikator.style.transform = `translateX(${x}px)`;
+
+    // Trigger reflow lalu aktifkan class .siap untuk fade-in
+    if (animasiMasuk) {
+      requestAnimationFrame(() => {
+        indikator.classList.add('siap');
+      });
+    } else {
+      // Tanpa animasiMasuk, langsung tampilkan (saat ganti tab)
+      indikator.classList.add('siap');
+    }
+  }
+
+  /**
+   * Inisialisasi observer untuk indikator tab skenario (resize & visibility).
+   */
+  _awasiIndikatorTabSkenario() {
+    const wadah = document.querySelector('.filter-pil-evaluasi');
+    if (!wadah) return;
+
+    // Initial render: position indicator then fade in
+    requestAnimationFrame(() => {
+      this.#perbaruiIndikatorTabSkenario(true);
+    });
+
+    // ResizeObserver untuk menyinkronkan saat ukuran berubah
+    const ro = new ResizeObserver(() => {
+      this.#perbaruiIndikatorTabSkenario();
+    });
+    ro.observe(wadah);
+    this._listeners.push({ target: ro, disconnect: () => ro.disconnect() });
+
+    // IntersectionObserver untuk re-sync saat container muncul dari tersembunyi
+    const io = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting && entry.target.offsetWidth > 0) {
+          this.#perbaruiIndikatorTabSkenario(true);
+        }
+      }
+    }, { threshold: 0.1 });
+    io.observe(wadah);
+    this._listeners.push({ target: io, disconnect: () => io.disconnect() });
+  }
+
+  /**
+   * Memperbarui counter sesi pada setiap tab skenario.
+   */
+  _perbaruiCounterTabSkenario() {
+    const wadah = document.querySelector('.filter-pil-evaluasi');
+    if (!wadah) return;
+
+    const tabs = wadah.querySelectorAll('.pil-skenario');
+    const totalSesi = this.#daftarSesi.length;
+
+    for (const tab of tabs) {
+      const skenario = tab.dataset.skenario;
+      const counterEl = tab.querySelector('.hitung-tab-skenario');
+      if (!counterEl) continue;
+
+      let hitung = 0;
+      if (skenario === 'semua') {
+        hitung = totalSesi;
+      } else {
+        const labelNormal = this._normalisasiSkenario(skenario);
+        hitung = this.#daftarSesi.filter((s) => this._normalisasiSkenario(s.skenario) === labelNormal).length;
+      }
+      counterEl.textContent = String(hitung);
+    }
+  }
+
   /* ========================================================================
      5. Interaksi Laci Detail Log Darurat pada Tabel Riwayat
      ======================================================================== */
@@ -3213,6 +3309,9 @@ export class PengelolaUI {
     const opsi = document.querySelector('.pil-skenario.aktif');
     const opsiNilai = opsi ? String(opsi.dataset.skenario || 'semua') : 'semua';
     const daftar = this._filterSesiBento(opsiNilai);
+
+    // Update session counters on tab bar
+    this._perbaruiCounterTabSkenario();
 
     const statis = daftar.filter((s) => s.mode === 'STATIS');
     const responsif = daftar.filter((s) => s.mode === 'RESPONSIF');

@@ -10,7 +10,7 @@
     href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="./css/style.css?v=71" />
+  <link rel="stylesheet" href="./css/style.css?v=82" />
   <script>
     if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       document.documentElement.classList.add('siap-animasi-hud');
@@ -499,14 +499,29 @@
           <h2 class="judul-bagian">Evaluasi Performa &amp; Riwayat Sesi</h2>
           <p class="subjudul-bagian">Analisis head-to-head kendali lampu statis terhadap sinyal responsif adaptif</p>
         </div>
-        <div class="filter-pil-evaluasi" role="group" aria-label="Filter skenario">
-          <button type="button" class="pil-skenario aktif" data-skenario="semua">Semua Skenario</button>
-          <button type="button" class="pil-skenario" data-skenario="kuliah_normal">Kuliah Normal</button>
-          <button type="button" class="pil-skenario" data-skenario="wisuda">Wisuda</button>
-          <button type="button" class="pil-skenario" data-skenario="pkkmb">PKKMB</button>
-          <button type="button" class="pil-skenario" data-skenario="gdemanik">Gde Manik</button>
-          <button type="button" class="pil-skenario" data-skenario="pembangunan_malam">Malam</button>
-          <button type="button" class="pil-skenario" data-skenario="kustom">Kustom</button>
+        <div class="filter-pil-evaluasi" role="tablist" aria-label="Filter skenario">
+          <button type="button" class="pil-skenario aktif" role="tab" aria-selected="true" data-skenario="semua">
+            <span class="label-tab-skenario">Semua Skenario</span><span class="hitung-tab-skenario">0</span>
+          </button>
+          <button type="button" class="pil-skenario" role="tab" aria-selected="false" data-skenario="kuliah_normal">
+            <span class="label-tab-skenario">Kuliah Normal</span><span class="hitung-tab-skenario">0</span>
+          </button>
+          <button type="button" class="pil-skenario" role="tab" aria-selected="false" data-skenario="wisuda">
+            <span class="label-tab-skenario">Wisuda</span><span class="hitung-tab-skenario">0</span>
+          </button>
+          <button type="button" class="pil-skenario" role="tab" aria-selected="false" data-skenario="pkkmb">
+            <span class="label-tab-skenario">PKKMB</span><span class="hitung-tab-skenario">0</span>
+          </button>
+          <button type="button" class="pil-skenario" role="tab" aria-selected="false" data-skenario="gdemanik">
+            <span class="label-tab-skenario">Gde Manik</span><span class="hitung-tab-skenario">0</span>
+          </button>
+          <button type="button" class="pil-skenario" role="tab" aria-selected="false" data-skenario="pembangunan_malam">
+            <span class="label-tab-skenario">Malam</span><span class="hitung-tab-skenario">0</span>
+          </button>
+          <button type="button" class="pil-skenario" role="tab" aria-selected="false" data-skenario="kustom">
+            <span class="label-tab-skenario">Kustom</span><span class="hitung-tab-skenario">0</span>
+          </button>
+          <span class="indikator-tab-skenario" aria-hidden="true"></span>
         </div>
       </header>
 
@@ -516,7 +531,7 @@
         <article class="bento-kartu bento-efisiensi" aria-label="Ringkasan efisiensi adaptif">
           <div class="bento-kepala">
             <span class="bento-label">RINGKASAN EFISIENSI ADAPTIF</span>
-            <span class="bento-badge" id="eval-jumlah-sesi">0 Sesi Terkalibrasi</span>
+            <span class="bento-badge" id="eval-jumlah-sesi" style="white-space: nowrap; flex-shrink: 0;">0 Sesi Terkalibrasi</span>
           </div>
           <div class="bento-tubuh bento-tubuh-tinggi">
             <div class="efisiensi-kpi">
@@ -629,12 +644,13 @@
       <div id="riwayat-master-detail" class="master-detail">
         <aside class="master-panel" id="panel-master-sesi">
           <div class="master-kepala">
-            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
-              <div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+              <div style="display:flex;flex-direction:column;gap:2px;">
+                <span class="eyebrow-kartu">LOG SIMULASI TERKALIBRASI</span>
                 <h3 class="master-judul">Riwayat Sesi Tersimpan</h3>
                 <p class="master-subjudul">Pilih baris sesi untuk meninjau metrik sesi dan log ambulans</p>
               </div>
-              <span id="eval-jumlah-riwayat" class="master-meta">0 sesi</span>
+              <strong id="eval-jumlah-riwayat" class="master-meta pil-badge">0 sesi</strong>
             </div>
             <div class="master-filter-mode">
               <span class="filter-pill-indicator" aria-hidden="true"></span>
@@ -709,6 +725,6 @@
       tampilkanErrorRuntime(String(ev.reason), 'promise', 0, 0);
     });
   </script>
-  <script type="module" src="./js/main.js?v=71"></script>
+  <script type="module" src="./js/main.js?v=82"></script>
 </body>
 </html>
