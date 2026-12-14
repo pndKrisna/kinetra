@@ -1811,6 +1811,16 @@ body {
   padding: 3px 10px;
 }
 
+.bento-badge.is-efisien {
+  background-color: #ecfdf5;
+  color: #059669;
+}
+
+.bento-badge.is-perlu-kalibrasi {
+  background-color: #fffbeb;
+  color: #b45309;
+}
+
 .bento-tubuh {
   padding: 18px;
   flex: 1;

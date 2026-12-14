@@ -25,7 +25,7 @@ export class ApiService {
       throw new Error(json.pesan || 'Respons server tidak valid.');
     }
 
-    return { komparasi: json.data.komparasi, riwayat: json.data.riwayat };
+    return { komparasi: null, riwayat: json.data };
   }
 
   async simpanSesi(payloadSesi) {

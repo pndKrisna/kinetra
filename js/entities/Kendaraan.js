@@ -194,6 +194,7 @@ export class Kendaraan {
   #sedangMengerem;
   #waktuTunggu;
   #waktuAnimasi;
+  #waktuDiam;
 
   /**
    * @param {Object} konfig
@@ -333,6 +334,7 @@ export class Kendaraan {
     this.#sedangMengerem = false;
     this.#waktuTunggu = 0;
     this.#waktuAnimasi = Math.random() * 10;
+    this.#waktuDiam = 0;
   }
 
   // ==================== GETTER PUBLIK ====================
@@ -684,6 +686,27 @@ export class Kendaraan {
     this.#sedangBerhenti = this.#kecepatan <= KINEMATIKA.AMBANG_BERHENTI;
     if (this.#sedangBerhenti && this.#faseLintasan === FASE_LINTASAN.MENDEKAT) {
       this.#waktuTunggu += delta;
+    }
+
+    // Jarak bumper ke garis henti (digunakan oleh failsafe deadlock di bawah)
+    const gh = this.#geometriSubLajurMasuk.garisHenti;
+    const v = this.#geometriAsal.vektorMasuk;
+    const jarakPusatKeGarisHenti = (gh.x - this.#pusatX) * v.x + (gh.y - this.#pusatY) * v.y;
+    const jarakBumper = jarakPusatKeGarisHenti - this.#panjang / 2;
+
+    // Failsafe pemecah deadlock: kendaraan yang berhenti >1.5s di dalam zona persimpangan
+    // saat lampu HIJAU/KUNING diizinkan melaju terlebih dahulu tanpa tertahan kendaraan
+    // di samping/belakangnya.
+    const dalamPersimpangan = jarakBumper < 0;
+    const lampuHidup = statusLampu === 'HIJAU' || statusLampu === 'KUNING';
+    if (dalamPersimpangan && lampuHidup && this.#kecepatan < 0.5) {
+      this.#waktuDiam += delta;
+    } else {
+      this.#waktuDiam = 0;
+    }
+
+    if (this.#waktuDiam > 1500) {
+      targetKecepatan = this.#kecepatanMaks;
     }
   }
 

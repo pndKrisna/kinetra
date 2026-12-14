@@ -1015,14 +1015,14 @@ export class SimulasiEngine {
       laju_timur: bulatkan(this.#daftarJalur.get('TIMUR').spawnRate, 2),
       laju_selatan: bulatkan(this.#daftarJalur.get('SELATAN').spawnRate, 2),
       laju_barat: bulatkan(this.#daftarJalur.get('BARAT').spawnRate, 2),
-      durasi_detik: metrik.durasi_detik,
-      total_kendaraan_selesai: metrik.total_kendaraan_selesai,
-      rata_waktu_tunggu: metrik.rata_waktu_tunggu,
-      rata_panjang_antrean: metrik.rata_panjang_antrean,
-      throughput_per_menit: metrik.throughput_per_menit,
-      jumlah_darurat: ringkasanDaruratFinal.jumlah_darurat,
-      rata_respon_darurat: ringkasanDaruratFinal.rata_respon_darurat,
-      log_darurat: ringkasanDaruratFinal.log_darurat,
+      durasi_detik: Number.isFinite(metrik.durasi_detik) ? metrik.durasi_detik : 0,
+      total_kendaraan_selesai: Number.isFinite(metrik.total_kendaraan_selesai) ? metrik.total_kendaraan_selesai : 0,
+      rata_waktu_tunggu: Number.isFinite(metrik.rata_waktu_tunggu) ? metrik.rata_waktu_tunggu : 0,
+      rata_panjang_antrean: Number.isFinite(metrik.rata_panjang_antrean) ? metrik.rata_panjang_antrean : 0,
+      throughput_per_menit: Number.isFinite(metrik.throughput_per_menit) ? metrik.throughput_per_menit : 0,
+      jumlah_darurat: Number.isFinite(ringkasanDaruratFinal.jumlah_darurat) ? ringkasanDaruratFinal.jumlah_darurat : 0,
+      rata_respon_darurat: ringkasanDaruratFinal.rata_respon_darurat !== null && ringkasanDaruratFinal.rata_respon_darurat !== undefined ? ringkasanDaruratFinal.rata_respon_darurat : null,
+      log_darurat: Array.isArray(ringkasanDaruratFinal.log_darurat) ? ringkasanDaruratFinal.log_darurat : [],
     };
   }
 

@@ -26,12 +26,21 @@ const MODE_KONTROL_VALID = [
 ];
 
 const SKENARIO_VALID = [
+    'KULIAH_NORMAL',
+    'WISUDA_DATANG',
+    'WISUDA_BUBAR',
+    'PKKMB_DATANG',
+    'PKKMB_BUBAR',
+    'GDEMANIK_DATANG',
+    'GDEMANIK_BUBAR',
+    'PEMBANGUNAN_MALAM',
+    'KUSTOM',
+    // Kompatibilitas nama lama
     'HARI_KULIAH_NORMAL',
     'KEDATANGAN_WISUDA',
     'BUBARAN_WISUDA',
     'PKKMB_MAHASISWA_BARU',
     'EVENT_GDE_MANIK',
-    'KUSTOM',
 ];
 
 const JALUR_VALID = [
