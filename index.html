@@ -10,7 +10,7 @@
     href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="./css/style.css?v=19" />
+  <link rel="stylesheet" href="./css/style.css?v=21" />
 </head>
 <body>
   <!-- Notifikasi Toast Minimalis (Pojok Kiri Atas) -->
@@ -492,225 +492,210 @@
     <div id="wadah-dispatser"></div>
   </section>
 
-  <!-- Area Bawah Kanvas / Below the Fold: Komparasi & Riwayat Sesi -->
+  <!-- Area Bawah Kanvas / Below the Fold: Evaluasi & Riwayat Sesi (Light Mode Bento Grid) -->
   <main id="bagian-riwayat">
     <div class="wadah-riwayat">
       <header class="header-bagian">
         <div>
           <h2 class="judul-bagian">Evaluasi performa dan riwayat sesi</h2>
-          <p class="subjudul-bagian">Perbandingan langsung antara kendali lampu statis dan kendali responsif adaptif</p>
+          <p class="subjudul-bagian">Perbandingan langsung kendali lampu statis dan responsif adaptif berdasarkan skenario</p>
+        </div>
+        <div class="filter-evaluasi">
+          <label for="filter-skenario-evaluasi" class="label-kontrol">Skenario</label>
+          <select id="filter-skenario-evaluasi" class="input-pilih">
+            <option value="semua" selected>Semua Skenario</option>
+            <option value="kuliah_normal">Hari Kuliah Normal</option>
+            <option value="wisuda">Wisuda</option>
+            <option value="pkkmb">PKKMB</option>
+            <option value="gdemanik">Event Gde Manik / GOR</option>
+            <option value="pembangunan_malam">Pembangunan Kampus (Malam)</option>
+            <option value="kustom">Kustom</option>
+          </select>
         </div>
       </header>
 
-      <!-- Kartu Komparasi Head-to-Head -->
-      <section class="kartu-panel" aria-label="Perbandingan langsung mode statis dan responsif">
-        <div class="kartu-panel-header">
-          <div>
-            <h3 class="kartu-panel-judul">Perbandingan langsung</h3>
-            <p class="kartu-panel-deskripsi">Rata-rata waktu tunggu kendaraan berdasarkan seluruh sesi tersimpan</p>
+      <!-- Bento Grid 12-Kolom Evaluasi -->
+      <div id="bento-evaluasi" class="bento-grid">
+        <!-- Kartu Hero Efisiensi (span 5) -->
+        <article class="bento-kartu bento-span-5" aria-label="Efisiensi waktu tunggu">
+          <div class="bento-kepala">
+            <span class="bento-label">Efisiensi waktu tunggu (AWT)</span>
+            <span class="bento-badge" id="eval-status-efisiensi">—</span>
           </div>
-        </div>
-
-        <div class="grid-komparasi">
-          <!-- Kolom Mode Statis -->
-          <div class="kolom-komparasi masuk">
-            <div class="komparasi-kepala">
-              <span class="komparasi-nama">Mode Statis</span>
-              <span class="komparasi-meta angka-tabular">2 sesi tersimpan</span>
-            </div>
-            <div class="daftar-metrik-komparasi">
-              <div class="kartu-metrik-komparasi">
-                <span class="metrik-label">Rata-rata tunggu</span>
-                <span id="comp-awt-statis" class="metrik-nilai angka-tabular">17,2 dtk</span>
-              </div>
-              <div class="kartu-metrik-komparasi">
-                <span class="metrik-label">Kendaraan lewat</span>
-                <span class="metrik-nilai angka-tabular">46,5 / sesi</span>
-              </div>
+          <div class="bento-tubuh">
+            <div class="bento-gauge-wrapper">
+              <svg class="gauge-lingkaran" viewBox="0 0 120 120" aria-hidden="true">
+                <circle class="gauge-latar" cx="60" cy="60" r="50" fill="none" stroke="#e2e8f0" stroke-width="10" />
+                <circle class="gauge-progress" id="eval-gauge-progress" cx="60" cy="60" r="50" fill="none" stroke="#2563eb" stroke-width="10" stroke-dasharray="0 314" stroke-linecap="round" />
+              </svg>
+              <span id="eval-persen-efisiensi" class="bento-nilai-tengah">—</span>
             </div>
           </div>
-
-          <!-- Kolom Mode Responsif -->
-          <div class="kolom-komparasi is-unggul masuk">
-            <div class="komparasi-kepala">
-              <span class="komparasi-nama">Mode Responsif</span>
-              <span class="komparasi-meta angka-tabular">1 sesi tersimpan</span>
-            </div>
-            <div class="daftar-metrik-komparasi">
-              <div class="kartu-metrik-komparasi hero-card cobalt">
-                <span class="metrik-label">Rata-rata tunggu</span>
-                <span id="comp-awt-responsif" class="metrik-nilai angka-tabular">11,4 dtk</span>
+          <div class="bento-perbandingan">
+            <div class="bento-baris-mode">
+              <span class="bento-mode-nama">Statis</span>
+              <span id="eval-awt-statis" class="bento-mode-nilai angka-tabular">—</span>
+              <span id="eval-count-statis" class="bento-mode-meta">0 sesi</span>
+              <div class="bento-baris-progres">
+                <div class="bento-progres-lingkaran bg-statis"></div>
               </div>
-              <div class="kartu-metrik-komparasi">
-                <span class="metrik-label">Kendaraan lewat</span>
-                <span class="metrik-nilai angka-tabular">64,0 / sesi</span>
+            </div>
+            <div class="bento-baris-mode">
+              <span class="bento-mode-nama">Responsif</span>
+              <span id="eval-awt-responsif" class="bento-mode-nilai angka-tabular">—</span>
+              <span id="eval-count-responsif" class="bento-mode-meta">0 sesi</span>
+              <div class="bento-baris-progres">
+                <div class="bento-progres-lingkaran bg-responsif"></div>
               </div>
             </div>
           </div>
-        </div>
+        </article>
 
-        <div class="ringkasan-selisih">
-          <p class="teks-selisih">Selisih efisiensi waktu tunggu mode responsif terhadap mode statis</p>
-          <div class="grup-badge-selisih">
-            <span id="comp-selisih-persen" class="badge-selisih is-positif angka-tabular">33,7% lebih cepat</span>
+        <!-- Kartu Throughput (span 4) -->
+        <article class="bento-kartu bento-span-4" aria-label="Kapasitas arus lewat">
+          <div class="bento-kepala">
+            <span class="bento-label">Kapasitas arus lewat</span>
+            <span class="bento-badge" id="eval-delta-throughput">—</span>
           </div>
-        </div>
-      </section>
-
-      <!-- Tabel Riwayat 10 Sesi Terakhir -->
-      <section class="kartu-panel" aria-label="Tabel riwayat sesi simulasi">
-        <div class="kartu-panel-header">
-          <div>
-            <h3 class="kartu-panel-judul">Riwayat 10 sesi terakhir</h3>
-            <p class="kartu-panel-deskripsi">Klik tombol detail untuk melihat catatan waktu respons ambulans pada sesi terkait</p>
+          <div class="bento-tubuh">
+            <div class="bento-baris-mode">
+              <span class="bento-mode-nama">Statis</span>
+              <span id="eval-throughput-statis" class="bento-mode-nilai angka-tabular">—</span>
+              <div class="bento-baris-progres">
+                <div class="bento-progres-lingkaran bg-statis" style="width: 42%"></div>
+              </div>
+            </div>
+            <div class="bento-baris-mode">
+              <span class="bento-mode-nama">Responsif</span>
+              <span id="eval-throughput-responsif" class="bento-mode-nilai angka-tabular">—</span>
+              <div class="bento-baris-progres">
+                <div class="bento-progres-lingkaran bg-responsif" style="width: 68%"></div>
+              </div>
+            </div>
           </div>
-        </div>
+        </article>
 
-        <div class="pembungkus-tabel">
-          <table class="tabel-riwayat">
-            <thead>
-              <tr>
-                <th scope="col">Waktu simpan</th>
-                <th scope="col">Mode</th>
-                <th scope="col">Preset</th>
-                <th scope="col" class="kolom-angka">Durasi</th>
-                <th scope="col" class="kolom-angka">Rata-rata tunggu</th>
-                <th scope="col" class="kolom-angka">Kendaraan lewat</th>
-                <th scope="col" class="kolom-aksi">Log darurat</th>
-              </tr>
-            </thead>
-            <tbody id="tabel-riwayat-sesi">
-              <!-- Baris 1: Responsif dengan 2 log darurat (detail aktif) -->
-              <tr class="baris-sesi">
-                <td class="angka-tabular">09 Des 2026, 12.38</td>
-                <td><span class="badge-mode mode-responsif">Responsif</span></td>
-                <td>Padat asimetris</td>
-                <td class="kolom-angka">03:00</td>
-                <td class="kolom-angka">11,4 dtk</td>
-                <td class="kolom-angka">64</td>
-                <td class="kolom-aksi">
-                  <button
-                    type="button"
-                    class="tombol-detail-log btn-detail-darurat"
-                    data-target="detail-sesi-1"
-                    aria-controls="detail-sesi-1"
-                    aria-expanded="false"
-                  >
-                    <span class="label-detail">2 darurat</span>
-                    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <polyline points="5 8 10 13 15 8" />
-                    </svg>
-                  </button>
-                </td>
-              </tr>
-              <tr id="detail-sesi-1" class="baris-detail-darurat">
-                <td colspan="7">
-                  <div class="laci-log-darurat">
-                    <div class="laci-log-header">
-                      <span class="laci-log-judul">Rincian respons kendaraan darurat</span>
-                      <span class="laci-log-jumlah">2 kejadian tercatat</span>
-                    </div>
-                    <table class="tabel-log-darurat">
-                      <thead>
-                        <tr>
-                          <th scope="col">Urutan</th>
-                          <th scope="col">Jalur asal</th>
-                          <th scope="col">Waktu deteksi</th>
-                          <th scope="col">Waktu melintas</th>
-                          <th scope="col">Durasi respons</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <tr>
-                          <td>1</td>
-                          <td>Barat</td>
-                          <td>00:52</td>
-                          <td>00:56</td>
-                          <td>4,2 dtk</td>
-                        </tr>
-                        <tr>
-                          <td>2</td>
-                          <td>Utara</td>
-                          <td>02:08</td>
-                          <td>02:13</td>
-                          <td>5,1 dtk</td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
-                </td>
-              </tr>
+        <!-- Kartu Ambulans (span 3) -->
+        <article class="bento-kartu bento-span-3" aria-label="Respons ambulans">
+          <div class="bento-kepala">
+            <span class="bento-label">Respons ambulans</span>
+            <span class="bento-badge" id="eval-total-ambulans">0 unit</span>
+          </div>
+          <div class="bento-tubuh">
+            <div class="bento-baris-mode">
+              <span class="bento-mode-nama">Statis</span>
+              <span id="eval-ambulans-statis" class="bento-mode-nilai angka-tabular">—</span>
+            </div>
+            <div class="bento-baris-mode">
+              <span class="bento-mode-nama">Responsif</span>
+              <span id="eval-ambulans-responsif" class="bento-mode-nilai angka-tabular">—</span>
+            </div>
+          </div>
+        </article>
 
-              <!-- Baris 2: Statis dengan 1 log darurat -->
-              <tr class="baris-sesi">
-                <td class="angka-tabular">09 Des 2026, 12.24</td>
-                <td><span class="badge-mode mode-statis">Statis</span></td>
-                <td>Padat asimetris</td>
-                <td class="kolom-angka">03:00</td>
-                <td class="kolom-angka">19,8 dtk</td>
-                <td class="kolom-angka">51</td>
-                <td class="kolom-aksi">
-                  <button
-                    type="button"
-                    class="tombol-detail-log btn-detail-darurat"
-                    data-target="detail-sesi-2"
-                    aria-controls="detail-sesi-2"
-                    aria-expanded="false"
-                  >
-                    <span class="label-detail">1 darurat</span>
-                    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <polyline points="5 8 10 13 15 8" />
-                    </svg>
-                  </button>
-                </td>
-              </tr>
-              <tr id="detail-sesi-2" class="baris-detail-darurat">
-                <td colspan="7">
-                  <div class="laci-log-darurat">
-                    <div class="laci-log-header">
-                      <span class="laci-log-judul">Rincian respons kendaraan darurat</span>
-                      <span class="laci-log-jumlah">1 kejadian tercatat</span>
-                    </div>
-                    <table class="tabel-log-darurat">
-                      <thead>
-                        <tr>
-                          <th scope="col">Urutan</th>
-                          <th scope="col">Jalur asal</th>
-                          <th scope="col">Waktu deteksi</th>
-                          <th scope="col">Waktu melintas</th>
-                          <th scope="col">Durasi respons</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <tr>
-                          <td>1</td>
-                          <td>Selatan</td>
-                          <td>01:34</td>
-                          <td>01:47</td>
-                          <td>12,6 dtk</td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
-                </td>
-              </tr>
+        <!-- Kartu Grafik per Skenario (span 12) -->
+        <article class="bento-kartu bento-span-12" aria-label="Perbandingan waktu tunggu per skenario">
+          <div class="bento-kepala">
+            <span class="bento-label">Perbandingan waktu tunggu per skenario</span>
+            <div class="bento-legenda">
+              <span class="bento-item-legenda"><span class="bento-warna-legenda bg-statis"></span>Statis</span>
+              <span class="bento-item-legenda"><span class="bento-warna-legenda bg-responsif"></span>Responsif</span>
+            </div>
+          </div>
+          <div class="bento-tubuh" id="eval-grafik-skenario">
+            <div class="grafik-kolom-skenario">
+              <div class="grafik-batang-wrapper">
+                <div class="grafik-batang bg-statis" style="height: 38%" title="Statis: 17,2 dtk"></div>
+                <div class="grafik-batang bg-responsif" style="height: 67%" title="Responsif: 11,4 dtk"></div>
+              </div>
+              <span class="grafik-label-skenario">Kuliah Normal</span>
+              <span class="grafik-nilai">17,2 / 11,4 dtk</span>
+            </div>
+            <div class="grafik-kolom-skenario">
+              <div class="grafik-batang-wrapper">
+                <div class="grafik-batang bg-statis" style="height: 55%" title="Statis: 22,1 dtk"></div>
+                <div class="grafik-batang bg-responsif" style="height: 73%" title="Responsif: 14,9 dtk"></div>
+              </div>
+              <span class="grafik-label-skenario">Wisuda</span>
+              <span class="grafik-nilai">22,1 / 14,9 dtk</span>
+            </div>
+            <div class="grafik-kolom-skenario">
+              <div class="grafik-batang-wrapper">
+                <div class="grafik-batang bg-statis" style="height: 72%" title="Statis: 25,4 dtk"></div>
+                <div class="grafik-batang bg-responsif" style="height: 82%" title="Responsif: 17,3 dtk"></div>
+              </div>
+              <span class="grafik-label-skenario">PKKMB</span>
+              <span class="grafik-nilai">25,4 / 17,3 dtk</span>
+            </div>
+            <div class="grafik-kolom-skenario">
+              <div class="grafik-batang-wrapper">
+                <div class="grafik-batang bg-statis" style="height: 60%" title="Statis: 18,7 dtk"></div>
+                <div class="grafik-batang bg-responsif" style="height: 79%" title="Responsif: 12,8 dtk"></div>
+              </div>
+              <span class="grafik-label-skenario">Gde Manik</span>
+              <span class="grafik-nilai">18,7 / 12,8 dtk</span>
+            </div>
+            <div class="grafik-kolom-skenario">
+              <div class="grafik-batang-wrapper">
+                <div class="grafik-batang bg-statis" style="height: 28%" title="Statis: 9,5 dtk"></div>
+                <div class="grafik-batang bg-responsif" style="height: 48%" title="Responsif: 6,2 dtk"></div>
+              </div>
+              <span class="grafik-label-skenario">Pembangunan Malam</span>
+              <span class="grafik-nilai">9,5 / 6,2 dtk</span>
+            </div>
+          </div>
+        </article>
+      </div>
 
-              <!-- Baris 3: Statis dengan 0 darurat tanpa tombol detail -->
-              <tr class="baris-sesi">
-                <td class="angka-tabular">09 Des 2026, 12.10</td>
-                <td><span class="badge-mode mode-statis">Statis</span></td>
-                <td>Normal</td>
-                <td class="kolom-angka">02:30</td>
-                <td class="kolom-angka">14,6 dtk</td>
-                <td class="kolom-angka">42</td>
-                <td class="kolom-aksi">
-                  <span class="teks-tanpa-darurat">0 darurat</span>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
+      <!-- Master-Detail Split Riwayat Sesi -->
+      <div id="riwayat-master-detail" class="master-detail">
+        <aside class="master-panel" id="panel-master-sesi">
+          <div class="master-kepala">
+            <h3 class="master-judul">Riwayat sesi tersimpan</h3>
+            <span id="eval-jumlah-riwayat" class="master-meta">0 sesi</span>
+          </div>
+          <div class="master-filter-mode">
+            <button type="button" class="filter-mode-btn aktif" data-filter-mode="semua">Semua</button>
+            <button type="button" class="filter-mode-btn" data-filter-mode="statis">Statis</button>
+            <button type="button" class="filter-mode-btn" data-filter-mode="responsif">Responsif</button>
+          </div>
+          <div class="daftar-sesi-master" id="daftar-sesi-master">
+            <!-- Baris sesi akan diisi oleh JS -->
+          </div>
+        </aside>
+
+        <section class="detail-panel" id="panel-detail-sesi">
+          <div class="detail-kepala">
+            <h3 id="detail-judul-sesi" class="detail-judul">Pilih sesi</h3>
+            <span id="detail-badge-mode" class="detail-badge">—</span>
+            <button type="button" id="btn-hapus-sesi" class="btn-hapus-sesi" disabled>Hapus</button>
+          </div>
+          <div class="detail-metrik-grid">
+            <div class="detail-metrik">
+              <span class="detail-metrik-label">Durasi</span>
+              <span id="detail-durasi" class="detail-metrik-nilai">—</span>
+            </div>
+            <div class="detail-metrik">
+              <span class="detail-metrik-label">Rata-rata tunggu</span>
+              <span id="detail-awt" class="detail-metrik-nilai">—</span>
+            </div>
+            <div class="detail-metrik">
+              <span class="detail-metrik-label">Kendaraan lewat</span>
+              <span id="detail-throughput" class="detail-metrik-nilai">—</span>
+            </div>
+            <div class="detail-metrik">
+              <span class="detail-metrik-label">Unit ambulans</span>
+              <span id="detail-ambulans-count" class="detail-metrik-nilai">—</span>
+            </div>
+          </div>
+          <div class="detail-log-ambulans">
+            <h4 class="detail-log-judul">Catatan respons ambulans</h4>
+            <div id="detail-log-ambulans" class="detail-log-tubuh">
+              <p class="detail-log-kosong">Pilih sesi untuk melihat rincian.</p>
+            </div>
+          </div>
+        </section>
+      </div>
     </div>
   </main>
 
@@ -730,6 +715,6 @@
       tampilkanErrorRuntime(String(ev.reason), 'promise', 0, 0);
     });
   </script>
-  <script type="module" src="./js/main.js?v=19"></script>
+  <script type="module" src="./js/main.js?v=20"></script>
 </body>
 </html>
