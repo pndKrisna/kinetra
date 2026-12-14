@@ -249,8 +249,8 @@ export class RendererKanvas {
           ? window.innerHeight
           : tinggiLogis;
 
-    // Uniform fit: ruang logis 1600 x 900 selalu muat utuh di tengah layar
-    const skala = Math.min(lebarWadah / lebarLogis, tinggiWadah / tinggiLogis);
+    // Cover-fit: ruang logis 1600 x 900 selalu menutupi penuh kontainer di tengah layar
+    const skala = Math.max(lebarWadah / lebarLogis, tinggiWadah / tinggiLogis);
     this.#skala = Math.max(0.1, skala);
     this.#offsetX = (lebarWadah - lebarLogis * this.#skala) / 2;
     this.#offsetY = (tinggiWadah - tinggiLogis * this.#skala) / 2;

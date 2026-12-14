@@ -7,7 +7,28 @@ import { SimulasiEngine } from './core/SimulasiEngine.js';
 import { ApiService } from './services/ApiService.js';
 import { PengelolaUI } from './ui/PengelolaUI.js';
 
+if ('scrollRestoration' in history) {
+  history.scrollRestoration = 'manual';
+}
+if (window.location.hash === '#bagian-riwayat') {
+  history.replaceState(null, '', window.location.pathname + window.location.search);
+}
+window.scrollTo(0, 0);
+
 document.addEventListener('DOMContentLoaded', () => {
+  window.scrollTo(0, 0);
+
+  const tautanRiwayat = document.querySelector('.tautan-gulir-riwayat');
+  if (tautanRiwayat) {
+    tautanRiwayat.addEventListener('click', (event) => {
+      event.preventDefault();
+      const target = document.querySelector(tautanRiwayat.dataset.scrollTo || '#bagian-riwayat');
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    });
+  }
+
   const kanvas = document.getElementById('kanvas-simulasi');
   const renderer = new RendererKanvas(kanvas, { autoResize: true });
 

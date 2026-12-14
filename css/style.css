@@ -143,6 +143,10 @@ html {
   font-size: 16px;
   scroll-behavior: smooth;
   overflow-x: hidden;
+  margin: 0;
+  padding: 0;
+  border: none;
+  outline: none;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -153,6 +157,10 @@ body {
   height: auto;
   overflow-x: hidden;
   overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  border: none;
+  outline: none;
   font-family: var(--ts-font-sans);
   font-size: 14px;
   line-height: 1.5;
