@@ -3967,8 +3967,10 @@ export class PengelolaUI {
         elLogJudul.innerHTML = `Catatan Log Ambulans <span id="detail-log-jumlah">(${daftarLog.length} Kejadian)</span>`;
       }
       if (daftarLog.length === 0) {
-        elLog.innerHTML = `<p class="detail-log-kosong">Tidak ada panggilan darurat pada sesi ini.</p>`;
+        const delayAwalLog = this._masterDetailSudahKoreografi ? 40 : 340;
+        elLog.innerHTML = `<p class="detail-log-kosong" style="--delay-awal-log: ${delayAwalLog}ms">Tidak ada panggilan darurat pada sesi ini.</p>`;
       } else {
+        const delayAwalLog = this._masterDetailSudahKoreografi ? 40 : 340;
         elLog.innerHTML = `
           <table class="tabel-log-darurat">
             <thead>
@@ -3980,11 +3982,11 @@ export class PengelolaUI {
                 <th scope="col">Durasi respons</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody style="--delay-awal-log: ${delayAwalLog}ms;">
               ${daftarLog
                 .map(
                   (log, idx) => `
-                  <tr>
+                  <tr class="baris-log-ambulans-masuk" style="--urutan-log: ${idx}">
                     <td>${idx + 1}</td>
                     <td>${this._escapeHtml(log?.jalur_asal ?? '-')}</td>
                     <td>${this._formatDurasi(log?.waktu_deteksi_detik)}</td>

@@ -3007,6 +3007,21 @@ body.evaluasi-aktif #bagian-riwayat {
   transition-delay: calc(var(--urutan-item, 0) * 60ms + 140ms);
 }
 
+@keyframes masukBarisLogAmbulans {
+  0% { opacity: 0; transform: translateY(8px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+.baris-log-ambulans-masuk {
+  animation: masukBarisLogAmbulans 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--urutan-log, 0) * 55ms + var(--delay-awal-log, 0ms));
+}
+
+.detail-log-kosong {
+  animation: masukBarisLogAmbulans 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: var(--delay-awal-log, 0ms);
+}
+
 html.siap-animasi-hud #kartu-statistik,
 html.siap-animasi-hud #sidebar-kendali,
 html.siap-animasi-hud #wadah-dispatser {
