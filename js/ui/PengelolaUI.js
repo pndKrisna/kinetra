@@ -115,7 +115,7 @@ export class DispatserDarurat {
    */
   _bangunDOM() {
     const dock = document.createElement('div');
-    dock.className = 'dispatser-dock';
+    dock.className = 'dispatser-dock pra-masuk';
     dock.setAttribute('role', 'region');
     dock.setAttribute('aria-label', 'Dispatser Ambulans Darurat');
 
@@ -151,6 +151,11 @@ export class DispatserDarurat {
       ikonWrap.append(svgIkon, teksCooldown, barCooldown);
       tombol.append(ikonWrap, tooltipEl);
 
+      // Kelas entrance staggered hanya pada tombol slot arah (Utara/Timur/Selatan/Barat),
+      // bukan pada tooltip agar tooltip tetap tersembunyi hingga di-hover.
+      tombol.classList.add('pra-masuk-slot');
+      tombol.style.setProperty('--urutan-item', String(index));
+
       tombol.addEventListener('click', (event) => this._handleSlotClick(event, index));
 
       const entriSlot = {
@@ -160,6 +165,7 @@ export class DispatserDarurat {
         tooltip: item.tooltip,
         rotasi: item.rotasi,
         el: tombol,
+        ikonWrap,
         ikonEl: svgIkon,
         cooldownTeksEl: teksCooldown,
         tooltipEl,
@@ -175,6 +181,31 @@ export class DispatserDarurat {
 
     this._dockEl = dock;
     this._trackEl = track;
+
+    // Picu transisi masuk setelah frame pertama kanvas benar-benar tampil
+    // (double requestAnimationFrame + jeda 140ms), lalu lepaskan kelas .pra-masuk
+    // sehingga browser menganimasikan opacity & transform setiap frame.
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        setTimeout(() => {
+          dock.classList.remove('pra-masuk');
+          for (const slot of this._slots) {
+            slot.el.classList.remove('pra-masuk-slot');
+          }
+        }, 140);
+      });
+    });
+
+    // Bersihkan properti inline & kelas transisi setelah selesai (~950ms) agar
+    // :hover, klik spawn, cooldown, dan transisi halaman Evaluasi berjalan normal.
+    // Hanya sekali saat initial load.
+    setTimeout(() => {
+      for (const slot of this._slots) {
+        slot.el.style.removeProperty('--urutan-item');
+      }
+    }, 950);
+
+    return this;
   }
 
   /**
@@ -949,7 +980,19 @@ export class PengelolaUI {
   #lastSnapshot = null;
   #rafSlider = new Map();
   #rafAngka = new Map();
+  #rafDonat = new Map();
+  #rafBento = null;
+  #tinggiBarStatisTerakhir = null;
+  #tinggiBarResponsifTerakhir = null;
+  #lebarBarThrRespTerakhir = null;
+  #lebarBarThrStatisTerakhir = null;
+  #tinggiBarSkenarioTerakhir = new Map();
   #inspekturSudahRenderAwal = false;
+  #evaluasiSudahKoreografi = false;
+  _masterDetailSudahKoreografi = false;
+  _masterDetailObserver = null;
+  _masterDetailSudahKoreografi = false;
+  _masterDetailObserver = null;
 
   constructor(opsi = {}) {
     this.opsi = {
@@ -973,6 +1016,11 @@ export class PengelolaUI {
     this.dispatser = null;
     this._toastTimer = null;
     this._listeners = [];
+    this._sedangTransisiHalaman = false;
+    this._halamanEvaluasiAktif = false;
+    this._touchStartY = 0;
+    this._evaluasiSudahRenderPertama = false;
+    this._offsetDonatTerakhir = null;
 
     // State parameter per lengan (tidak dibagi referensi antar lengan)
     this.#komposisiPerLengan = {};
@@ -1376,6 +1424,12 @@ export class PengelolaUI {
       this._sinkronkanSemuaPill();
     });
 
+    // Transisi overlap: scroll/gesture untuk buka/tutup halaman evaluasi
+    this._pasangEvent(window, 'wheel', (e) => this._handleWheelNav(e), { passive: false });
+    this._pasangEvent(window, 'touchstart', (e) => this._touchStartY = e.touches[0].clientY, { passive: true });
+    this._pasangEvent(window, 'touchmove', (e) => this._handleTouchNav(e), { passive: false });
+    this._pasangEvent(window, 'keydown', (e) => this._handleKeyNav(e));
+
     // Tombol Mulai / Jeda
     this._pasangEvent(this.btnStartPause, 'click', () => {
       this.toggleStartPause();
@@ -1431,6 +1485,540 @@ export class PengelolaUI {
         }
       });
     }
+  }
+
+  /**
+   * Handler navigasi roda gulir (wheel) untuk transisi overlap.
+   */
+  _handleWheelNav(e) {
+    if (this._sedangTransisiHalaman) return;
+    const delta = e.deltaY;
+    if (!this._halamanEvaluasiAktif) {
+      if (delta > 12) {
+        e.preventDefault();
+        this.bukaHalamanEvaluasi();
+      }
+    } else {
+      const panel = document.getElementById('bagian-riwayat');
+      if (panel && panel.scrollTop <= 2 && delta < -12) {
+        e.preventDefault();
+        this.tutupHalamanEvaluasi();
+      }
+    }
+  }
+
+  /**
+   * Handler navigasi sentuh (touch) untuk transisi overlap.
+   */
+  _handleTouchNav(e) {
+    if (this._sedangTransisiHalaman) return;
+    const touch = e.touches[0];
+    if (!touch) return;
+    const deltaY = this._touchStartY - touch.clientY;
+    if (!this._halamanEvaluasiAktif) {
+      if (deltaY > 35) {
+        e.preventDefault();
+        this.bukaHalamanEvaluasi();
+      }
+    } else {
+      const panel = document.getElementById('bagian-riwayat');
+      if (panel && panel.scrollTop <= 2 && deltaY < -35) {
+        e.preventDefault();
+        this.tutupHalamanEvaluasi();
+      }
+    }
+  }
+
+  /**
+   * Handler navigasi keyboard untuk transisi overlap.
+   */
+  _handleKeyNav(e) {
+    if (this._sedangTransisiHalaman) return;
+    if (!this._halamanEvaluasiAktif) {
+      if (e.key === 'ArrowDown' || e.key === 'PageDown') {
+        e.preventDefault();
+        this.bukaHalamanEvaluasi();
+      }
+    } else {
+      if (e.key === 'ArrowUp' || e.key === 'PageUp') {
+        const panel = document.getElementById('bagian-riwayat');
+        if (panel && panel.scrollTop <= 2) {
+          e.preventDefault();
+          this.tutupHalamanEvaluasi();
+        }
+      }
+    }
+  }
+
+  /**
+   * Membuka halaman evaluasi (overlap sheet meluncur ke atas).
+   */
+  bukaHalamanEvaluasi() {
+    if (this._sedangTransisiHalaman || this._halamanEvaluasiAktif) return;
+    this._sedangTransisiHalaman = true;
+    this._halamanEvaluasiAktif = true;
+
+    const panel = document.getElementById('bagian-riwayat');
+    if (panel) {
+      panel.scrollTop = 0;
+    }
+
+    document.body.classList.add('evaluasi-aktif');
+    this.#perbaruiIndikatorTabSkenario();
+
+    // Siapkan kelas koreografi sebelum transisi sheet selesai
+    // Zona atas (Bento): siap-koreografi-atas
+    // Zona bawah (Master-Detail): siap-koreografi-bawah (tersembunyi sampai scroll)
+    if (!this.#evaluasiSudahKoreografi) {
+      const bagian = document.getElementById('bagian-riwayat');
+      if (bagian) {
+        bagian.classList.add('siap-koreografi-atas', 'siap-koreografi-bawah');
+        bagian.classList.remove('koreografi-atas-jalan', 'koreografi-bawah-jalan');
+      }
+    }
+
+    // Tunda animasi awal konten evaluasi 420ms agar meluncur bersamaan selesai transisi sheet
+    if (!this._evaluasiSudahRenderPertama) {
+      this._evaluasiSudahRenderPertama = true;
+      setTimeout(() => {
+        this._triggerEvaluasiReveal();
+      }, 420);
+    }
+
+    // Pemicu koreografi zona atas (header + tab bar + 4 kartu Bento Grid)
+    // 300ms setelah sheet mulai meluncur.
+    if (!this.#evaluasiSudahKoreografi) {
+      setTimeout(() => {
+        this._jalankanKoreografiEvaluasi();
+      }, 300);
+    }
+
+    try {
+      setTimeout(() => {
+        this._sedangTransisiHalaman = false;
+      }, 820);
+    } finally {
+      // Jamin pembukaan kunci meski error
+    }
+  }
+
+  /**
+   * Menjalankan koreografi zona atas (Header + Tab Bar + 4 Kartu Bento Grid).
+   * Master-Detail di zona bawah ditangani terpisah via IntersectionObserver saat scroll.
+   */
+  _jalankanKoreografiEvaluasi() {
+    const bagian = document.getElementById('bagian-riwayat');
+    if (!bagian) return;
+
+    // Set state awal untuk zona atas & bawah
+    bagian.classList.add('siap-koreografi-atas', 'siap-koreografi-bawah');
+    bagian.classList.remove('koreografi-atas-jalan', 'koreografi-bawah-jalan');
+
+    // Paksa donat progres ke posisi kosong 0% pada inisialisasi pertama (belum koreografi)
+    if (!this.#evaluasiSudahKoreografi) {
+      const circleAwal = document.getElementById('eval-gauge-progress');
+      if (circleAwal) {
+        const rAwal = parseFloat(circleAwal.getAttribute('r')) || 66;
+        const kelilingAwal = 2 * Math.PI * rAwal;
+        circleAwal.style.strokeDasharray = String(kelilingAwal);
+        circleAwal.style.strokeDashoffset = String(kelilingAwal);
+        this._offsetDonatTerakhir = kelilingAwal;
+      }
+    }
+
+    // Pemicu koreografi zona atas (Bento Grid)
+    requestAnimationFrame(() => {
+      bagian.classList.add('koreografi-atas-jalan');
+    });
+
+    // Jalankan seluruh elemen grafik + angka dalam satu master rAF loop pada timer 340ms
+    setTimeout(() => {
+      const elJumlahSesi = document.getElementById('eval-jumlah-sesi');
+      const elPersen = document.getElementById('eval-selisih-persen');
+      const elGaugeTengah = document.getElementById('eval-persen-efisiensi');
+      const elNilaiStatis = document.getElementById('eval-nilai-statis');
+      const elNilaiResponsif = document.getElementById('eval-nilai-responsif');
+      const elPenghematan = document.getElementById('eval-penghematan-per-kendaraan');
+      const elGauge = document.getElementById('eval-gauge-progress');
+
+      const targetJumlahSesi = elJumlahSesi?.dataset?.target ? parseInt(elJumlahSesi.dataset.target, 10) : 19;
+      const targetPersen = elPersen?.dataset?.target ? parseFloat(elPersen.dataset.target) : 39.7;
+      const targetGauge = elGaugeTengah?.dataset?.target ? parseFloat(elGaugeTengah.dataset.target) : 39.7;
+      const targetStatis = elNilaiStatis?.dataset?.target ? parseFloat(elNilaiStatis.dataset.target) : 22.94;
+      const targetResponsif = elNilaiResponsif?.dataset?.target ? parseFloat(elNilaiResponsif.dataset.target) : 13.82;
+      const targetPenghematan = elPenghematan?.dataset?.target ? parseFloat(elPenghematan.dataset.target) : 9.12;
+
+      // ---- KARTU 2: Kapasitas Lintas ----
+      const elDeltaThr = document.getElementById('eval-delta-throughput');
+      const elThrHero = document.getElementById('eval-throughput-responsif-nilai');
+      const elThrStatisSub = document.getElementById('eval-throughput-statis-nilai');
+      const elThrRespVal = document.getElementById('eval-throughput-responsif');
+      const elThrStatVal = document.getElementById('eval-throughput-statis');
+      const elBarThrResp = document.getElementById('isian-kapasitas-responsif');
+      const elBarThrStat = document.getElementById('isian-kapasitas-statis');
+
+      const targetDeltaThr = elDeltaThr?.dataset?.target ? parseFloat(elDeltaThr.dataset.target) : 18.2;
+      const targetThrHero = elThrHero?.dataset?.target ? parseFloat(elThrHero.dataset.target) : 57.3;
+      const targetThrStatisSub = elThrStatisSub?.dataset?.target ? parseFloat(elThrStatisSub.dataset.target) : 48.4;
+      const targetThrRespVal = elThrRespVal?.dataset?.target ? parseFloat(elThrRespVal.dataset.target) : 57.3;
+      const targetThrStatVal = elThrStatVal?.dataset?.target ? parseFloat(elThrStatVal.dataset.target) : 48.4;
+
+      // ---- KARTU 3: Respons Darurat Ambulans ----
+      const elDeltaRes = document.getElementById('eval-delta-respons');
+      const elResHero = document.getElementById('eval-responsif-respons');
+      const elResStatisSub = document.getElementById('eval-statis-respons');
+      const elTundaStatis = document.getElementById('eval-tunda-statis');
+      const elTundaResponsif = document.getElementById('eval-tunda-responsif');
+      const elBarStatis = document.getElementById('eval-batang-statis');
+      const elBarResponsif = document.getElementById('eval-batang-responsif');
+
+      const targetDeltaRes = elDeltaRes?.dataset?.target ? parseFloat(elDeltaRes.dataset.target) : 69.3;
+      const targetResHero = elResHero?.dataset?.target ? parseFloat(elResHero.dataset.target) : 10.36;
+      const targetResStatisSub = elResStatisSub?.dataset?.target ? parseFloat(elResStatisSub.dataset.target) : 33.72;
+      const targetTundaStatis = elTundaStatis?.dataset?.target ? parseFloat(elTundaStatis.dataset.target) : 33.72;
+      const targetTundaResponsif = elTundaResponsif?.dataset?.target ? parseFloat(elTundaResponsif.dataset.target) : 10.36;
+
+      // ---- KARTU 4: Grafik Skenario ----
+      const grafikContainer = document.getElementById('eval-grafik-skenario');
+      const grafikNilaiEls = grafikContainer ? grafikContainer.querySelectorAll('.grafik-nilai-statis, .grafik-nilai-responsif') : [];
+      const grafikTargets = Array.from(grafikNilaiEls).map((el) => {
+        const target = el.dataset?.target ? parseFloat(el.dataset.target) : null;
+        return { el, target };
+      });
+
+      const r = elGauge ? (parseFloat(elGauge.getAttribute('r')) || 66) : 66;
+      const keliling = 2 * Math.PI * r;
+      const offsetAwalDonat = this._offsetDonatTerakhir ?? keliling;
+      const offsetAkhirDonat = keliling - (targetGauge / 100) * keliling;
+
+      // Batang Kartu 1 & Kartu 2: mulai dari nol pada initial load
+      const maksAwt = Math.max(targetStatis, targetResponsif || 0, 1);
+      const tStatis = targetStatis > 0 ? Math.max(14, Math.round((targetStatis / maksAwt) * 76)) : 6;
+      const tResp = targetResponsif > 0 ? Math.max(14, Math.round((targetResponsif / maksAwt) * 76)) : 6;
+      const maksTp = Math.max(targetThrStatVal, targetThrRespVal, 1);
+      const persenThrResp = targetThrRespVal > 0 ? Math.max(8, Math.round((targetThrRespVal / maksTp) * 100)) : 0;
+      const persenThrStatis = targetThrStatVal > 0 ? Math.max(8, Math.round((targetThrStatVal / maksTp) * 100)) : 0;
+
+      this.#tinggiBarStatisTerakhir = 6;
+      this.#tinggiBarResponsifTerakhir = 6;
+      this.#lebarBarThrRespTerakhir = 0;
+      this.#lebarBarThrStatisTerakhir = 0;
+
+      const formatStatis = (v) => {
+        const negatif = v < 0;
+        let teks = Math.abs(v).toFixed(2).replace('.', ',');
+        return teks + ' dtk';
+      };
+      const formatResponsif = (v) => {
+        const negatif = v < 0;
+        let teks = Math.abs(v).toFixed(2).replace('.', ',');
+        return teks + ' dtk';
+      };
+
+      const daftarCallback = [];
+
+      // Angka Kartu 1 (mulai dari 0)
+      if (elJumlahSesi) {
+        daftarCallback.push((e) => {
+          elJumlahSesi.textContent = Math.floor(e * targetJumlahSesi) + ' Sesi Terkalibrasi';
+        });
+      }
+      if (elPersen) {
+        daftarCallback.push((e) => {
+          const v = -targetPersen * e;
+          const teks = Math.abs(v).toFixed(1).replace('.', ',');
+          elPersen.textContent = '-' + teks + '%';
+        });
+      }
+      if (elGaugeTengah) {
+        daftarCallback.push((e) => {
+          const v = targetGauge * e;
+          elGaugeTengah.textContent = v.toFixed(1).replace('.', ',') + '%';
+        });
+      }
+      if (elNilaiStatis) {
+        daftarCallback.push((e) => {
+          elNilaiStatis.textContent = formatStatis(targetStatis * e);
+        });
+      }
+      if (elNilaiResponsif) {
+        daftarCallback.push((e) => {
+          elNilaiResponsif.textContent = formatResponsif(targetResponsif * e);
+        });
+      }
+      if (elPenghematan) {
+        daftarCallback.push((e) => {
+          const v = targetPenghematan * e;
+          elPenghematan.textContent = v.toFixed(2).replace('.', ',') + ' detik / lintasan';
+        });
+      }
+
+      // Angka Kartu 2
+      if (elDeltaThr) {
+        daftarCallback.push((e) => {
+          const v = targetDeltaThr * e;
+          elDeltaThr.textContent = (v >= 0 ? '+' : '') + v.toFixed(1).replace('.', ',') + '%';
+        });
+      }
+      if (elThrHero) {
+        daftarCallback.push((e) => {
+          elThrHero.textContent = (targetThrHero * e).toFixed(1).replace('.', ',');
+        });
+      }
+      if (elThrStatisSub) {
+        daftarCallback.push((e) => {
+          elThrStatisSub.textContent = (targetThrStatisSub * e).toFixed(1).replace('.', ',') + ' kend/sesi';
+        });
+      }
+      if (elThrRespVal) {
+        daftarCallback.push((e) => {
+          elThrRespVal.textContent = (targetThrRespVal * e).toFixed(1).replace('.', ',') + ' kend/sesi';
+        });
+      }
+      if (elThrStatVal) {
+        daftarCallback.push((e) => {
+          elThrStatVal.textContent = (targetThrStatVal * e).toFixed(1).replace('.', ',') + ' kend/sesi';
+        });
+      }
+
+      // Angka Kartu 3
+      if (elDeltaRes) {
+        daftarCallback.push((e) => {
+          const v = targetDeltaRes * e;
+          elDeltaRes.textContent = (v >= 0 ? '+' : '') + v.toFixed(1).replace('.', ',') + '%';
+        });
+      }
+      if (elResHero) {
+        daftarCallback.push((e) => {
+          elResHero.textContent = (targetResHero * e).toFixed(2).replace('.', ',');
+        });
+      }
+      if (elResStatisSub) {
+        daftarCallback.push((e) => {
+          elResStatisSub.textContent = (targetResStatisSub * e).toFixed(2).replace('.', ',') + ' dtk';
+        });
+      }
+      if (elTundaStatis) {
+        daftarCallback.push((e) => {
+          elTundaStatis.textContent = (targetTundaStatis * e).toFixed(2).replace('.', ',');
+        });
+      }
+      if (elTundaResponsif) {
+        daftarCallback.push((e) => {
+          elTundaResponsif.textContent = (targetTundaResponsif * e).toFixed(2).replace('.', ',');
+        });
+      }
+
+      // Angka Kartu 4 (mulai dari 0)
+      for (const { el, target } of grafikTargets) {
+        if (target === null || !Number.isFinite(target)) continue;
+        daftarCallback.push((e) => {
+          el.textContent = (target * e).toFixed(1).replace('.', ',');
+        });
+      }
+
+      // Busur donat (mulai dari 0% = offset keliling)
+      if (elGauge) {
+        daftarCallback.push((e) => {
+          const offset = offsetAwalDonat + (offsetAkhirDonat - offsetAwalDonat) * e;
+          elGauge.style.strokeDashoffset = String(offset);
+          elGauge.setAttribute('stroke-dashoffset', String(offset));
+          this._offsetDonatTerakhir = offset;
+        });
+      }
+
+      // Batang vertikal Kartu 1
+      if (elBarStatis) {
+        daftarCallback.push((e) => {
+          elBarStatis.style.height = (6 + (tStatis - 6) * e) + 'px';
+        });
+      }
+      if (elBarResponsif) {
+        daftarCallback.push((e) => {
+          elBarResponsif.style.height = (6 + (tResp - 6) * e) + 'px';
+        });
+      }
+
+      // Batang horizontal Kartu 2
+      if (elBarThrResp) {
+        daftarCallback.push((e) => {
+          elBarThrResp.style.width = (0 + persenThrResp * e) + '%';
+        });
+      }
+      if (elBarThrStat) {
+        daftarCallback.push((e) => {
+          elBarThrStat.style.width = (0 + persenThrStatis * e) + '%';
+        });
+      }
+
+      this.#jalankanAnimasiSerentakBento(1300, (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2), daftarCallback);
+
+      // Set akhiran statis setelah loop selesai (last frame cb already sets to 1)
+      if (elJumlahSesi) elJumlahSesi.dataset.nilaiTerakhir = String(targetJumlahSesi);
+      if (elPersen) elPersen.dataset.nilaiTerakhir = String(-targetPersen);
+      if (elGaugeTengah) elGaugeTengah.dataset.nilaiTerakhir = String(targetGauge);
+      if (elNilaiStatis) elNilaiStatis.dataset.nilaiTerakhir = String(targetStatis);
+      if (elNilaiResponsif) elNilaiResponsif.dataset.nilaiTerakhir = String(targetResponsif);
+      if (elPenghematan) elPenghematan.dataset.nilaiTerakhir = String(targetPenghematan);
+    }, 340); // Sinkron dengan CSS transition-delay: 340ms
+
+    // Mark koreografi atas selesai
+    setTimeout(() => {
+      this.#evaluasiSudahKoreografi = true;
+    }, 2000);
+
+    // Pasang IntersectionObserver untuk Master-Detail (zona bawah)
+    this._pasangObserverMasterDetail();
+  }
+
+  /**
+   * Memasang IntersectionObserver untuk mengawasi .master-detail di dalam #bagian-riwayat.
+   * Terpicu saat user scroll ke bawah, menjalankan koreografi-bawah + count-up angka.
+   */
+  _pasangObserverMasterDetail() {
+    if (this._masterDetailObserver) return; // Sudah dipasang
+
+    const wadah = document.getElementById('bagian-riwayat');
+    const target = document.getElementById('riwayat-master-detail');
+    if (!wadah || !target) return;
+
+    this._masterDetailObserver = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (
+            entry.isIntersecting &&
+            this._halamanEvaluasiAktif &&
+            !this._masterDetailSudahKoreografi
+          ) {
+            this._masterDetailSudahKoreografi = true;
+            this._jalankanKoreografiMasterDetail();
+            this._masterDetailObserver.disconnect();
+            this._masterDetailObserver = null;
+            break;
+          }
+        }
+      },
+      { root: wadah, threshold: 0.18 }
+    );
+
+    this._masterDetailObserver.observe(target);
+  }
+
+  /**
+   * Menjalankan koreografi zona bawah (Master-Detail: 2 kartu) + count-up angka metrik.
+   */
+  _jalankanKoreografiMasterDetail() {
+    const bagian = document.getElementById('bagian-riwayat');
+    if (!bagian) return;
+
+    // Pemicu block card master-detail
+    requestAnimationFrame(() => {
+      bagian.classList.add('koreografi-bawah-jalan');
+    });
+
+    // Jalankan count-up angka Master-Detail setelah 340ms
+    setTimeout(() => {
+      // Metrik di master-panel (kiri)
+      const elJumlahRiwayat = document.getElementById('eval-jumlah-riwayat');
+      const targetJumlahRiwayat = elJumlahRiwayat?.dataset?.target ? parseInt(elJumlahRiwayat.dataset.target, 10) : 19;
+
+      if (elJumlahRiwayat) {
+        this.#animasikanAngkaDariNol(elJumlahRiwayat, targetJumlahRiwayat, {
+          durasiMs: 1300, desimal: 0, awalan: '', akhiran: ' sesi'
+        });
+      }
+
+      // Metrik di detail-panel (kanan)
+      const elDetailDurasi = document.getElementById('detail-durasi');
+      const elDetailAwt = document.getElementById('detail-awt');
+      const elDetailThr = document.getElementById('detail-throughput');
+      const elDetailAmb = document.getElementById('detail-ambulans-count');
+
+      const targetDetailDurasi = elDetailDurasi?.dataset?.target ? parseFloat(elDetailDurasi.dataset.target) : 37;
+      const targetDetailAwt = elDetailAwt?.dataset?.target ? parseFloat(elDetailAwt.dataset.target) : 9.82;
+      const targetDetailThr = elDetailThr?.dataset?.target ? parseFloat(elDetailThr.dataset.target) : 30.3;
+      const targetDetailAmb = elDetailAmb?.dataset?.target ? parseInt(elDetailAmb.dataset.target, 10) : 2;
+
+      if (elDetailDurasi) {
+        this.#animasikanAngkaDariNol(elDetailDurasi, targetDetailDurasi, {
+          durasiMs: 1300, desimal: 0, awalan: '', akhiran: '', formatWaktu: true
+        });
+      }
+      if (elDetailAwt) {
+        this.#animasikanAngkaDariNol(elDetailAwt, targetDetailAwt, {
+          durasiMs: 1300, desimal: 2, awalan: '', akhiran: ' dtk'
+        });
+      }
+      if (elDetailThr) {
+        this.#animasikanAngkaDariNol(elDetailThr, targetDetailThr, {
+          durasiMs: 1300, desimal: 1, awalan: '', akhiran: ''
+        });
+      }
+      if (elDetailAmb) {
+        this.#animasikanAngkaDariNol(elDetailAmb, targetDetailAmb, {
+          durasiMs: 1300, desimal: 0, awalan: '', akhiran: ' unit'
+        });
+      }
+    }, 340);
+  }
+
+  /**
+   * Menutup halaman evaluasi (overlap sheet meluncur ke bawah).
+   */
+  tutupHalamanEvaluasi() {
+    if (this._sedangTransisiHalaman || !this._halamanEvaluasiAktif) return;
+    this._sedangTransisiHalaman = true;
+    this._halamanEvaluasiAktif = false;
+
+    document.body.classList.remove('evaluasi-aktif');
+
+    try {
+      setTimeout(() => {
+        this._sedangTransisiHalaman = false;
+      }, 820);
+    } finally {
+      // Jamin pembukaan kunci meski error
+    }
+  }
+
+  /**
+   * Memicu animasi staggered masuk konten evaluasi (dipanggil sekali setelah bukaHalamanEvaluasi).
+   */
+  _triggerEvaluasiReveal() {
+    const bagian = document.getElementById('bagian-riwayat');
+    if (!bagian) return;
+
+    bagian.classList.add('sudah-terlihat');
+
+    // Header & tombol filter skenario — ladder 35ms per item
+    const header = bagian.querySelector('.header-bagian');
+    const pilList = bagian.querySelectorAll('.pil-skenario');
+    if (header) {
+      header.classList.add('animasi-ladder');
+      header.style.setProperty('--urutan', '0');
+    }
+    pilList.forEach((pil, i) => {
+      pil.classList.add('animasi-ladder');
+      pil.style.setProperty('--urutan', String(i + 1));
+    });
+
+    // Keempat kartu Bento Grid — gentle spring 0.58s, delay bertahap
+    const kartuList = bagian.querySelectorAll('.bento-kartu');
+    const delaiKartu = [40, 120, 200, 280];
+    kartuList.forEach((kartu, i) => {
+      kartu.classList.add('animasi-masuk');
+      kartu.style.animationName = 'springMasukBento';
+      kartu.style.animationDuration = '580ms';
+      kartu.style.animationTimingFunction = 'cubic-bezier(0.22, 1.28, 0.36, 1)';
+      kartu.style.animationFillMode = 'both';
+      kartu.style.animationDelay = `${delaiKartu[i] ?? 280}ms`;
+      kartu.style.setProperty('--urutan', String(i));
+    });
+
+    // Master-Detail reveal (akan di-handle oleh _awasiScrollRevealHistory)
+    this._renderBentoEvaluasi();
+    this._renderGrafikSkenario();
+    this._renderMasterDaftar();
   }
 
   /**
@@ -1986,6 +2574,127 @@ export class PengelolaUI {
   }
 
   /**
+   * Animasi increment angka dari 0 ke nilai target (khusus render pertama Evaluasi).
+   * Kurva exponential ease-out (1 - (1-t)^3), durasi default 900ms.
+   * Format id-ID (desimal koma), dukung awalan/akhiran, serta formatWaktu MM:SS.
+   *
+   * @param {HTMLElement|null} el
+   * @param {number} nilaiAkhir
+   * @param {Object} [opsi={}]
+   * @param {number} [opsi.durasiMs=900]
+   * @param {number} [opsi.desimal=1]
+   * @param {string} [opsi.awalan='']
+   * @param {string} [opsi.akhiran='']
+   * @param {boolean} [opsi.formatWaktu=false]
+   * @returns {number|null}
+   */
+  #animasikanAngkaDariNol(el, nilaiAkhir, { durasiMs = 1300, desimal = 1, awalan = '', akhiran = '', formatWaktu = false } = {}) {
+    if (!el) return null;
+
+    const idLama = this.#rafAngka.get(el);
+    if (idLama !== undefined) {
+      cancelAnimationFrame(idLama);
+      this.#rafAngka.delete(el);
+    }
+
+    if (!Number.isFinite(nilaiAkhir)) {
+      el.textContent = awalan + (formatWaktu ? '00:00' : '0'.padStart(desimal > 0 ? desimal + 1 : 1, '0')) + akhiran;
+      return null;
+    }
+
+    const target = Number(nilaiAkhir);
+    const mulai = 0;
+    const waktuMulai = performance.now();
+
+    const format = (v) => {
+      if (formatWaktu) {
+        const totalDetik = Math.max(0, Math.round(v));
+        const menit = Math.floor(totalDetik / 60).toString().padStart(2, '0');
+        const detik = (totalDetik % 60).toString().padStart(2, '0');
+        return awalan + menit + ':' + detik + akhiran;
+      }
+      const negatif = v < 0;
+      const absVal = Math.abs(v);
+      let teks = absVal.toFixed(desimal).replace('.', ',');
+      if (desimal === 0) teks = teks.replace(/,00$/, '');
+      const pref = awalan || (negatif ? '-' : '');
+      return pref + teks + akhiran;
+    };
+
+    // Set awal ke nol sebelum animasi mulai
+    el.textContent = format(0);
+
+    const langkah = () => {
+      const sekarang = performance.now();
+      const t = Math.min(1, (sekarang - waktuMulai) / durasiMs);
+      // Gentle ease-in-out: progress < 0.5 ? 2 * progress^2 : 1 - (-2*progress + 2)^2 / 2
+      const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      const nilai = mulai + (target - mulai) * ease;
+
+      el.textContent = format(nilai);
+
+      if (t < 1) {
+        const id = requestAnimationFrame(langkah);
+        this.#rafAngka.set(el, id);
+      } else {
+        el.textContent = format(target);
+        this.#rafAngka.delete(el);
+      }
+    };
+
+    const id = requestAnimationFrame(langkah);
+    this.#rafAngka.set(el, id);
+    return id;
+  }
+
+  /**
+   * Meng-animate busur progres donat (SVG circle stroke-dashoffset) dari offsetAwal ke offsetAkhir
+   * menggunakan requestAnimationFrame. Kurva ease-in-out lembut, durasi default 1300ms.
+   * @param {SVGCircleElement|null} circle
+   * @param {number} keliling - Keliling lingkaran (2 * PI * r).
+   * @param {number} offsetAwal
+   * @param {number} offsetAkhir
+   * @param {number} [durasiMs=1300]
+   * @param {Function} [fungsiEasing] - Fungsi easing menerima t (0..1) => ease (0..1).
+   */
+  #animasikanDonat(circle, keliling, offsetAwal, offsetAkhir, durasiMs = 1300, fungsiEasing) {
+    if (!circle) return;
+    const idLama = this.#rafDonat.get(circle);
+    if (idLama !== undefined) {
+      cancelAnimationFrame(idLama);
+      this.#rafDonat.delete(circle);
+    }
+
+    const ease = fungsiEasing || ((t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2));
+    const waktuMulai = performance.now();
+
+    circle.style.strokeDasharray = String(keliling);
+
+    const langkah = () => {
+      const sekarang = performance.now();
+      const t = Math.min(1, (sekarang - waktuMulai) / durasiMs);
+      const e = ease(t);
+      const offset = offsetAwal + (offsetAkhir - offsetAwal) * e;
+
+      circle.style.strokeDashoffset = String(offset);
+      this._offsetDonatTerakhir = offset;
+
+      if (t < 1) {
+        const id = requestAnimationFrame(langkah);
+        this.#rafDonat.set(circle, id);
+      } else {
+        circle.style.strokeDashoffset = String(offsetAkhir);
+        this.#rafDonat.delete(circle);
+        this._offsetDonatTerakhir = offsetAkhir;
+      }
+    };
+
+    const id = requestAnimationFrame(langkah);
+    this.#rafDonat.set(circle, id);
+    return id;
+  }
+
+  /**
    * Membatalkan animasi angka aktif pada elemen (jika ada).
    *
    * @param {HTMLElement} el
@@ -1997,6 +2706,167 @@ export class PengelolaUI {
       cancelAnimationFrame(id);
       this.#rafAngka.delete(el);
     }
+  }
+
+  /**
+   * Satu penggerak requestAnimationFrame terpadu untuk semua elemen grafik + angka
+   * di Bento Grid (Kartu 1-4), sehingga semua elemen mulai & berhenti pada
+   * milidetik yang sama. Menerima daftar callback `(progressEased, progressRaw) => void`
+   * yang dijalankan setiap frame dengan nilai progress yang sama.
+   *
+   * @param {number} durasiMs
+   * @param {Function} fungsiEasing - terima t (0..1) => ease (0..1)
+   * @param {Array<Function>} daftarCallback
+   */
+  #jalankanAnimasiSerentakBento(durasiMs, fungsiEasing, daftarCallback) {
+    if (this.#rafBento !== null) {
+      cancelAnimationFrame(this.#rafBento);
+      this.#rafBento = null;
+    }
+    if (!Array.isArray(daftarCallback) || daftarCallback.length === 0) return;
+
+    const waktuMulai = performance.now();
+    const ease = fungsiEasing || ((t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2));
+
+    const langkah = () => {
+      const sekarang = performance.now();
+      let t = Math.min(1, (sekarang - waktuMulai) / durasiMs);
+      const e = ease(t);
+
+      for (const cb of daftarCallback) {
+        if (typeof cb === 'function') cb(e, t);
+      }
+
+      if (t < 1) {
+        this.#rafBento = requestAnimationFrame(langkah);
+      } else {
+        this.#rafBento = null;
+        for (const cb of daftarCallback) {
+          if (typeof cb === 'function') cb(1, 1);
+        }
+      }
+    };
+
+    this.#rafBento = requestAnimationFrame(langkah);
+  }
+
+  /**
+   * Animate busur donat pada perpindahan tab skenario (650ms, ease-in-out gabung).
+   * @param {number} offsetAwal
+   * @param {number} offsetAkhir
+   * @param {number} durasiMs
+   */
+  #jalankanDonatKe(offsetAwal, offsetAkhir, durasiMs) {
+    const elGauge = document.getElementById('eval-gauge-progress');
+    if (!elGauge) return;
+    const r = parseFloat(elGauge.getAttribute('r')) || 66;
+    const keliling = 2 * Math.PI * r;
+    const startTime = performance.now();
+    const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+    const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+
+    const frame = () => {
+      const t = Math.min(1, (performance.now() - startTime) / durasiMs);
+      const e = durasiMs === 650 ? easeOutCubic(t) : ease(t);
+      const offset = offsetAwal + (offsetAkhir - offsetAwal) * e;
+      elGauge.style.strokeDashoffset = String(offset);
+      elGauge.setAttribute('stroke-dashoffset', String(offset));
+      this._offsetDonatTerakhir = offset;
+      if (t < 1) {
+        requestAnimationFrame(frame);
+      }
+    };
+    frame();
+  }
+
+  /**
+   * Animate batang vertikal Kartu 1 (Statis & Responsif) pada perpindahan tab skenario.
+   * @param {HTMLElement|null} elStatis
+   * @param {number} tinggiAwalStatis
+   * @param {number} targetStatis
+   * @param {HTMLElement|null} elResponsif
+   * @param {number} tinggiAwalResp
+   * @param {number} targetResp
+   * @param {number} durasiMs
+   */
+  #jalankanBarKartu1(elStatis, tinggiAwalStatis, targetStatis, elResponsif, tinggiAwalResp, targetResp, durasiMs) {
+    const startTime = performance.now();
+    const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+
+    const frame = () => {
+      const t = Math.min(1, (performance.now() - startTime) / durasiMs);
+      const e = ease(t);
+      if (elStatis) elStatis.style.height = (tinggiAwalStatis + (targetStatis - tinggiAwalStatis) * e) + 'px';
+      if (elResponsif) elResponsif.style.height = (tinggiAwalResp + (targetResp - tinggiAwalResp) * e) + 'px';
+      if (t < 1) {
+        requestAnimationFrame(frame);
+      } else {
+        if (elStatis) this.#tinggiBarStatisTerakhir = targetStatis;
+        if (elResponsif) this.#tinggiBarResponsifTerakhir = targetResp;
+      }
+    };
+    frame();
+  }
+
+  /**
+   * Animate batang horizontal Kartu 2 (Mode Responsif & Mode Statis) pada perpindahan tab skenario.
+   * @param {HTMLElement|null} elResp
+   * @param {number} lebarAwalResp
+   * @param {number} targetResp
+   * @param {HTMLElement|null} elStatis
+   * @param {number} lebarAwalStatis
+   * @param {number} targetStatis
+   * @param {number} durasiMs
+   */
+  #jalankanBarThr(elResp, lebarAwalResp, targetResp, elStatis, lebarAwalStatis, targetStatis, durasiMs) {
+    const startTime = performance.now();
+    const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+
+    const frame = () => {
+      const t = Math.min(1, (performance.now() - startTime) / durasiMs);
+      const e = ease(t);
+      if (elResp) elResp.style.width = (lebarAwalResp + (targetResp - lebarAwalResp) * e) + '%';
+      if (elStatis) elStatis.style.width = (lebarAwalStatis + (targetStatis - lebarAwalStatis) * e) + '%';
+      if (t < 1) {
+        requestAnimationFrame(frame);
+      } else {
+        if (elResp) this.#lebarBarThrRespTerakhir = targetResp;
+        if (elStatis) this.#lebarBarThrStatisTerakhir = targetStatis;
+      }
+    };
+    frame();
+  }
+
+  /**
+   * Animate batang skenario Kartu 4 (WAKTU TUNGGU RATA-RATA PER SKENARIO)
+   * pada perpindahan tab skenario. Interpolasi tinggi dari nilai sebelumnya
+   * ke nilai baru (atau 0 jika kolom tidak aktif di filter) sehingga tidak
+   * hilang mendadak dalam satu frame.
+   * @param {HTMLElement|null} elStatis
+   * @param {number} tinggiAwalStatis
+   * @param {number} targetStatis
+   * @param {HTMLElement|null} elResponsif
+   * @param {number} tinggiAwalResp
+   * @param {number} targetResp
+   * @param {string} kunciSkenario - kunci skenario untuk menyimpan posisi terakhir
+   * @param {number} durasiMs
+   */
+  #jalankanBarSkenario(elStatis, tinggiAwalStatis, targetStatis, elResponsif, tinggiAwalResp, targetResp, kunciSkenario, durasiMs) {
+    const startTime = performance.now();
+    const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+
+    const frame = () => {
+      const t = Math.min(1, (performance.now() - startTime) / durasiMs);
+      const e = ease(t);
+      if (elStatis) elStatis.style.height = (tinggiAwalStatis + (targetStatis - tinggiAwalStatis) * e) + 'px';
+      if (elResponsif) elResponsif.style.height = (tinggiAwalResp + (targetResp - tinggiAwalResp) * e) + 'px';
+      if (t < 1) {
+        requestAnimationFrame(frame);
+      } else {
+        this.#tinggiBarSkenarioTerakhir.set(kunciSkenario, { statis: targetStatis, responsif: targetResp });
+      }
+    };
+    frame();
   }
 
   /**
@@ -3379,6 +4249,7 @@ export class PengelolaUI {
           suffix: '%',
         });
         elPersen.className = `efisiensi-nilai ${lebihCepat ? 'efisiensi-cepat' : ''}`;
+        elPersen.dataset.target = absEfisiensi.toFixed(1);
       }
       if (elKeterangan) {
         elKeterangan.textContent = lebihCepat
@@ -3388,21 +4259,51 @@ export class PengelolaUI {
       if (elPenghematan) {
         const detik = Math.max(0, awtStatis - awtResponsif);
         this.animasikanAngkaKe(elPenghematan, detik, { desimal: 2, suffix: ' detik / lintasan' });
+        elPenghematan.dataset.target = detik.toFixed(2);
       }
       if (elNilaiTengah) {
         this.animasikanAngkaKe(elNilaiTengah, absEfisiensi, { desimal: 1, suffix: '%' });
+        elNilaiTengah.dataset.target = absEfisiensi.toFixed(1);
       }
       if (elGauge) {
-        elGauge.style.strokeDashoffset = 414.69 - (efisiensiClamp / 100) * 414.69;
+        const r = parseFloat(elGauge.getAttribute('r')) || 66;
+        const keliling = 2 * Math.PI * r;
+        // Saat initial load (belum koreografi): jangan jalankan animasi donat di sini.
+        // Tahan circle progres di 0% agar timer 340ms + durasi 1300ms di
+        // _jalankanKoreografiEvaluasi() yang sepenuhnya mengendalikan animasi awal.
+        if (!this.#evaluasiSudahKoreografi) {
+          elGauge.style.strokeDasharray = String(keliling);
+          elGauge.setAttribute('stroke-dasharray', String(keliling));
+          elGauge.style.strokeDashoffset = String(keliling);
+          elGauge.setAttribute('stroke-dashoffset', String(keliling));
+          this._offsetDonatTerakhir = keliling;
+        } else {
+          const offsetAwal = this._offsetDonatTerakhir ?? keliling;
+          const offsetAkhir = keliling - (efisiensiClamp / 100) * keliling;
+          this.#jalankanDonatKe(offsetAwal, offsetAkhir, 650);
+        }
       }
 
       const maksAwt = Math.max(awtStatis, awtResponsif || 0, 1);
       const tStatis = awtStatis > 0 ? Math.max(14, Math.round((awtStatis / maksAwt) * 76)) : 6;
       const tResp = awtResponsif > 0 ? Math.max(14, Math.round((awtResponsif / maksAwt) * 76)) : 6;
-      if (elNilaiStatis) this.animasikanAngkaKe(elNilaiStatis, awtStatis, { desimal: 2, suffix: ' dtk' });
-      if (elBarStatis) elBarStatis.style.height = tStatis + 'px';
-      if (elNilaiResponsif) this.animasikanAngkaKe(elNilaiResponsif, awtResponsif, { desimal: 2 });
-      if (elBarResponsif) elBarResponsif.style.height = tResp + 'px';
+      if (elNilaiStatis) {
+        this.animasikanAngkaKe(elNilaiStatis, awtStatis, { desimal: 2, suffix: ' dtk' });
+        elNilaiStatis.dataset.target = awtStatis.toFixed(2);
+      }
+      if (elNilaiResponsif) {
+        this.animasikanAngkaKe(elNilaiResponsif, awtResponsif, { desimal: 2 });
+        elNilaiResponsif.dataset.target = awtResponsif.toFixed(2);
+      }
+      if (elBarStatis || elBarResponsif) {
+        const tinggiAwalStatis = this.#tinggiBarStatisTerakhir ?? 6;
+        const tinggiAwalResp = this.#tinggiBarResponsifTerakhir ?? 6;
+        this.#jalankanBarKartu1(
+          elBarStatis, tinggiAwalStatis, tStatis,
+          elBarResponsif, tinggiAwalResp, tResp,
+          650
+        );
+      }
     } else {
       if (elPersen) {
         elPersen.textContent = '-';
@@ -3413,7 +4314,20 @@ export class PengelolaUI {
       }
       if (elPenghematan) elPenghematan.textContent = '- detik / lintasan';
       if (elNilaiTengah) elNilaiTengah.textContent = '-';
-      if (elGauge) elGauge.style.strokeDashoffset = '414.69';
+      if (elGauge) {
+        const r = parseFloat(elGauge.getAttribute('r')) || 66;
+        const keliling = 2 * Math.PI * r;
+        // Saat initial load: pegang di 0% agar timer 340ms di koreografi yang mengendalikan.
+        if (!this.#evaluasiSudahKoreografi) {
+          elGauge.style.strokeDasharray = String(keliling);
+          elGauge.setAttribute('stroke-dasharray', String(keliling));
+          elGauge.style.strokeDashoffset = String(keliling);
+          elGauge.setAttribute('stroke-dashoffset', String(keliling));
+          this._offsetDonatTerakhir = keliling;
+        } else {
+          elGauge.style.strokeDashoffset = String(this._offsetDonatTerakhir ?? keliling);
+        }
+      }
       if (elNilaiStatis) elNilaiStatis.textContent = '-';
       if (elBarStatis) elBarStatis.style.height = '6px';
       if (elNilaiResponsif) elNilaiResponsif.textContent = '-';
@@ -3437,8 +4351,15 @@ export class PengelolaUI {
     const maksTp = Math.max(thrStatis, thrResponsif, 1);
     const persenResp = thrResponsif > 0 ? Math.max(8, Math.round((thrResponsif / maksTp) * 100)) : 0;
     const persenStatis = thrStatis > 0 ? Math.max(8, Math.round((thrStatis / maksTp) * 100)) : 0;
-    if (elBarThrResp) elBarThrResp.style.width = `${persenResp}%`;
-    if (elBarThrStat) elBarThrStat.style.width = `${persenStatis}%`;
+    const lebarAwalThrResp = this.#lebarBarThrRespTerakhir ?? 0;
+    const lebarAwalThrStatis = this.#lebarBarThrStatisTerakhir ?? 0;
+    if (elBarThrResp || elBarThrStat) {
+      this.#jalankanBarThr(
+        elBarThrResp, lebarAwalThrResp, persenResp,
+        elBarThrStat, lebarAwalThrStatis, persenStatis,
+        650
+      );
+    }
 
     if (elDeltaThr) {
       if (thrStatis > 0 && thrResponsif > 0) {
@@ -3532,18 +4453,18 @@ export class PengelolaUI {
 
       const hStatis = d.n > 0 && d.awtStatis !== null ? Math.max(6, (d.awtStatis / maxAwt) * 120) : 2;
       const hResponsif = d.n > 0 && d.awtResponsif !== null ? Math.max(6, (d.awtResponsif / maxAwt) * 120) : 2;
-      const vStatis = d.awtStatis !== null ? `${this._formatAngka(d.awtStatis, 1)}` : '-';
-      const vResponsif = d.awtResponsif !== null ? `${this._formatAngka(d.awtResponsif, 1)}` : '-';
+      const vStatis = d.awtStatis !== null ? d.awtStatis : null;
+      const vResponsif = d.awtResponsif !== null ? d.awtResponsif : null;
 
       kolom.innerHTML = `
         <div class="grafik-batang-wrapper">
           <div class="grafik-subkolom">
-            <span class="grafik-nilai grafik-nilai-statis">${vStatis}</span>
-            <div class="grafik-batang bg-statis" style="height: ${hStatis}px" title="Statis: ${vStatis} dtk"></div>
+            <span class="grafik-nilai grafik-nilai-statis animasi-angka" data-target="${vStatis !== null ? vStatis.toFixed(1) : ''}">-</span>
+            <div class="grafik-batang bg-statis" style="height: ${hStatis}px" title="Statis: ${vStatis !== null ? this._formatAngka(vStatis, 1) : '-'} dtk"></div>
           </div>
           <div class="grafik-subkolom">
-            <span class="grafik-nilai grafik-nilai-responsif">${vResponsif}</span>
-            <div class="grafik-batang bg-responsif" style="height: ${hResponsif}px" title="Responsif: ${vResponsif} dtk"></div>
+            <span class="grafik-nilai grafik-nilai-responsif animasi-angka" data-target="${vResponsif !== null ? vResponsif.toFixed(1) : ''}">-</span>
+            <div class="grafik-batang bg-responsif" style="height: ${hResponsif}px" title="Responsif: ${vResponsif !== null ? this._formatAngka(vResponsif, 1) : '-'} dtk"></div>
           </div>
         </div>
         <span class="grafik-label-skenario">${d.label}</span>
@@ -3553,8 +4474,8 @@ export class PengelolaUI {
       // Animate angka di atas tiap batang
       const elStatis = kolom.querySelector('.grafik-nilai-statis');
       const elResponsif = kolom.querySelector('.grafik-nilai-responsif');
-      if (elStatis) this.animasikanAngkaKe(elStatis, d.awtStatis !== null ? d.awtStatis : null, { desimal: 1 });
-      if (elResponsif) this.animasikanAngkaKe(elResponsif, d.awtResponsif !== null ? d.awtResponsif : null, { desimal: 1 });
+      if (elStatis && vStatis !== null) this.animasikanAngkaKe(elStatis, vStatis, { desimal: 1 });
+      if (elResponsif && vResponsif !== null) this.animasikanAngkaKe(elResponsif, vResponsif, { desimal: 1 });
     }
   }
 

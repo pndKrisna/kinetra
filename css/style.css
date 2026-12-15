@@ -151,12 +151,15 @@ html {
   -moz-osx-font-smoothing: grayscale;
 }
 
+html, body {
+  height: 100%;
+}
+
 body {
   width: 100vw;
   min-height: 100vh;
-  height: auto;
-  overflow-x: hidden;
-  overflow-y: auto;
+  height: 100vh;
+  overflow: hidden;
   margin: 0;
   padding: 0;
   border: none;
@@ -168,11 +171,26 @@ body {
   background-color: var(--ts-bg-halaman);
 }
 
+body.evaluasi-aktif {
+  overflow: hidden;
+}
+
 #viewport-simulasi {
-  position: relative;
+  position: fixed;
+  inset: 0;
   width: 100%;
   height: 100vh;
   overflow: hidden;
+  z-index: 1;
+  transition:
+    transform 0.8s cubic-bezier(0.36, 0, 0.2, 1),
+    filter 0.8s cubic-bezier(0.36, 0, 0.2, 1);
+}
+
+body.evaluasi-aktif #viewport-simulasi {
+  transform: scale(0.975);
+  filter: brightness(0.84);
+  pointer-events: none;
 }
 
 #viewport-simulasi #kanvas-simulasi {
@@ -1736,13 +1754,29 @@ body {
 }
 
 /* ==========================================================================
-   6.1. Light Mode Bento Grid & Master-Detail (#bagian-riwayat)
+   6.1. Light Mode Bento Grid & Master-Detail (#bagian-riwayat) — Overlap Sheet
    ========================================================================== */
 
 #bagian-riwayat {
+  position: fixed;
+  inset: 0;
   width: 100%;
+  height: 100vh;
+  z-index: 30;
   background-color: #f8fafc;
-  border-top: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  transform: translateY(100%);
+  border-radius: 24px 24px 0 0;
+  box-shadow: 0 -20px 50px rgba(15, 23, 42, 0.16);
+  transition:
+    transform 0.8s cubic-bezier(0.36, 0, 0.2, 1),
+    border-radius 0.8s cubic-bezier(0.36, 0, 0.2, 1);
+}
+
+body.evaluasi-aktif #bagian-riwayat {
+  transform: translateY(0);
+  border-radius: 0;
 }
 
 #bagian-riwayat .judul-bagian {
@@ -1864,10 +1898,7 @@ body {
   pointer-events: none;
   opacity: 0;
   transform-origin: center;
-  transition:
-    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
-    width 0.3s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.25s ease;
+  transition: none;
 }
 
 .indikator-tab-skenario.siap {
@@ -1994,6 +2025,74 @@ body {
   line-height: 1;
 }
 
+.bento-nilai-tengah {
+  font-variant-numeric: tabular-nums;
+}
+
+.efisiensi-batang-nilai {
+  font-variant-numeric: tabular-nums;
+}
+
+.nilai-besar {
+  font-variant-numeric: tabular-nums;
+}
+
+.metrik-nilai-kanan {
+  font-variant-numeric: tabular-nums;
+}
+
+.ambulans-nilai {
+  font-variant-numeric: tabular-nums;
+}
+
+.ambulans-tunda-nilai {
+  font-variant-numeric: tabular-nums;
+}
+
+.grafik-nilai {
+  font-variant-numeric: tabular-nums;
+}
+
+.bento-badge {
+  font-variant-numeric: tabular-nums;
+}
+
+.pil-eyebrow-kartu {
+  font-variant-numeric: tabular-nums;
+}
+
+.detail-metrik-nilai {
+  font-variant-numeric: tabular-nums;
+}
+
+.animasi-angka {
+  font-variant-numeric: tabular-nums;
+}
+
+#eval-jumlah-sesi,
+#eval-jumlah-riwayat,
+#eval-delta-throughput,
+#eval-delta-respons,
+#eval-selisih-persen,
+#eval-persen-efisiensi,
+#eval-nilai-statis,
+#eval-nilai-responsif,
+#eval-penghematan-per-kendaraan,
+#eval-throughput-responsif-nilai,
+#eval-throughput-statis-nilai,
+#eval-throughput-responsif,
+#eval-throughput-statis,
+#eval-responsif-respons,
+#eval-statis-respons,
+#eval-tunda-statis,
+#eval-tunda-responsif,
+#detail-durasi,
+#detail-awt,
+#detail-throughput,
+#detail-ambulans-count {
+  font-variant-numeric: tabular-nums;
+}
+
 .efisiensi-nilai.efisiensi-cepat {
   color: #059669;
 }
@@ -2043,7 +2142,7 @@ body {
 .efisiensi-gauge .gauge-progress {
   stroke-dasharray: 414.69;
   stroke-dashoffset: 414.69;
-  transition: stroke-dashoffset 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: none;
   stroke: #2563eb;
 }
 
@@ -2081,7 +2180,7 @@ body {
 .efisiensi-batang-baris {
   width: 38px;
   border-radius: 8px 8px 2px 2px;
-  transition: height 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: none;
 }
 
 .efisiensi-batang-baris.bg-statis { background-color: #94a3b8; }
@@ -2192,7 +2291,7 @@ body {
   display: block !important;
   height: 100% !important;
   border-radius: 999px;
-  transition: width 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: none;
 }
 
 #isian-kapasitas-responsif { background-color: #2563eb; }
@@ -2336,7 +2435,7 @@ body {
 .grafik-batang {
   width: 34px;
   border-radius: 6px 6px 0 0;
-  transition: height 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+  transition: none;
 }
 
 .grafik-batang.bg-statis { background-color: #94a3b8; }
@@ -2890,14 +2989,22 @@ body {
 }
 
 /* Sembunyikan 3 panel HUD atas sebelum animasi WAAPI dimulai (mencegah flash/kedip) */
-/* Ambulans dispatch dock — spring masuk tanpa ganggu translateX(-50%) */
-@keyframes springMasukDispatser {
-  from { opacity: 0; transform: translate3d(-50%, 22px, 0) scale(0.94); }
-  to { opacity: 1; transform: translate3d(-50%, 0, 0) scale(1); }
+/* Ambulans dispatch dock — state transisi masuk (diperpicu setelah frame kanvas pertama) */
+.dispatser-dock.pra-masuk {
+  opacity: 0;
+  transform: translateX(-50%) translateY(18px) scale(0.95);
+  transition:
+    opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.animasi-masuk-dispatser {
-  animation: springMasukDispatser 0.54s cubic-bezier(0.22, 1.24, 0.36, 1) 0.17s both;
+.dispatser-slot.pra-masuk-slot {
+  opacity: 0;
+  scale: 0.75;
+  transition:
+    opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+    scale 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: calc(var(--urutan-item, 0) * 60ms + 140ms);
 }
 
 html.siap-animasi-hud #kartu-statistik,
@@ -2965,13 +3072,218 @@ html.siap-animasi-hud #wadah-dispatser {
   to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
 
+/* ==========================================================================
+   9. Koreografi Two-Stage Masuk Halaman Evaluasi (Block Card → Isi Konten)
+   Zona Atas: Header + Tab Bar + 4 Kartu Bento Grid (siap-koreografi-atas / koreografi-atas-jalan)
+   Zona Bawah: Master-Detail (siap-koreografi-bawah / koreografi-bawah-jalan) — terpicu scroll
+   ========================================================================== */
+
+/* ========== ZONA ATAS — Header + Tab Bar + 4 Kartu Bento ========== */
+/* State awal sebelum koreografi atas: kartu Bento & isinya tersembunyi */
+#bagian-riwayat.siap-koreografi-atas:not(.koreografi-atas-jalan) .bento-kartu.koreografi-blok {
+  opacity: 0;
+  transform: translateY(18px) scale(0.975);
+  transition: none;
+}
+
+#bagian-riwayat.siap-koreografi-atas:not(.koreografi-atas-jalan) .bento-kartu .isi-lapis-1,
+#bagian-riwayat.siap-koreografi-atas:not(.koreografi-atas-jalan) .bento-kartu .isi-lapis-2,
+#bagian-riwayat.siap-koreografi-atas:not(.koreografi-atas-jalan) .bento-kartu .isi-lapis-3,
+#bagian-riwayat.siap-koreografi-atas:not(.koreografi-atas-jalan) .bento-kartu .animasi-angka,
+#bagian-riwayat.siap-koreografi-atas:not(.koreografi-atas-jalan) .bento-kartu .gauge-progress,
+#bagian-riwayat.siap-koreografi-atas:not(.koreografi-atas-jalan) .bento-kartu .efisiensi-batang-baris,
+#bagian-riwayat.siap-koreografi-atas:not(.koreografi-atas-jalan) .bento-kartu #isian-kapasitas-responsif,
+#bagian-riwayat.siap-koreografi-atas:not(.koreografi-atas-jalan) .bento-kartu #isian-kapasitas-statis,
+#bagian-riwayat.siap-koreografi-atas:not(.koreografi-atas-jalan) .bento-kartu .grafik-batang {
+  opacity: 0;
+  transform: translateY(10px);
+  transition: none;
+}
+
+/* Batang spesifik di Bento: state awal skala 0 */
+#bagian-riwayat.siap-koreografi-atas:not(.koreografi-atas-jalan) .bento-kartu .efisiensi-batang-baris {
+  transform: scaleY(0);
+  transform-origin: bottom;
+}
+#bagian-riwayat.siap-koreografi-atas:not(.koreografi-atas-jalan) .bento-kartu #isian-kapasitas-responsif,
+#bagian-riwayat.siap-koreografi-atas:not(.koreografi-atas-jalan) .bento-kartu #isian-kapasitas-statis {
+  transform: scaleX(0);
+  transform-origin: left;
+}
+#bagian-riwayat.siap-koreografi-atas:not(.koreografi-atas-jalan) .bento-kartu .grafik-batang {
+  transform: scaleY(0);
+  transform-origin: bottom;
+}
+#bagian-riwayat.siap-koreografi-atas:not(.koreografi-atas-jalan) .bento-kartu .gauge-progress {
+  stroke-dashoffset: 414.69;
+}
+
+/* Tahap 1 Atas — Block Card Bento Grid */
+#bagian-riwayat.siap-koreografi-atas.koreografi-atas-jalan .bento-kartu.koreografi-blok {
+  transition:
+    opacity 0.65s cubic-bezier(0.35, 0, 0.2, 1),
+    transform 0.65s cubic-bezier(0.35, 0, 0.2, 1);
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+/* Delay berbeda tiap kartu Bento (4 kartu) */
+#bagian-riwayat.koreografi-atas-jalan .bento-efisiensi.koreografi-blok { --delay-blok: 0ms; }
+#bagian-riwayat.koreografi-atas-jalan .bento-throughput.koreografi-blok { --delay-blok: 55ms; }
+#bagian-riwayat.koreografi-atas-jalan .bento-ambulans.koreografi-blok { --delay-blok: 110ms; }
+#bagian-riwayat.koreografi-atas-jalan .bento-grafik.koreografi-blok { --delay-blok: 165ms; }
+
+#bagian-riwayat.koreografi-atas-jalan .bento-kartu.koreografi-blok {
+  transition-delay: var(--delay-blok, 0ms);
+}
+
+/* Tahap 2 Atas — SEMUA Isi Konten Bento, Batang, Donat Mulai Bersamaan */
+/* Delay seragam 340ms setelah block card mulai terbentuk, durasi 1300ms, gentle ease-in-out */
+#bagian-riwayat.siap-koreografi-atas.koreografi-atas-jalan .bento-kartu .isi-lapis-1,
+#bagian-riwayat.siap-koreografi-atas.koreografi-atas-jalan .bento-kartu .isi-lapis-2,
+#bagian-riwayat.siap-koreografi-atas.koreografi-atas-jalan .bento-kartu .isi-lapis-3,
+#bagian-riwayat.koreografi-atas-jalan .bento-kartu .animasi-angka,
+#bagian-riwayat.koreografi-atas-jalan .bento-kartu .gauge-progress,
+#bagian-riwayat.koreografi-atas-jalan .bento-kartu .efisiensi-batang-baris,
+#bagian-riwayat.koreografi-atas-jalan .bento-kartu #isian-kapasitas-responsif,
+#bagian-riwayat.koreografi-atas-jalan .bento-kartu #isian-kapasitas-statis,
+#bagian-riwayat.koreografi-atas-jalan .bento-kartu .grafik-batang {
+  transition:
+    opacity 1.3s cubic-bezier(0.35, 0, 0.2, 1),
+    transform 1.3s cubic-bezier(0.35, 0, 0.2, 1);
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+#bagian-riwayat.koreografi-atas-jalan .bento-kartu .efisiensi-batang-baris {
+  transform: scaleY(1);
+  transform-origin: bottom;
+}
+
+#bagian-riwayat.koreografi-atas-jalan .bento-kartu #isian-kapasitas-responsif,
+#bagian-riwayat.koreografi-atas-jalan .bento-kartu #isian-kapasitas-statis {
+  transform: scaleX(1);
+  transform-origin: left;
+}
+
+#bagian-riwayat.koreografi-atas-jalan .bento-kartu .grafik-batang {
+  transform: scaleY(1);
+  transform-origin: bottom;
+}
+
+
+/* Delay seragam 340ms untuk SEMUA elemen Tahap 2 Atas */
+#bagian-riwayat.koreografi-atas-jalan .bento-kartu .isi-lapis-1,
+#bagian-riwayat.koreografi-atas-jalan .bento-kartu .isi-lapis-2,
+#bagian-riwayat.koreografi-atas-jalan .bento-kartu .isi-lapis-3,
+#bagian-riwayat.koreografi-atas-jalan .bento-kartu .animasi-angka,
+#bagian-riwayat.koreografi-atas-jalan .bento-kartu .efisiensi-batang-baris,
+#bagian-riwayat.koreografi-atas-jalan .bento-kartu #isian-kapasitas-responsif,
+#bagian-riwayat.koreografi-atas-jalan .bento-kartu #isian-kapasitas-statis,
+#bagian-riwayat.koreografi-atas-jalan .bento-kartu .grafik-batang {
+  transition-delay: 340ms;
+}
+
+/* ========== ZONA BAWAH — Master-Detail (terpicu scroll) ========== */
+/* State awal sebelum koreografi bawah: 2 kartu Master-Detail & isinya tersembunyi */
+#bagian-riwayat.siap-koreografi-bawah:not(.koreografi-bawah-jalan) .master-detail .koreografi-blok {
+  opacity: 0;
+  transform: translateY(18px) scale(0.975);
+  transition: none;
+}
+
+#bagian-riwayat.siap-koreografi-bawah:not(.koreografi-bawah-jalan) .master-detail .isi-lapis-1,
+#bagian-riwayat.siap-koreografi-bawah:not(.koreografi-bawah-jalan) .master-detail .isi-lapis-2,
+#bagian-riwayat.siap-koreografi-bawah:not(.koreografi-bawah-jalan) .master-detail .isi-lapis-3,
+#bagian-riwayat.siap-koreografi-bawah:not(.koreografi-bawah-jalan) .master-detail .animasi-angka,
+#bagian-riwayat.siap-koreografi-bawah:not(.koreografi-bawah-jalan) .master-detail .kartu-sesi,
+#bagian-riwayat.siap-koreografi-bawah:not(.koreografi-bawah-jalan) .master-detail .tabel-log-darurat tbody tr {
+  opacity: 0;
+  transform: translateY(10px);
+  transition: none;
+}
+
+/* Angka metrik Master-Detail: state awal nol */
+#bagian-riwayat.siap-koreografi-bawah:not(.koreografi-bawah-jalan) .master-detail #eval-jumlah-riwayat::before { content: "0 sesi"; }
+#bagian-riwayat.siap-koreografi-bawah:not(.koreografi-bawah-jalan) .master-detail #detail-durasi::before { content: "00:00"; }
+#bagian-riwayat.siap-koreografi-bawah:not(.koreografi-bawah-jalan) .master-detail #detail-awt::before { content: "0,00 dtk"; }
+#bagian-riwayat.siap-koreografi-bawah:not(.koreografi-bawah-jalan) .master-detail #detail-throughput::before { content: "0,0"; }
+#bagian-riwayat.siap-koreografi-bawah:not(.koreografi-bawah-jalan) .master-detail #detail-ambulans-count::before { content: "0 unit"; }
+
+/* Tahap 1 Bawah — Block Card Master-Detail (2 kartu: master-panel, detail-panel) */
+#bagian-riwayat.siap-koreografi-bawah.koreografi-bawah-jalan .master-detail .koreografi-blok {
+  transition:
+    opacity 0.65s cubic-bezier(0.35, 0, 0.2, 1),
+    transform 0.65s cubic-bezier(0.35, 0, 0.2, 1);
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+/* Delay 2 kartu bawah: stagger 0ms dan 70ms */
+#bagian-riwayat.koreografi-bawah-jalan .master-panel.koreografi-blok { --delay-blok: 0ms; }
+#bagian-riwayat.koreografi-bawah-jalan .detail-panel.koreografi-blok { --delay-blok: 70ms; }
+
+#bagian-riwayat.koreografi-bawah-jalan .master-detail .koreografi-blok {
+  transition-delay: var(--delay-blok, 0ms);
+}
+
+/* Tahap 2 Bawah — Isi Konten Master-Detail + Count-Up Angka */
+/* Delay 340ms setelah block card mulai terbentuk, durasi 1300ms, gentle ease-in-out */
+#bagian-riwayat.siap-koreografi-bawah.koreografi-bawah-jalan .master-detail .isi-lapis-1,
+#bagian-riwayat.siap-koreografi-bawah.koreografi-bawah-jalan .master-detail .isi-lapis-2,
+#bagian-riwayat.siap-koreografi-bawah.koreografi-bawah-jalan .master-detail .isi-lapis-3,
+#bagian-riwayat.koreografi-bawah-jalan .master-detail .animasi-angka,
+#bagian-riwayat.koreografi-bawah-jalan .master-detail .kartu-sesi,
+#bagian-riwayat.koreografi-bawah-jalan .master-detail .tabel-log-darurat tbody tr {
+  transition:
+    opacity 1.3s cubic-bezier(0.35, 0, 0.2, 1),
+    transform 1.3s cubic-bezier(0.35, 0, 0.2, 1);
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+/* Delay seragam 340ms untuk SEMUA elemen Tahap 2 Bawah */
+#bagian-riwayat.koreografi-bawah-jalan .master-detail .isi-lapis-1,
+#bagian-riwayat.koreografi-bawah-jalan .master-detail .isi-lapis-2,
+#bagian-riwayat.koreografi-bawah-jalan .master-detail .isi-lapis-3,
+#bagian-riwayat.koreografi-bawah-jalan .master-detail .animasi-angka,
+#bagian-riwayat.koreografi-bawah-jalan .master-detail .kartu-sesi,
+#bagian-riwayat.koreografi-bawah-jalan .master-detail .tabel-log-darurat tbody tr {
+  transition-delay: 340ms;
+}
+
+/* Master-Detail: baris daftar sesi & tabel log ambulans - stagger internal tetap */
+#bagian-riwayat.koreografi-bawah-jalan .master-detail .kartu-sesi:nth-child(1) { transition-delay: 340ms; }
+#bagian-riwayat.koreografi-bawah-jalan .master-detail .kartu-sesi:nth-child(2) { transition-delay: 380ms; }
+#bagian-riwayat.koreografi-bawah-jalan .master-detail .kartu-sesi:nth-child(3) { transition-delay: 420ms; }
+#bagian-riwayat.koreografi-bawah-jalan .master-detail .kartu-sesi:nth-child(4) { transition-delay: 460ms; }
+#bagian-riwayat.koreografi-bawah-jalan .master-detail .kartu-sesi:nth-child(5) { transition-delay: 500ms; }
+#bagian-riwayat.koreografi-bawah-jalan .master-detail .kartu-sesi:nth-child(6) { transition-delay: 540ms; }
+
 @media (prefers-reduced-motion: reduce) {
   .animasi-masuk,
-  .animasi-ladder {
+  .animasi-ladder,
+  #bagian-riwayat.koreografi-jalan .koreografi-blok,
+  #bagian-riwayat.koreografi-jalan .isi-lapis-1,
+  #bagian-riwayat.koreografi-jalan .isi-lapis-2,
+  #bagian-riwayat.koreografi-jalan .isi-lapis-3,
+  #bagian-riwayat.koreografi-jalan .animasi-angka,
+  #bagian-riwayat.koreografi-jalan .gauge-progress,
+  #bagian-riwayat.koreografi-jalan .efisiensi-batang-baris,
+  #bagian-riwayat.koreografi-jalan #isian-kapasitas-responsif,
+  #bagian-riwayat.koreografi-jalan #isian-kapasitas-statis,
+  #bagian-riwayat.koreografi-jalan .grafik-batang,
+  #bagian-riwayat.koreografi-jalan .kartu-sesi,
+  #bagian-riwayat.koreografi-jalan .tabel-log-darurat tbody tr {
     animation-duration: 0.01ms !important;
     animation-delay: 0s !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
     transform: none !important;
     opacity: 1 !important;
+  }
+  #bagian-riwayat.koreografi-jalan .gauge-progress {
+    stroke-dashoffset: 0 !important;
   }
 }
 
