@@ -34,7 +34,13 @@ const UKURAN_VISUAL = Object.freeze({
   MITER_LIMIT_TROTOAR: 10,
   LEBAR_BILAH_ZEBRA: 3.5,
   JARAK_BILAH_ZEBRA: 3.5,
-  TEBAL_BATANG_SINYAL: 5,
+  TEBAL_BATANG_SINYAL: 6.5,
+});
+
+const WARNA_LAMPU = Object.freeze({
+  HIJAU: Object.freeze({ r: 0x22, g: 0xc5, b: 0x5e }),
+  KUNING: Object.freeze({ r: 0xf5, g: 0x9e, b: 0x0b }),
+  MERAH: Object.freeze({ r: 0xef, g: 0x44, b: 0x44 }),
 });
 
 const STATUS_GAMBAR = Object.freeze({
@@ -111,6 +117,9 @@ export class RendererKanvas {
   #stateTerakhir;
   #onResizeHandler;
   #resizeObserver;
+
+  #waktuAnimasiTerakhir = 0;
+  #animasiBar = new Map();
 
   #kanvasStatis;
   #ctxStatis;
@@ -749,6 +758,11 @@ export class RendererKanvas {
   // ==================== LAPISAN 5: BATANG LAMPU SUMO (5 PX) & KENDARAAN ====================
 
   #gambarSemuaSinyalSumo(ctx, petaLampu) {
+    const sekarangMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const dtDetik = this.#waktuAnimasiTerakhir === 0 ? 0 : (sekarangMs - this.#waktuAnimasiTerakhir) / 1000;
+    const dt = Math.min(dtDetik, 0.05);
+    this.#waktuAnimasiTerakhir = sekarangMs;
+
     for (let i = 0; i < URUTAN_ROTASI.length; i += 1) {
       const namaLengan = URUTAN_ROTASI[i];
       const dataLampu = petaLampu.get(namaLengan) || {
@@ -757,56 +771,166 @@ export class RendererKanvas {
         sisaWaktu: 0,
         isHold: false,
       };
-      this.#gambarSinyalSatuLengan(ctx, namaLengan, dataLampu);
+      this.#gambarSinyalSatuLengan(ctx, namaLengan, dataLampu, dt);
     }
   }
 
-  #gambarSinyalSatuLengan(ctx, namaLengan, dataLampu) {
+  #gambarSinyalSatuLengan(ctx, namaLengan, dataLampu, dt) {
     const geometri = GEOMETRI_LENGAN[namaLengan];
     const konfigSinyal = geometri?.batangSinyal || geometri?.sinyalSumo;
     if (!konfigSinyal) return;
 
     const { status, sisaWaktu, isHold } = dataLampu;
-    const { LAMPU } = PALET_VISUAL;
+    const terbuka = status === 'HIJAU';
+    const tampilkanBadge = terbuka;
 
-    let gaya = LAMPU.MERAH;
-    let segmen = konfigSinyal.tertutup;
-    let tampilkanBadge = false;
+    // Warna target berdasarkan status
+    let warnaTarget;
+    if (status === 'HIJAU') warnaTarget = WARNA_LAMPU.HIJAU;
+    else if (status === 'KUNING') warnaTarget = WARNA_LAMPU.KUNING;
+    else warnaTarget = WARNA_LAMPU.MERAH;
 
-    if (status === 'HIJAU') {
-      gaya = LAMPU.HIJAU;
-      segmen = konfigSinyal.terbuka;
-      tampilkanBadge = true;
-    } else if (status === 'KUNING') {
-      gaya = LAMPU.KUNING;
-      segmen = konfigSinyal.tertutup;
-    } else {
-      gaya = LAMPU.MERAH;
-      segmen = konfigSinyal.tertutup;
+    const targetProgres = terbuka ? 0 : 1;
+
+    let animasi = this.#animasiBar.get(namaLengan);
+    if (!animasi) {
+      animasi = {
+        progres: targetProgres,
+        warna: { r: warnaTarget.r, g: warnaTarget.g, b: warnaTarget.b },
+        warnaMulai: null,
+        warnaTarget: null,
+        warnaT: 1,
+      };
+      this.#animasiBar.set(namaLengan, animasi);
     }
 
-    if (!segmen) return;
+    // Interpolasi progres posisi (0 terbuka <-> 1 tertutup), durasi 320 ms, ease-in-out
+    if (animasi.progres !== targetProgres) {
+      const arah = targetProgres > animasi.progres ? 1 : -1;
+      animasi.progres = Math.max(0, Math.min(1, animasi.progres + arah * (dt / 0.32)));
+    }
+    const e =
+      animasi.progres < 0.5
+        ? 2 * animasi.progres * animasi.progres
+        : 1 - Math.pow(-2 * animasi.progres + 2, 2) / 2;
 
-    const sekarangMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    // Interpolasi warna RGB, durasi 260 ms
+    if (
+      animasi.warnaTarget === null ||
+      animasi.warnaTarget.r !== warnaTarget.r ||
+      animasi.warnaTarget.g !== warnaTarget.g ||
+      animasi.warnaTarget.b !== warnaTarget.b
+    ) {
+      animasi.warnaMulai = { r: animasi.warna.r, g: animasi.warna.g, b: animasi.warna.b };
+      animasi.warnaTarget = { r: warnaTarget.r, g: warnaTarget.g, b: warnaTarget.b };
+      animasi.warnaT = 0;
+    }
+    if (animasi.warnaT < 1) {
+      animasi.warnaT = Math.min(1, animasi.warnaT + dt / 0.26);
+      const tt = animasi.warnaT;
+      animasi.warna.r =
+        animasi.warnaMulai.r + (animasi.warnaTarget.r - animasi.warnaMulai.r) * tt;
+      animasi.warna.g =
+        animasi.warnaMulai.g + (animasi.warnaTarget.g - animasi.warnaMulai.g) * tt;
+      animasi.warna.b =
+        animasi.warnaMulai.b + (animasi.warnaTarget.b - animasi.warnaMulai.b) * tt;
+    }
 
+    const { r, g, b } = animasi.warna;
+
+    // Titik poros = rata-rata pasangan ujung terdekat antara segmen terbuka & tertutup;
+    // ujung lainnya menjadi ujung bebas masing-masing segmen (tidak ditebak +90/-90 derajat).
+    const t = konfigSinyal.terbuka;
+    const u = konfigSinyal.tertutup;
+    const titikTerbuka = [
+      { x: t.x1, y: t.y1 },
+      { x: t.x2, y: t.y2 },
+    ];
+    const titikTutup = [
+      { x: u.x1, y: u.y1 },
+      { x: u.x2, y: u.y2 },
+    ];
+    let pasanTerdekat = { i: 0, j: 0 };
+    let jarakTerdekat = Infinity;
+    for (let i = 0; i < 2; i += 1) {
+      for (let j = 0; j < 2; j += 1) {
+        const jarak = Math.hypot(
+          titikTerbuka[i].x - titikTutup[j].x,
+          titikTerbuka[i].y - titikTutup[j].y,
+        );
+        if (jarak < jarakTerdekat) {
+          jarakTerdekat = jarak;
+          pasanTerdekat = { i, j };
+        }
+      }
+    }
+    const pivotX = (titikTerbuka[pasanTerdekat.i].x + titikTutup[pasanTerdekat.j].x) / 2;
+    const pivotY = (titikTerbuka[pasanTerdekat.i].y + titikTutup[pasanTerdekat.j].y) / 2;
+    const bebasBuka = titikTerbuka[1 - pasanTerdekat.i];
+    const bebasTutup = titikTutup[1 - pasanTerdekat.j];
+
+    const sudutBuka = Math.atan2(bebasBuka.y - pivotY, bebasBuka.x - pivotX);
+    const panjangBuka = Math.hypot(bebasBuka.x - pivotX, bebasBuka.y - pivotY);
+    const sudutTutup = Math.atan2(bebasTutup.y - pivotY, bebasTutup.x - pivotX);
+    const panjangTutup = Math.hypot(bebasTutup.x - pivotX, bebasTutup.y - pivotY);
+    const deltaSudut = Math.atan2(
+      Math.sin(sudutTutup - sudutBuka),
+      Math.cos(sudutTutup - sudutBuka),
+    );
+
+    // Easing ease-in-out pada progres (0 terbuka/HIJAU, 1 tertutup/KUNING & MERAH)
+    const p =
+      animasi.progres < 0.5
+        ? 2 * animasi.progres * animasi.progres
+        : 1 - Math.pow(-2 * animasi.progres + 2, 2) / 2;
+
+    const sudutSaatIni = sudutBuka + deltaSudut * p;
+    const panjangSaatIni = panjangBuka + (panjangTutup - panjangBuka) * p;
+
+    const tebal = UKURAN_VISUAL.TEBAL_BATANG_SINYAL;
+    const radius = tebal / 2;
+
+    // Kapsul rounded pill: poros di pivot, ujung kiri pusatnya di (0,0), ujung kanan di (panjang, 0),
+    // menempel presisi pada segmen terbuka maupun segmen tertutup asli tanpa offset berlebih.
     ctx.save();
-    ctx.lineCap = 'butt';
-
-    // Batang sinyal utama gaya SUMO tepat 5 px, solid tanpa glow
-    ctx.strokeStyle = gaya.warna;
-    ctx.lineWidth = UKURAN_VISUAL.TEBAL_BATANG_SINYAL;
-    ctx.beginPath();
-    ctx.moveTo(segmen.x1, segmen.y1);
-    ctx.lineTo(segmen.x2, segmen.y2);
-    ctx.stroke();
-
+    ctx.translate(pivotX, pivotY);
+    ctx.rotate(sudutSaatIni);
+    ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+    this.#gambarPilKapsul(ctx, 0, 0, panjangSaatIni, radius);
     ctx.restore();
 
-    // Badge hitung mundur sisa detik lampu hijau atau label 'HOLD' saat ambulans aktif
+    // Badge hitung mundur / HOLD tetap tegak (di luar transformasi rotasi), muncul hanya saat HIJAU
     if (tampilkanBadge && konfigSinyal.balon) {
       const teks = isHold ? 'HOLD' : `${Math.max(0, sisaWaktu ?? 0).toFixed(1)}s`;
       this.#gambarBadgeSinyal(ctx, konfigSinyal.balon, teks, isHold);
     }
+  }
+
+  /**
+   * Menggambar kapsul (stadium) berujung membulat.
+   * Poros di (x, y), memanjang ke +x sepanjang `panjang`, radius ujung = `radius`.
+   * Digunakan sebagai bar lampu lalu lintas berbentuk pill.
+   *
+   * @param {CanvasRenderingContext2D} ctx
+   * @param {number} x
+   * @param {number} y
+   * @param {number} panjang
+   * @param {number} radius
+   */
+  #gambarPilKapsul(ctx, x, y, panjang, radius) {
+    ctx.beginPath();
+    if (typeof ctx.roundRect === 'function') {
+      ctx.roundRect(x - radius, y - radius, panjang + radius * 2, radius * 2, radius);
+    } else {
+      ctx.moveTo(x + radius, y - radius);
+      ctx.lineTo(x + panjang - radius, y - radius);
+      ctx.arc(x + panjang, y, radius, -Math.PI / 2, Math.PI / 2, false);
+      ctx.lineTo(x + radius, y + radius);
+      ctx.arc(x, y, radius, Math.PI / 2, -Math.PI / 2, false);
+      ctx.lineTo(x + radius, y - radius);
+    }
+    ctx.closePath();
+    ctx.fill();
   }
 
   #gambarBalonFlat(ctx, x, y, w, h, teks, warna, arah = 'BAWAH') {
