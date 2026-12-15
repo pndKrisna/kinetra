@@ -78,6 +78,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   pengelolaUI.setApi(apiService);
+  pengelolaUI.setEngine(engine);
 
   const paksaTelemetri = () => {
     pengelolaUI.perbaruiTelemetri(engine.ambilMetrikLangsung(), true);

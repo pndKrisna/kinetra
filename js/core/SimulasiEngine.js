@@ -99,6 +99,7 @@ export class SimulasiEngine {
   #totalKendaraanKeluar;
   #akumulasiWaktuTunggu;
   #akumulasiAntreanWaktu;
+  #durasiHijauStatis;
 
   #cooldownAmbulans;
   #pelacakAmbulans;
@@ -178,6 +179,8 @@ export class SimulasiEngine {
       typeof konfigurasi.onSesiSelesai === 'function' ? konfigurasi.onSesiSelesai : null;
     this.#onTickCallback = null;
 
+    this.#durasiHijauStatis = 15;
+
     const skenarioAwal = konfigurasi.skenario || SKENARIO_DEFAULT;
     this.#terapkanKonfigurasiSkenarioInternal(skenarioAwal);
     this.reset();
@@ -238,6 +241,32 @@ export class SimulasiEngine {
 
   set onSesiSelesai(callback) {
     this.#onSesiSelesai = typeof callback === 'function' ? callback : null;
+  }
+
+  get durasiHijauStatis() {
+    return this.#durasiHijauStatis;
+  }
+
+  /**
+   * Mengatur durasi hijau Statis (detik), diklampar ke [6, 30], dan memperbarui
+   * instans PengendaliStatis aktif. Nilai pilihan pengguna dipertahankan saat
+   * berpindah mode (Statis <-> Responsif) maupun saat simulasi di-reset.
+   *
+   * @param {number} detik
+   * @returns {number}
+   */
+  aturDurasiHijauStatis(detik) {
+    const nilai = Math.max(6, Math.min(30, Number.isFinite(detik) ? detik : 15));
+    this.#durasiHijauStatis = nilai;
+    if (
+      this.#modeKontrol === MODE_KONTROL_VALID.STATIS &&
+      this.#pengendaliAktif instanceof PengendaliStatis
+    ) {
+      this.#pengendaliAktif.aturDurasiHijau(nilai);
+      this.#sinkronkanStatusLampuKeJalur();
+      this.#renderSatuFrame();
+    }
+    return this.#durasiHijauStatis;
   }
 
   // ==================== KONTROL SIKLUS HIDUP SIMULASI ====================
@@ -1041,7 +1070,7 @@ export class SimulasiEngine {
     if (mode === MODE_KONTROL_VALID.RESPONSIF) {
       return new PengendaliResponsif();
     }
-    return new PengendaliStatis();
+    return new PengendaliStatis({ durasiHijau: this.#durasiHijauStatis });
   }
 
   #clampTimeScale(skala) {

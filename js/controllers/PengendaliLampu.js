@@ -895,6 +895,38 @@ export class PengendaliLampu {
   // eslint-disable-next-line no-unused-vars
   _saatJalurAktifBerubah(jalurBaru, ringkasan) {}
 
+  /**
+   * Mengembalikan sisa waktu fase yang sedang berjalan (detik).
+   * @protected
+   * @returns {number}
+   */
+  _getSisaWaktuFase() {
+    return this.#sisaWaktu;
+  }
+
+  /**
+   * Mengatur ulang sisa waktu fase hijau beserta durasi fase saat ini
+   * saat durasi hijau diubah di tengah fase (mode Statis).
+   * Nilai diklampar ke >= 0 agar tidak negatif dan tidak merusak transisi fase.
+   * @protected
+   * @param {number} detik
+   */
+  _aturDurasiHijauFase(detik) {
+    const nilai = Math.max(0, Number.isFinite(detik) ? detik : 0);
+    this.#sisaWaktu = nilai;
+    this.#durasiFaseSaatIni = nilai;
+    this.#durasiHijauSaatIni = nilai;
+  }
+
+  /**
+   * Mengatur durasi hijau awal yang digunakan saat reset.
+   * @protected
+   * @param {number} detik
+   */
+  _aturDurasiHijauAwal(detik) {
+    this.#durasiHijauAwal = Math.max(0, Number.isFinite(detik) ? detik : 0);
+  }
+
   // ==================== DIAGNOSTIK & RESET ====================
 
   /**
@@ -982,7 +1014,7 @@ export class PengendaliLampu {
  * UTARA -> TIMUR -> SELATAN -> BARAT dan durasi hijau konstan (TIMER_LAMPU.STATIS_HIJAU).
  */
 export class PengendaliStatis extends PengendaliLampu {
-  #durasiHijauTetap;
+  #durasiHijau;
   #durasiKuningTetap;
   #durasiAllRedTetap;
 
@@ -994,9 +1026,11 @@ export class PengendaliStatis extends PengendaliLampu {
    * @param {boolean} [konfig.aktifkanPreemption=true]
    */
   constructor(konfig = {}) {
-    const durasiHijau = Number.isFinite(konfig.durasiHijau) && konfig.durasiHijau > 0
-      ? konfig.durasiHijau
-      : TIMER_LAMPU.STATIS_HIJAU;
+    const durasiHijau = PengendaliStatis.#clampDurasiHijau(
+      Number.isFinite(konfig.durasiHijau) && konfig.durasiHijau > 0
+        ? konfig.durasiHijau
+        : TIMER_LAMPU.STATIS_HIJAU,
+    );
 
     super('STATIS', {
       ...konfig,
@@ -1004,7 +1038,7 @@ export class PengendaliStatis extends PengendaliLampu {
       aktifkanPreemption: false,
     });
 
-    this.#durasiHijauTetap = durasiHijau;
+    this.#durasiHijau = durasiHijau;
     this.#durasiKuningTetap = Number.isFinite(konfig.durasiKuning) && konfig.durasiKuning > 0
       ? konfig.durasiKuning
       : TIMER_LAMPU.STATIS_KUNING;
@@ -1014,11 +1048,45 @@ export class PengendaliStatis extends PengendaliLampu {
   }
 
   /**
+   * Membatasi durasi hijau Statis ke rentang aman [6, 30] detik.
+   *
+   * @param {number} detik
+   * @returns {number}
+   */
+  static #clampDurasiHijau(detik) {
+    const nilai = Number.isFinite(detik) ? detik : TIMER_LAMPU.STATIS_HIJAU;
+    return Math.max(6, Math.min(30, nilai));
+  }
+
+  /**
+   * Mengatur durasi hijau Statis (detik), diklampar ke [6, 30].
+   * Jika dipanggil saat fase HIJAU berjalan, sisa timer fase disesuaikan aman
+   * tanpa angka negatif atau gangguan transisi fase.
+   * Memperbarui `durasiHijau` dan `sisaWaktu` secara langsung untuk sinkronisasi real-time.
+   *
+   * @param {number} detik
+   */
+  aturDurasiHijau(detik) {
+    const nilai = PengendaliStatis.#clampDurasiHijau(detik);
+    this.#durasiHijau = nilai;
+    if (this.statusFase === STATUS_LAMPU.HIJAU) {
+      this._aturDurasiHijauFase(nilai);
+    }
+  }
+
+  /**
+   * @returns {number}
+   */
+  get durasiHijau() {
+    return this.#durasiHijau;
+  }
+
+  /**
    * @override
    */
   // eslint-disable-next-line no-unused-vars
   hitungDurasiHijau(jalur) {
-    return this.#durasiHijauTetap;
+    return this.#durasiHijau;
   }
 
   /**
@@ -1034,12 +1102,6 @@ export class PengendaliStatis extends PengendaliLampu {
   _ambilDurasiAllRed() {
     return this.#durasiAllRedTetap;
   }
-
-  /**
-   * Rotasi sekuensial tetap mengikuti URUTAN_ROTASI (UTARA -> TIMUR -> SELATAN -> BARAT).
-   *
-   * @override
-   */
   // eslint-disable-next-line no-unused-vars
   _pilihJalurBerikutnya(ringkasan, jalurSaatIni) {
     const indeksSekarang = URUTAN_ROTASI.indexOf(jalurSaatIni);
@@ -1057,8 +1119,16 @@ export class PengendaliStatis extends PengendaliLampu {
     return {
       ...super.infoDebug(),
       strategi: 'FIXED_TIME',
-      durasiHijauTetap: this.#durasiHijauTetap,
+      durasiHijau: this.#durasiHijau,
     };
+  }
+
+  /**
+   * @override
+   */
+  reset(dataJalur = null) {
+    this._aturDurasiHijauAwal(this.#durasiHijau);
+    super.reset(dataJalur);
   }
 }
 

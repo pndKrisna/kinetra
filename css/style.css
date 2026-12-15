@@ -392,6 +392,81 @@ body.evaluasi-aktif #viewport-simulasi {
   min-height: 34px;
 }
 
+/* Durasi Hijau Statis - wadah pengaturan (tersembunyi saat mode Responsif) */
+#sidebar-kendali .grup-durasi-hijau-statis {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 6px 0;
+  overflow: hidden;
+  transition: max-height 0.25s ease, opacity 0.25s ease;
+  max-height: 200px;
+  opacity: 1;
+}
+
+#sidebar-kendali .grup-durasi-hijau-statis[data-visible="false"] {
+  max-height: 0;
+  opacity: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  gap: 0;
+}
+
+#sidebar-kendali .baris-durasi-hijau {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+#sidebar-kendali .nilai-durasi-hijau {
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+#sidebar-kendali .baris-slider-durasi {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: -3px;
+}
+
+#sidebar-kendali .input-slider-durasi {
+  margin: 0;
+  height: 6px;
+  flex: 1;
+}
+
+#sidebar-kendali .baris-preset-durasi {
+  display: flex;
+  gap: 6px;
+}
+
+#sidebar-kendali .tombol-preset-durasi {
+  flex: 1;
+  min-height: 28px;
+  padding: 4px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  background: #e2e8f0;
+  color: #334155;
+  transition: background 0.2s, border-color 0.2s, color 0.2s;
+}
+
+#sidebar-kendali .tombol-preset-durasi:hover {
+  background: #cbd5e1;
+}
+
+#sidebar-kendali .tombol-preset-durasi.is-aktif {
+  background: #2563eb;
+  border-color: #1d4ed8;
+  color: #ffffff;
+}
+
 /* Animasi grid-morph seksi Fase: 0fr (tersembunyi) <-> 1fr (terlihat) */
 #grup-fase {
   display: grid;

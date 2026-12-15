@@ -927,6 +927,7 @@ export class PengelolaUI {
     presetTerakhir: 'KULIAH_NORMAL',
     kecepatan: 1,
     berjalan: false,
+    durasiHijauStatis: 15,
   });
 
   static MAP_EVENT_KE_PRESET = Object.freeze({
@@ -982,6 +983,7 @@ export class PengelolaUI {
   #rafAngka = new Map();
   #rafDonat = new Map();
   #rafBento = null;
+  #engine = null;
   #tinggiBarStatisTerakhir = null;
   #tinggiBarResponsifTerakhir = null;
   #lebarBarThrRespTerakhir = null;
@@ -1054,6 +1056,14 @@ export class PengelolaUI {
     // 2. Mode pengendali & badge indikator
     this.tombolModeList = Array.from(document.querySelectorAll('[data-mode]'));
     this.badgeModeAktif = document.getElementById('badge-mode-aktif');
+
+    // 2b. Durasi Hijau Statis
+    this.grupDurasiHijauStatis = document.getElementById('grup-durasi-hijau-statis');
+    this.labelDurasiHijauStatis = document.getElementById('label-durasi-hijau-statis');
+    this.sliderDurasiHijauStatis = document.getElementById('input-durasi-hijau-statis');
+    this.tombolPresetDurasiList = Array.from(
+      document.querySelectorAll('[data-durasi]')
+    );
 
     // 3. Preset & slider kepadatan per lengan
     this.selectPreset = document.getElementById('input-preset-kepadatan');
@@ -1281,6 +1291,26 @@ export class PengelolaUI {
             this.setMode(modeBaru);
           }
         }
+      });
+    }
+
+    // Durasi Hijau Statis - slider & tombol preset
+    this._pasangEvent(this.sliderDurasiHijauStatis, 'input', () => {
+      const nilai = Number(this.sliderDurasiHijauStatis.value);
+      this._perbaruiDurasiHijauStatis(nilai, false);
+    });
+
+    for (const tombol of this.tombolPresetDurasiList) {
+      this._pasangEvent(tombol, 'click', () => {
+        const nilai = Number(tombol.dataset.durasi);
+        if (this.sliderDurasiHijauStatis) {
+          this.sliderDurasiHijauStatis.value = nilai;
+          this.sliderDurasiHijauStatis.style.setProperty(
+            '--slider-pct',
+            `${((nilai - 6) / (30 - 6)) * 100}%`
+          );
+        }
+        this._perbaruiDurasiHijauStatis(nilai, true);
       });
     }
 
@@ -2043,6 +2073,9 @@ export class PengelolaUI {
     this.setKecepatan(this.state.kecepatan, { pemicuCallback: false });
     this.setStatusBerjalan(this.state.berjalan, { pemicuCallback: false });
 
+    // Inisialisasi durasi hijau statis
+    this._perbaruiDurasiHijauStatis(PengelolaUI.STATE_AWAL.durasiHijauStatis, false);
+
     requestAnimationFrame(() => {
       this._sinkronkanSemuaPill();
       this._sinkronkanTombolFilterMode();
@@ -2149,6 +2182,68 @@ export class PengelolaUI {
     if (pemicuCallback && typeof this.opsi.onModeChange === 'function') {
       this.opsi.onModeChange(modeNorm);
     }
+
+    // Tampilkan wadah Durasi Hijau Statis hanya saat mode STATIS
+    this._aturVisibilitasDurasiHijauStatis(modeNorm);
+  }
+
+  /**
+   * Mengatur visibilitas wadah Durasi Hijau Statis dengan transisi halus.
+   * Hanya ditampilkan saat mode kendali adalah STATIS.
+   *
+   * @param {'STATIS'|'RESPONSIF'} mode
+   */
+  _aturVisibilitasDurasiHijauStatis(mode) {
+    const tampilkan = mode === 'STATIS';
+    if (this.grupDurasiHijauStatis) {
+      this.grupDurasiHijauStatis.dataset.visible = String(tampilkan);
+    }
+  }
+
+  /**
+   * Memperbarui durasi hijau Statis dari interaksi slider atau tombol preset.
+   * Memperbarui label angka, status aktif tombol preset, serta mesin simulasi.
+   *
+   * @param {number} nilai
+   * @param {boolean} tandaiAktifPreset - Jika true, tandai tombol preset yang cocok sebagai aktif.
+   */
+  _perbaruiDurasiHijauStatis(nilai, tandaiAktifPreset) {
+    const detik = Math.max(6, Math.min(30, Math.round(Number(nilai) || 15)));
+    this.state.durasiHijauStatis = detik;
+
+    if (this.labelDurasiHijauStatis) {
+      this.labelDurasiHijauStatis.textContent = `${detik} dtk`;
+    }
+    if (this.sliderDurasiHijauStatis) {
+      this.sliderDurasiHijauStatis.value = detik;
+      this.sliderDurasiHijauStatis.style.setProperty(
+        '--slider-pct',
+        `${((detik - 6) / (30 - 6)) * 100}%`
+      );
+    }
+
+    if (tandaiAktifPreset && this.tombolPresetDurasiList) {
+      for (const tombol of this.tombolPresetDurasiList) {
+        const aktif = Number(tombol.dataset.durasi) === detik;
+        tombol.classList.toggle('is-aktif', aktif);
+      }
+    }
+
+    // Panggil engine untuk force-update timer di kanvas (biar badge real-time tetap sinkron walaupun pause)
+    const engine = this.#engine;
+    if (engine && typeof engine.aturDurasiHijauStatis === 'function') {
+      engine.aturDurasiHijauStatis(detik);
+    }
+  }
+
+  /**
+   * Menyimpan referensi SimulasiEngine agar kontrol UI (mis. durasi hijau Statis)
+   * dapat memanggil metode mesin secara langsung.
+   *
+   * @param {Object|null} engine
+   */
+  setEngine(engine) {
+    this.#engine = engine || null;
   }
 
   /**
