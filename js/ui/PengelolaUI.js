@@ -1064,6 +1064,7 @@ export class PengelolaUI {
     this.tombolPresetDurasiList = Array.from(
       document.querySelectorAll('[data-durasi]')
     );
+    this.pilPresetDurasi = document.getElementById('pil-preset-durasi');
 
     // 3. Preset & slider kepadatan per lengan
     this.selectPreset = document.getElementById('input-preset-kepadatan');
@@ -1297,20 +1298,48 @@ export class PengelolaUI {
     // Durasi Hijau Statis - slider & tombol preset
     this._pasangEvent(this.sliderDurasiHijauStatis, 'input', () => {
       const nilai = Number(this.sliderDurasiHijauStatis.value);
+      // Geser manual: perbarui nilai & engine, tapi jangan menyala kembali pil preset.
+      // Pil preset aktif hanya saat load awal atau klik tombol preset langsung.
       this._perbaruiDurasiHijauStatis(nilai, false);
+    });
+
+    this._pasangEvent(this.sliderDurasiHijauStatis, 'pointerdown', () => {
+      this.batalkanAnimasiSlider(this.sliderDurasiHijauStatis);
     });
 
     for (const tombol of this.tombolPresetDurasiList) {
       this._pasangEvent(tombol, 'click', () => {
         const nilai = Number(tombol.dataset.durasi);
-        if (this.sliderDurasiHijauStatis) {
-          this.sliderDurasiHijauStatis.value = nilai;
-          this.sliderDurasiHijauStatis.style.setProperty(
-            '--slider-pct',
-            `${((nilai - 6) / (30 - 6)) * 100}%`
-          );
+        const detik = Math.max(6, Math.min(30, Math.round(nilai || 15)));
+
+        // Aktifkan tombol preset & geser pil segera (sinkron, pola Fase + Spawn),
+        // tanpa menunggu animasi slider selesai.
+        this.state.durasiHijauStatis = detik;
+        if (this.labelDurasiHijauStatis) {
+          this.labelDurasiHijauStatis.textContent = `${detik} dtk`;
         }
-        this._perbaruiDurasiHijauStatis(nilai, true);
+        for (const t of this.tombolPresetDurasiList) {
+          t.classList.toggle('is-aktif', Number(t.dataset.durasi) === detik);
+        }
+        this._perbaruiPilPresetDurasi(detik);
+        const engine = this.#engine;
+        if (engine && typeof engine.aturDurasiHijauStatis === 'function') {
+          engine.aturDurasiHijauStatis(detik);
+        }
+
+        // Animate slider thumb ke target; pil & tombol sudah aktif secara sinkron.
+        this.animasikanSliderKe(this.sliderDurasiHijauStatis, detik, {
+          durasiMs: 260,
+          onUpdate: (el, v) => {
+            const d = Math.round(v);
+            if (this.labelDurasiHijauStatis) {
+              this.labelDurasiHijauStatis.textContent = `${d} dtk`;
+            }
+            if (engine && typeof engine.aturDurasiHijauStatis === 'function') {
+              engine.aturDurasiHijauStatis(d);
+            }
+          },
+        });
       });
     }
 
@@ -2076,6 +2105,11 @@ export class PengelolaUI {
     // Inisialisasi durasi hijau statis
     this._perbaruiDurasiHijauStatis(PengelolaUI.STATE_AWAL.durasiHijauStatis, false);
 
+    // Kalibrasi pil preset durasi hijau setelah ukuran tombol terbaca (mengatasi panel yang sempat tersembunyi)
+    requestAnimationFrame(() => {
+      this._perbaruiPilPresetDurasi(PengelolaUI.STATE_AWAL.durasiHijauStatis);
+    });
+
     requestAnimationFrame(() => {
       this._sinkronkanSemuaPill();
       this._sinkronkanTombolFilterMode();
@@ -2234,6 +2268,8 @@ export class PengelolaUI {
     if (engine && typeof engine.aturDurasiHijauStatis === 'function') {
       engine.aturDurasiHijauStatis(detik);
     }
+
+    this._perbaruiPilPresetDurasi(detik);
   }
 
   /**
@@ -2244,6 +2280,48 @@ export class PengelolaUI {
    */
   setEngine(engine) {
     this.#engine = engine || null;
+  }
+
+  /**
+   * Memperbarui posisi indikator pil preset durasi hijau sesuai nilai slider aktif.
+   * Jika nilai slider mendarat tepat pada preset (20, 15, atau 10), pil ditampilkan
+   * di bawah tombol preset yang cocok. Jika nilai kustom, pil disembunyikan.
+   *
+   * @param {number} nilai
+   */
+  _perbaruiPilPresetDurasi(nilai) {
+    const presetNilai = [20, 15, 10];
+    const aktif = this.tombolPresetDurasiList.find(
+      (t) => Number(t.dataset.durasi) === nilai
+    );
+
+    if (!this.pilPresetDurasi) return;
+
+    if (!aktif) {
+      this.pilPresetDurasi.classList.add('is-sembunyi');
+      return;
+    }
+
+    this.pilPresetDurasi.classList.remove('is-sembunyi');
+
+    const kontrol = aktif.closest('.segmented-control');
+    if (!kontrol) return;
+
+    const lebarTombol = aktif.offsetWidth;
+    const kiriTombol = aktif.offsetLeft;
+    const gayaKontrol = window.getComputedStyle(kontrol);
+    const paddingKiri = parseFloat(gayaKontrol.paddingLeft) || 4;
+
+    if (lebarTombol > 0) {
+      this.pilPresetDurasi.style.width = `${lebarTombol}px`;
+      this.pilPresetDurasi.style.transform = `translateX(${kiriTombol - paddingKiri}px)`;
+    }
+
+    // Tandai tombol preset aktif sesuai nilai slider
+    for (const tombol of this.tombolPresetDurasiList) {
+      const isAktif = Number(tombol.dataset.durasi) === nilai;
+      tombol.classList.toggle('is-aktif', isAktif);
+    }
   }
 
   /**

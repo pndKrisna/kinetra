@@ -396,8 +396,12 @@ body.evaluasi-aktif #viewport-simulasi {
 #sidebar-kendali .grup-durasi-hijau-statis {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 6px 0;
+  gap: 12px;
+  padding-top: 0;
+  padding-bottom: 0;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   overflow: hidden;
   transition: max-height 0.25s ease, opacity 0.25s ease;
   max-height: 200px;
@@ -417,6 +421,7 @@ body.evaluasi-aktif #viewport-simulasi {
   justify-content: space-between;
   align-items: baseline;
   gap: 8px;
+  width: 100%;
 }
 
 #sidebar-kendali .nilai-durasi-hijau {
@@ -428,8 +433,9 @@ body.evaluasi-aktif #viewport-simulasi {
 #sidebar-kendali .baris-slider-durasi {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: -3px;
+  gap: 10px;
+  margin-bottom: 0;
+  width: 100%;
 }
 
 #sidebar-kendali .input-slider-durasi {
@@ -441,6 +447,7 @@ body.evaluasi-aktif #viewport-simulasi {
 #sidebar-kendali .baris-preset-durasi {
   display: flex;
   gap: 6px;
+  width: 100%;
 }
 
 #sidebar-kendali .tombol-preset-durasi {
@@ -465,6 +472,64 @@ body.evaluasi-aktif #viewport-simulasi {
   background: #2563eb;
   border-color: #1d4ed8;
   color: #ffffff;
+}
+
+/* Durasi Hijau Statis - segmented control preset dengan indikator pil geser */
+#sidebar-kendali .baris-preset-durasi .segmented-control.tiga-kolom {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px;
+  padding: 4px;
+  width: 100%;
+  background-color: var(--ts-surface-muted);
+  border-radius: 10px;
+  border: 1px solid var(--ts-border);
+}
+
+#sidebar-kendali .baris-preset-durasi .segmented-btn.tombol-preset-durasi {
+  background: transparent;
+  border: none;
+  color: var(--ts-text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  min-height: 28px;
+  padding: 4px 6px;
+  transition: color 200ms var(--ts-ease);
+}
+
+#sidebar-kendali .baris-preset-durasi .segmented-btn.tombol-preset-durasi.is-aktif {
+  color: #FFFFFF;
+}
+
+#sidebar-kendali .baris-preset-durasi .pil-preset-durasi {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc(33.333% - 4px);
+  border-radius: 7px;
+  background-color: var(--ts-brand);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.16), 0 1px 2px rgba(15, 23, 42, 0.08);
+  z-index: 1;
+  pointer-events: none;
+  will-change: transform, width, opacity;
+  transition:
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.22s ease;
+}
+
+#sidebar-kendali .baris-preset-durasi .pil-preset-durasi.is-sembunyi {
+  opacity: 0;
+  transform: scale(0.95);
+}
+
+/* Posisi default pil pada tombol tengah (Siang 15d) via CSS :has() */
+#sidebar-kendali
+  .baris-preset-durasi
+  .segmented-control.tiga-kolom:has(.segmented-btn:nth-of-type(2).is-aktif)
+  .pil-preset-durasi {
+  transform: translateX(calc(100% + 2px));
 }
 
 /* Animasi grid-morph seksi Fase: 0fr (tersembunyi) <-> 1fr (terlihat) */
@@ -1026,6 +1091,40 @@ body.evaluasi-aktif #viewport-simulasi {
   border-radius: var(--ts-radius-pill);
   background: #2563eb;
 }
+
+/* Slider Durasi Hijau Statis - track & thumb sama persis dengan slider lainnya */
+#sidebar-kendali .input-slider-durasi {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  margin: 0;
+  border-radius: var(--ts-radius-pill);
+  background: transparent;
+  outline: none;
+  cursor: pointer;
+}
+
+#sidebar-kendali .input-slider-durasi::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: var(--ts-radius-pill);
+  background: linear-gradient(to right, #2563eb 0%, #2563eb var(--slider-pct, 37.5%), #e2e8f0 var(--slider-pct, 37.5%), #e2e8f0 100%);
+  border: none;
+}
+
+#sidebar-kendali .input-slider-durasi::-moz-range-track {
+  height: 6px;
+  border-radius: var(--ts-radius-pill);
+  background: linear-gradient(to right, #2563eb 0%, #2563eb var(--slider-pct, 37.5%), #e2e8f0 var(--slider-pct, 37.5%), #e2e8f0 100%);
+  border: none;
+}
+
+#sidebar-kendali .input-slider-durasi::-moz-range-progress {
+  height: 6px;
+  border-radius: var(--ts-radius-pill);
+  background: #2563eb;
+}
+
 
 .pembatas-sidebar {
   height: 1px;

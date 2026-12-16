@@ -10,7 +10,7 @@
     href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="./css/style.css?v=113" />
+  <link rel="stylesheet" href="./css/style.css?v=126" />
   <script>
     if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       document.documentElement.classList.add('siap-animasi-hud');
@@ -100,12 +100,16 @@
               max="30"
               step="1"
               value="15"
+              style="--slider-pct: 37.5%"
             />
           </div>
           <div class="baris-preset-durasi">
-            <button type="button" class="tombol-preset-durasi" data-durasi="20">Pagi 20d</button>
-            <button type="button" class="tombol-preset-durasi is-aktif" data-durasi="15">Siang 15d</button>
-            <button type="button" class="tombol-preset-durasi" data-durasi="10">Malam 10d</button>
+            <div class="segmented-control tiga-kolom">
+              <button type="button" class="segmented-btn tombol-preset-durasi" data-durasi="20">Pagi 20d</button>
+              <button type="button" class="segmented-btn tombol-preset-durasi is-aktif" data-durasi="15">Siang 15d</button>
+              <button type="button" class="segmented-btn tombol-preset-durasi" data-durasi="10">Malam 10d</button>
+              <div id="pil-preset-durasi" class="pil-preset-durasi"></div>
+            </div>
           </div>
         </div>
 
@@ -747,6 +751,6 @@
       tampilkanErrorRuntime(String(ev.reason), 'promise', 0, 0);
     });
   </script>
-  <script type="module" src="./js/main.js?v=113"></script>
+  <script type="module" src="./js/main.js?v=120"></script>
 </body>
 </html>
