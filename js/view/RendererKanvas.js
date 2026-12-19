@@ -425,8 +425,8 @@ export class RendererKanvas {
     }
     ctx.drawImage(this.#kanvasStatis, 0, 0, DIMENSI_KANVAS.LEBAR, DIMENSI_KANVAS.TINGGI);
 
-    // Lapisan 5: Batang Lampu SUMO (5 px) + Badge Hitung Mundur/HOLD, Kendaraan & Overlay Debug
-    this.#gambarSemuaSinyalSumo(ctx, state.petaLampu);
+    // Lapisan 5: Batang Lampu SUMO (5 px) + Badge Hitung Mundur/HOLD & Merah Berjalan, Kendaraan & Overlay Debug
+    this.#gambarSemuaSinyalSumo(ctx, state.petaLampu, state.simulasiAktifAtauDijeda);
     if (this.#modeDebug) {
       this.#gambarZonaSensorDebug(ctx, state.petaLampu);
     }
@@ -757,7 +757,7 @@ export class RendererKanvas {
 
   // ==================== LAPISAN 5: BATANG LAMPU SUMO (5 PX) & KENDARAAN ====================
 
-  #gambarSemuaSinyalSumo(ctx, petaLampu) {
+  #gambarSemuaSinyalSumo(ctx, petaLampu, simulasiAktifAtauDijeda = false) {
     const sekarangMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
     const dtDetik = this.#waktuAnimasiTerakhir === 0 ? 0 : (sekarangMs - this.#waktuAnimasiTerakhir) / 1000;
     const dt = Math.min(dtDetik, 0.05);
@@ -769,20 +769,22 @@ export class RendererKanvas {
         jalur: namaLengan,
         status: 'MERAH',
         sisaWaktu: 0,
+        merahBerjalan: 0,
         isHold: false,
       };
-      this.#gambarSinyalSatuLengan(ctx, namaLengan, dataLampu, dt);
+      this.#gambarSinyalSatuLengan(ctx, namaLengan, dataLampu, dt, simulasiAktifAtauDijeda);
     }
   }
 
-  #gambarSinyalSatuLengan(ctx, namaLengan, dataLampu, dt) {
+  #gambarSinyalSatuLengan(ctx, namaLengan, dataLampu, dt, simulasiAktifAtauDijeda = false) {
     const geometri = GEOMETRI_LENGAN[namaLengan];
     const konfigSinyal = geometri?.batangSinyal || geometri?.sinyalSumo;
     if (!konfigSinyal) return;
 
-    const { status, sisaWaktu, isHold } = dataLampu;
+    const { status, sisaWaktu, merahBerjalan, isHold } = dataLampu;
     const terbuka = status === 'HIJAU';
-    const tampilkanBadge = terbuka;
+    const tampilkanBadgeHijau = terbuka;
+    const tampilkanBadgeMerah = status === 'MERAH' && simulasiAktifAtauDijeda;
 
     // Warna target berdasarkan status
     let warnaTarget;
@@ -899,10 +901,25 @@ export class RendererKanvas {
     this.#gambarPilKapsul(ctx, 0, 0, panjangSaatIni, radius);
     ctx.restore();
 
-    // Badge hitung mundur / HOLD tetap tegak (di luar transformasi rotasi), muncul hanya saat HIJAU
-    if (tampilkanBadge && konfigSinyal.balon) {
+    // Badge hitung mundur / HOLD saat HIJAU, atau durasi merah berjalan saat MERAH (kuning tidak menampilkan badge)
+    if (tampilkanBadgeHijau && konfigSinyal.balon) {
       const teks = isHold ? 'HOLD' : `${Math.max(0, sisaWaktu ?? 0).toFixed(1)}s`;
-      this.#gambarBadgeSinyal(ctx, konfigSinyal.balon, teks, isHold);
+      this.#gambarBadgeSinyal(ctx, konfigSinyal.balon, teks, {
+        warnaLatar: isHold ? '#d97706' : '#16a34a',
+        lebarMin: isHold ? 66 : 58,
+      });
+    } else if (tampilkanBadgeMerah && konfigSinyal.balon) {
+      const teks = `${Math.max(0, merahBerjalan ?? 0).toFixed(1)}s`;
+      const jangkarMerah = {
+        x: pivotX,
+        y: pivotY,
+        arahEkor: konfigSinyal.balon.arahEkor,
+      };
+      const warnaMerah = `rgb(${WARNA_LAMPU.MERAH.r}, ${WARNA_LAMPU.MERAH.g}, ${WARNA_LAMPU.MERAH.b})`;
+      this.#gambarBadgeSinyal(ctx, jangkarMerah, teks, {
+        warnaLatar: warnaMerah,
+        lebarMin: 58,
+      });
     }
   }
 
@@ -1031,7 +1048,9 @@ export class RendererKanvas {
     ctx.closePath();
   }
 
-  #gambarBadgeSinyal(ctx, jangkar, teks, isHold) {
+  #gambarBadgeSinyal(ctx, jangkar, teks, opsi = {}) {
+    const warnaLatar = opsi.warnaLatar ?? '#16a34a';
+    const lebarMin = opsi.lebarMin ?? 58;
     const tinggiBadge = 25;
     const jarakDariBatang = 9;
     const panjangEkor = 5;
@@ -1040,7 +1059,7 @@ export class RendererKanvas {
     ctx.save();
     ctx.font = '700 12px "JetBrains Mono", "Poppins", monospace';
     const lebarTeks = ctx.measureText(teks).width;
-    const lebarBadge = Math.max(isHold ? 66 : 58, Math.ceil(lebarTeks + paddingX * 2));
+    const lebarBadge = Math.max(lebarMin, Math.ceil(lebarTeks + paddingX * 2));
 
     let boxX = 0;
     let boxY = 0;
@@ -1072,8 +1091,6 @@ export class RendererKanvas {
         boxY = jangkar.y - jarakDariBatang - panjangEkor - tinggiBadge;
         break;
     }
-
-    const warnaLatar = isHold ? '#d97706' : '#16a34a';
 
     this.#gambarBalonFlat(ctx, boxX, boxY, lebarBadge, tinggiBadge, teks, warnaLatar, arah);
 
@@ -1346,9 +1363,17 @@ export class RendererKanvas {
       }
     }
 
+    const simulasiAktifAtauDijeda = Boolean(
+      stateSimulasi &&
+      typeof stateSimulasi === 'object' &&
+      (stateSimulasi.sedangBerjalan === true ||
+        (Number.isFinite(stateSimulasi.waktuSimulasi) && stateSimulasi.waktuSimulasi > 0))
+    );
+
     return {
       petaLampu: this.#normalisasiPetaLampu(sumberLampu),
       kendaraan,
+      simulasiAktifAtauDijeda,
     };
   }
 
@@ -1364,6 +1389,7 @@ export class RendererKanvas {
           jalur: fallbackId,
           status: isHold ? 'HIJAU' : str === 'ALL_RED' ? 'MERAH' : str,
           sisaWaktu: 0,
+          merahBerjalan: 0,
           isHold,
           totalSmp: 0,
           adaAmbulans: false,
@@ -1386,6 +1412,11 @@ export class RendererKanvas {
       const sisaWaktu =
         typeof rawSisa === 'number' && Number.isFinite(rawSisa) ? rawSisa : 0;
 
+      const rawMerah =
+        item.merahBerjalan ?? item.durasiMerahBerjalan ?? item.waktuMerahBerjalan ?? 0;
+      const merahBerjalan =
+        typeof rawMerah === 'number' && Number.isFinite(rawMerah) ? rawMerah : 0;
+
       const eksplisitHold =
         item.isHold ?? item.sedangHold ?? item.modeHold ?? item.emergencyHold;
       const isHold =
@@ -1404,6 +1435,7 @@ export class RendererKanvas {
         jalur: id,
         status,
         sisaWaktu,
+        merahBerjalan,
         isHold,
         totalSmp: Number.isFinite(item.totalSmp) ? item.totalSmp : 0,
         adaAmbulans: item.adaAmbulans === true,

@@ -1001,6 +1001,14 @@ export class SimulasiEngine {
         this.#pengendaliAktif.statusFase !== STATUS_LAMPU.ALL_RED;
       const sisaWaktu = aktif ? bulatkan(this.#pengendaliAktif.sisaWaktu, 2) : 0;
       const sedangHold = aktif && this.#pengendaliAktif.sedangHold;
+      let merahBerjalan = 0;
+      if (
+        statusEfektif === STATUS_LAMPU.MERAH &&
+        this.#statusLampuSebelum[nama] === 'MERAH' &&
+        this.#waktuMerahMulai[nama] !== null
+      ) {
+        merahBerjalan = bulatkan(Math.max(0, this.#waktuSimulasi - this.#waktuMerahMulai[nama]), 2);
+      }
       const arahDiizinkan = [...this.#pengendaliAktif.getArahDiizinkan(nama)];
       const totalSmp = jalur.hitungTotalSmpSensor();
       const smpPerSubLajur = jalur.hitungSmpPerSubLajur();
@@ -1012,6 +1020,7 @@ export class SimulasiEngine {
         statusLampu: statusEfektif,
         aktif,
         sisaWaktu,
+        merahBerjalan,
         isHold: sedangHold,
         sedangHold,
         arahDiizinkan,
