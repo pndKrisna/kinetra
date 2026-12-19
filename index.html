@@ -10,15 +10,65 @@
     href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="./css/style.css?v=171" />
+  <link rel="stylesheet" href="./css/style.css?v=183" />
+  <link rel="stylesheet" href="./css/splash.css?v=183" />
+  <script defer src="./js/splash.js?v=183"></script>
   <link rel="icon" type="image/png" href="./assets/favicon.png?v=1" />
   <script>
     if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      document.documentElement.classList.add('siap-animasi-hud');
+      document.documentElement.classList.add('siap-animasi-hud', 'splash-aktif');
     }
   </script>
+  <noscript><style>#splash-kinetra { display: none; }</style></noscript>
 </head>
 <body>
+  <div id="splash-kinetra" aria-hidden="true">
+    <div class="splash-trail"></div>
+    <div class="splash-tirai">
+      <div class="splash-identitas">
+        <div class="splash-kepala-gerak">
+        <svg class="splash-maskot" xmlns="http://www.w3.org/2000/svg" viewBox="220 30 360 448" aria-hidden="true" focusable="false">
+          <defs>
+            <clipPath id="splash-head-clip" clipPathUnits="userSpaceOnUse">
+              <ellipse cx="400" cy="306" rx="174" ry="166" />
+            </clipPath>
+          </defs>
+          <g fill="#fff">
+            <g id="maskot">
+      <g id="maskot-antena">
+        <g id="ear-left" transform="translate(360.85 186.07)">
+          <g class="splash-ear-left"><g transform="translate(-360.85 -186.07)">
+            <rect id="antena-kiri" x="311.32" y="45.87" width="42" height="146" rx="21" ry="21" transform="rotate(-23 332.32 118.87)" />
+          </g></g>
+        </g>
+        <g id="ear-right" transform="translate(460.16 189.32)">
+          <g class="splash-ear-right"><g transform="translate(-460.16 -189.32)">
+            <rect id="antena-kanan" x="461.17" y="56.65" width="40" height="136" rx="20" ry="20" transform="rotate(18 481.17 124.65)" />
+          </g></g>
+        </g>
+      </g>
+
+      <g id="maskot-kepala">
+        <ellipse cx="400" cy="306" rx="174" ry="166" />
+      </g>
+      <g clip-path="url(#splash-head-clip)">
+        <g class="splash-face" fill="#141414">
+          <ellipse class="splash-mata-kiri" cx="426" cy="250" rx="12" ry="17" />
+          <ellipse class="splash-pipi-kiri" cx="408" cy="284" rx="14" ry="7.5" />
+          <ellipse class="splash-mata-kanan" cx="520" cy="246" rx="9.5" ry="16" />
+          <ellipse class="splash-pipi-kanan" cx="538" cy="274" rx="9" ry="6.5" />
+        </g>
+      </g>
+    </g>
+          </g>
+        </svg>
+        </div>
+        <div class="splash-woordvenster">
+          <div class="splash-kata"><span>Kine</span><span class="splash-lebar"><span>tik</span></span><span class="splash-spasi"><span></span></span><span class="splash-huruf-t"><span class="splash-acuan">t</span><span class="splash-baseline"></span><svg class="splash-glyph" viewBox="0 0 1000 1000" aria-hidden="true" focusable="false"><rect class="splash-stem" /><rect class="splash-bar" /><path class="splash-hook" /></svg></span><span>ra</span><span class="splash-lebar"><span><span class="splash-ffic"><span class="splash-f-gap">f</span>fic</span></span></span></div>
+        </div>
+      </div>
+    </div>
+  </div>
   <!-- Notifikasi Toast Minimalis (Pojok Kiri Atas) -->
   <div id="toast-notifikasi" class="toast-notifikasi" role="status" aria-live="polite" aria-atomic="true">
     <span class="toast-ikon" aria-hidden="true"></span>
@@ -758,16 +808,16 @@
         </aside>
 
         <section class="detail-panel koreografi-blok" id="panel-detail-sesi" style="--delay-blok: 275ms;">
-          <div class="detail-kepala isi-lapis-1">
+          <div class="detail-kepala">
             <div class="baris-eyebrow-kartu">
               <span class="detail-eyebrow">INSPEKTUR DETAIL SESI TERPILIH</span>
               <span id="detail-awt-badge" class="pil-eyebrow-kartu">AWT -</span>
             </div>
-            <div class="detail-judul-grup isi-lapis-1">
+            <div class="detail-judul-grup">
               <h3 id="detail-judul-sesi" class="detail-judul">Pilih sesi</h3>
               <span id="detail-badge-mode" class="detail-badge">-</span>
             </div>
-            <p id="detail-subjudul-sesi" class="detail-subjudul isi-lapis-1">-</p>
+            <p id="detail-subjudul-sesi" class="detail-subjudul">-</p>
           </div>
           <div class="detail-tab-bar isi-lapis-1" id="detail-tab-bar" role="tablist" aria-label="Tab detail sesi" data-tab-aktif="performa">
             <button type="button" class="detail-tab-btn is-aktif" role="tab" data-detail-tab="performa" aria-selected="true">Performa &amp; Tren</button>
@@ -866,7 +916,7 @@
       tampilkanErrorRuntime(String(ev.reason), 'promise', 0, 0);
     });
   </script>
-  <script type="module" src="./js/main.js?v=170"></script>
+  <script type="module" src="./js/main.js?v=183"></script>
 </body>
 </html>
 

@@ -1974,7 +1974,7 @@ body.evaluasi-aktif #viewport-simulasi {
   display: block;
 }
 
-#kartu-statistik .spark-crosshair {
+:is(#kartu-statistik, .detail-tren-grafik) .spark-crosshair {
   position: absolute;
   top: 0;
   bottom: 0;
@@ -1987,7 +1987,7 @@ body.evaluasi-aktif #viewport-simulasi {
   margin: 0;
 }
 
-#kartu-statistik .spark-titik {
+:is(#kartu-statistik, .detail-tren-grafik) .spark-titik {
   position: absolute;
   width: 8px;
   height: 8px;
@@ -2002,7 +2002,7 @@ body.evaluasi-aktif #viewport-simulasi {
   margin: 0;
 }
 
-#kartu-statistik .spark-tooltip {
+:is(#kartu-statistik, .detail-tren-grafik) .spark-tooltip {
   position: absolute;
   z-index: 5;
   pointer-events: none;
@@ -2020,19 +2020,19 @@ body.evaluasi-aktif #viewport-simulasi {
   white-space: nowrap;
 }
 
-#kartu-statistik .spark-crosshair.is-tampil,
-#kartu-statistik .spark-titik.is-tampil,
-#kartu-statistik .spark-tooltip.is-tampil {
+:is(#kartu-statistik, .detail-tren-grafik) .spark-crosshair.is-tampil,
+:is(#kartu-statistik, .detail-tren-grafik) .spark-titik.is-tampil,
+:is(#kartu-statistik, .detail-tren-grafik) .spark-tooltip.is-tampil {
   opacity: 1;
 }
 
-#kartu-statistik .spark-tooltip-nilai {
+:is(#kartu-statistik, .detail-tren-grafik) .spark-tooltip-nilai {
   display: block;
   font-weight: 600;
   color: var(--ts-text-primary);
 }
 
-#kartu-statistik .spark-tooltip-meta {
+:is(#kartu-statistik, .detail-tren-grafik) .spark-tooltip-meta {
   display: block;
   font-size: 9.5px;
   font-weight: 500;
@@ -4070,8 +4070,7 @@ body.evaluasi-aktif #bagian-riwayat {
   animation: none;
 }
 
-/* Stagger spring khusus inspektor: wrapper panel tetap solid, anak yang masuk.
-   Dipicu hanya oleh .inspektor-tab-masuk dari handler klik tab. */
+/* Stagger inspektor berlaku pada isi tab aktif. */
 @keyframes inspektorTabMasukOpasitas {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -4079,7 +4078,15 @@ body.evaluasi-aktif #bagian-riwayat {
 
 @keyframes inspektorTabMasukSpring {
   from { transform: translate3d(0, 12px, 0) scale(0.98); }
-  to { transform: translate3d(0, 0, 0) scale(1); }
+  to { transform: none; }
+}
+
+#panel-detail-sesi .detail-kepala,
+#panel-detail-sesi .detail-kepala * {
+  opacity: 1;
+  transform: none;
+  animation: none;
+  transition: none;
 }
 
 #detail-panel-performa.is-active.inspektor-tab-masuk .detail-metrik,
@@ -4167,6 +4174,21 @@ body.evaluasi-aktif #bagian-riwayat {
   height: 104px;
   display: block;
   overflow: visible;
+}
+
+.detail-tren-grafik {
+  position: relative;
+  min-width: 0;
+}
+
+.detail-tren-grafik.is-aktif-hover {
+  cursor: crosshair;
+}
+
+#panel-detail-sesi .detail-tren-grafik .spark-tooltip {
+  background-color: #fff;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .detail-tren-sumbu {

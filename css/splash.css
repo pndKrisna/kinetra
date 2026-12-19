@@ -1,132 +1,306 @@
-/* ==========================================================================
-   Kinetra — Splash Screen Stylesheet (css/splash.css)
-   Target total durasi: ~1 detik (masuk ~480ms + jeda ~240ms + keluar ~280ms)
-   ========================================================================== */
-
-#splash-kinetra {
-  --splash-bg: #0c0e12;
-  --splash-durasi-masuk: 480ms;
-  --splash-durasi-keluar: 280ms;
-  --splash-ease-masuk: cubic-bezier(0.22, 1, 0.36, 1);
-  --splash-ease-keluar: cubic-bezier(0.4, 0, 0.2, 1);
-
-  position: fixed;
-  inset: 0;
-  z-index: 9999;
-
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-  box-sizing: border-box;
-
-  background-color: var(--splash-bg);
+html.splash-aktif,
+html.splash-aktif body {
   overflow: hidden;
-  opacity: 1;
-  visibility: visible;
-
-  user-select: none;
-  -webkit-user-select: none;
-  touch-action: none;
-  will-change: opacity;
-
-  transition:
-    opacity var(--splash-durasi-keluar) var(--splash-ease-keluar),
-    visibility var(--splash-durasi-keluar) var(--splash-ease-keluar);
 }
 
-.splash-konten {
+#splash-kinetra,
+.splash-trail,
+.splash-tirai {
+  position: fixed;
+  inset: 0;
+}
+
+#splash-kinetra {
+  --splash-kata-masuk: 120ms;
+  --splash-kata-durasi: 480ms;
+  --splash-pecah-mulai: 820ms;
+  --splash-pecah-durasi: 650ms;
+  --splash-kepala-mulai: 900ms;
+  --splash-kepala-durasi: 680ms;
+  --splash-telinga-mulai: 960ms;
+  --splash-telinga-durasi: 740ms;
+  --splash-telinga-kiri-masuk: 170ms;
+  --splash-telinga-kiri-durasi: 490ms;
+  --splash-telinga-kanan-masuk: 180ms;
+  --splash-telinga-kanan-durasi: 480ms;
+  --splash-buka: 2050ms;
+  --splash-tirai-durasi: 900ms;
+  --splash-trail-jeda: 160ms;
+  --splash-telemetri-jeda: 220ms;
+  z-index: 9999;
+  touch-action: none;
+}
+
+.splash-trail,
+.splash-tirai {
+  clip-path: inset(0 0 0% 0 round 0 0 0px 0px);
+}
+
+.splash-trail {
+  background: #e2e8f0;
+}
+
+.splash-tirai {
+  display: grid;
+  place-items: center;
+  background: #141414;
+}
+
+.splash-identitas {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  width: 100%;
-  max-width: 240px;
-
-  opacity: 1;
-  transform: translate3d(0, 0, 0) scale(1);
-  will-change: transform, opacity;
-
-  transition:
-    transform var(--splash-durasi-keluar) var(--splash-ease-keluar),
-    opacity 220ms var(--splash-ease-keluar);
+  gap: 10px;
+  color: #fff;
 }
 
-.splash-logo {
+.splash-maskot {
   display: block;
-  width: clamp(132px, 34vw, 200px);
+  width: clamp(72px, 11vw, 132px);
   height: auto;
-  max-width: 100%;
-  max-height: 45vh;
-  object-fit: contain;
-
-  transform-origin: center center;
-  will-change: transform, opacity;
-  animation: kinetra-splash-masuk var(--splash-durasi-masuk) var(--splash-ease-masuk) both;
-}
-
-/* State keluar saat splash screen selesai */
-#splash-kinetra.is-selesai {
   opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
+  transform: translate3d(0, 14px, 0) scale(0.84);
+  transform-origin: center 65%;
 }
 
-#splash-kinetra.is-selesai .splash-konten {
+.splash-jalan .splash-maskot {
+  animation: splashMaskotMasuk var(--splash-kata-durasi) cubic-bezier(0.34, 1.38, 0.64, 1) var(--splash-kata-masuk) both;
+}
+
+@keyframes splashMaskotMasuk {
+  from { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.84); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+.splash-woordvenster,
+.splash-kata {
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: 0;
+  overflow: visible;
+  white-space: nowrap;
+}
+
+.splash-kata {
+  font-family: var(--ts-font-sans, system-ui, sans-serif);
+  font-size: clamp(28px, 4.8vw, 64px);
+  font-weight: 700;
+  font-kerning: normal;
+  font-variant-ligatures: none;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+  color: #fff;
   opacity: 0;
-  transform: translate3d(0, -8px, 0) scale(1.04);
+  transform: translate3d(0, 100%, 0);
 }
 
-@keyframes kinetra-splash-masuk {
-  0% {
-    opacity: 0;
-    transform: translate3d(0, 14px, 0) scale(0.88);
-  }
-  70% {
-    opacity: 1;
-    transform: translate3d(0, -2px, 0) scale(1.015);
-  }
-  100% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
-  }
+.splash-lebar,
+.splash-spasi,
+.splash-huruf-t {
+  display: inline-grid;
+  grid-template-columns: 0fr;
 }
 
-/* Penyesuaian layar pendek (mis. mobile lanskap) */
-@media (max-height: 500px) {
-  .splash-logo {
-    width: clamp(104px, 24vw, 156px);
-    max-height: 55vh;
-  }
+.splash-lebar > span,
+.splash-spasi > span {
+  min-width: 0;
+  overflow: hidden;
 }
 
-/* Aksesibilitas: kurangi gerak jika pengguna mengaktifkan reduced motion */
+.splash-lebar > span {
+  overflow: visible;
+}
+
+.splash-spasi > span::before {
+  content: "";
+  display: block;
+  width: 0.26em;
+}
+.splash-huruf-t {
+  display: inline-block;
+  position: relative;
+  margin: 0;
+  padding: 0;
+  width: var(--splash-lebar-t-awal, 0.42em);
+}
+.splash-acuan { visibility: hidden; }
+.splash-baseline { display: inline-block; width: 0; height: 0; }
+.splash-glyph {
+  position: absolute;
+  left: 0;
+  top: calc(var(--splash-baseline, 0.95em) - 0.8em);
+  width: 1em;
+  height: 1em;
+  overflow: visible;
+  fill: #fff;
+}
+.splash-glyph > * { transform-box: view-box; transform-origin: 0 0; }
+.splash-lebar { color: #94a3b8; opacity: 0; visibility: hidden; }
+.splash-ffic { display: block; width: max-content; overflow: hidden; }
+.splash-f-gap { margin-right: 0.04em; }
+
+.splash-jalan .splash-kata {
+  animation: splashKataMasuk var(--splash-kata-durasi) cubic-bezier(0.22, 1, 0.36, 1) var(--splash-kata-masuk) both;
+}
+
+.splash-jalan .splash-lebar {
+  animation: splashLebarKata var(--splash-pecah-durasi) cubic-bezier(0.32, 0.72, 0, 1) var(--splash-pecah-mulai) both;
+}
+
+.splash-jalan .splash-spasi {
+  animation: splashSpasi var(--splash-pecah-durasi) cubic-bezier(0.32, 0.72, 0, 1) var(--splash-pecah-mulai) both;
+}
+
+.splash-jalan .splash-stem {
+  animation: splashStem var(--splash-pecah-durasi) cubic-bezier(0.32, 0.72, 0, 1) var(--splash-pecah-mulai) both;
+}
+
+.splash-jalan .splash-bar {
+  animation: splashBar var(--splash-pecah-durasi) cubic-bezier(0.32, 0.72, 0, 1) var(--splash-pecah-mulai) both;
+}
+
+.splash-jalan .splash-hook {
+  animation: splashHook var(--splash-pecah-durasi) cubic-bezier(0.32, 0.72, 0, 1) var(--splash-pecah-mulai) both;
+}
+
+.splash-jalan .splash-huruf-t {
+  animation: splashLebarT var(--splash-pecah-durasi) cubic-bezier(0.32, 0.72, 0, 1) var(--splash-pecah-mulai) both;
+}
+
+@keyframes splashLebarT {
+  from { width: var(--splash-lebar-t-awal, 0.42em); }
+  to { width: var(--splash-lebar-t-akhir, 0.64em); }
+}
+
+@keyframes splashStem { to { transform: var(--splash-stem-akhir); } }
+@keyframes splashBar { to { transform: var(--splash-bar-akhir); } }
+@keyframes splashHook {
+  0% { opacity: 1; transform: none; }
+  55%, 100% { opacity: 0; transform: var(--splash-hook-akhir); }
+}
+
+@keyframes splashKataMasuk {
+  from { transform: translate3d(0, 100%, 0); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+@keyframes splashLebarKata {
+  0% { grid-template-columns: 0fr; opacity: 0; color: #94a3b8; visibility: hidden; }
+  1% { visibility: visible; }
+  100% { grid-template-columns: 1fr; opacity: 1; color: #fff; visibility: visible; }
+}
+
+@keyframes splashSpasi {
+  from { grid-template-columns: 0fr; opacity: 0; }
+  to { grid-template-columns: 1fr; opacity: 1; }
+}
+
+.splash-kepala-gerak {
+  transform-origin: center 65%;
+}
+
+.splash-jalan .splash-kepala-gerak {
+  animation: splashKepalaPenasaran var(--splash-kepala-durasi) cubic-bezier(0.32, 0.72, 0, 1) var(--splash-kepala-mulai) both;
+}
+
+@keyframes splashKepalaPenasaran {
+  0% { transform: translateY(0) rotate(0); }
+  24% { transform: translateY(-2.5px) rotate(0); }
+  100% { transform: translateY(3.5px) rotate(-6deg); }
+}
+
+.splash-face,
+.splash-face ellipse {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.splash-face { transform-box: view-box; transform-origin: 0 0; }
+.splash-mata-kiri { --splash-putar-awal: -4deg; --splash-putar-akhir: -2deg; --splash-dx: 12px; --splash-dy: 0px; --splash-sx: 0.958333; --splash-sy: 0.93; }
+.splash-mata-kanan { --splash-putar-awal: -12deg; --splash-putar-akhir: -4deg; --splash-dx: -12px; --splash-dy: 4px; --splash-sx: 1.157895; --splash-sy: 0.93; }
+.splash-pipi-kiri { --splash-putar-awal: -3deg; --splash-putar-akhir: -3deg; --splash-dx: 8px; --splash-dy: 0px; --splash-sx: 0.857143; --splash-sy: 0.93; }
+.splash-pipi-kanan { --splash-putar-awal: 5deg; --splash-putar-akhir: 3deg; --splash-dx: -8px; --splash-dy: 10px; --splash-sx: 1.333333; --splash-sy: 0.93; }
+.splash-face ellipse { transform: rotate(var(--splash-putar-awal)); }
+
+.splash-jalan .splash-face,
+.splash-jalan .splash-face ellipse {
+  animation-duration: var(--splash-kepala-durasi);
+  animation-delay: var(--splash-kepala-mulai);
+  animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+  animation-fill-mode: both;
+}
+
+.splash-jalan .splash-face { animation-name: splashWajahMenengok; }
+.splash-jalan .splash-face ellipse { animation-name: splashFiturMenengok; }
+
+@keyframes splashWajahMenengok {
+  0% { transform: translate(0, 0); }
+  50% { transform: translate(-40px, 25px); }
+  100% { transform: translate(-73px, 38px); }
+}
+
+@keyframes splashFiturMenengok {
+  from { transform: rotate(var(--splash-putar-awal)) scale(1); }
+  to { transform: translate(var(--splash-dx), var(--splash-dy)) rotate(var(--splash-putar-akhir)) scale(var(--splash-sx), var(--splash-sy)); }
+}
+
+.splash-ear-left,
+.splash-ear-right { transform-origin: 0 0; }
+
+.splash-jalan .splash-ear-left {
+  animation:
+    splashEarLeftMasuk var(--splash-telinga-kiri-durasi) cubic-bezier(0.34, 1.45, 0.64, 1) var(--splash-telinga-kiri-masuk) both,
+    splashEarLeftNengok var(--splash-telinga-durasi) cubic-bezier(0.32, 0.72, 0, 1) var(--splash-telinga-mulai) forwards;
+}
+
+.splash-jalan .splash-ear-right {
+  animation:
+    splashEarRightMasuk var(--splash-telinga-kanan-durasi) cubic-bezier(0.34, 1.45, 0.64, 1) var(--splash-telinga-kanan-masuk) both,
+    splashEarRightNengok var(--splash-telinga-durasi) cubic-bezier(0.32, 0.72, 0, 1) var(--splash-telinga-mulai) forwards;
+}
+
+@keyframes splashEarLeftMasuk {
+  from { transform: rotate(-5deg) scaleY(0.97); }
+  70% { transform: rotate(2deg) scaleY(1.02); }
+  to { transform: rotate(0) scaleY(1); }
+}
+@keyframes splashEarRightMasuk {
+  from { transform: rotate(5deg) scaleY(0.97); }
+  70% { transform: rotate(-2deg) scaleY(1.02); }
+  to { transform: rotate(0) scaleY(1); }
+}
+@keyframes splashEarLeftNengok {
+  0% { transform: rotate(0) scaleY(1); }
+  72% { transform: rotate(10deg) scaleY(1.04); }
+  100% { transform: rotate(7deg) scaleY(1.02); }
+}
+@keyframes splashEarRightNengok {
+  0% { transform: rotate(0) scaleY(1); }
+  72% { transform: rotate(-7deg) scaleY(1.04); }
+  100% { transform: rotate(-5deg) scaleY(1.02); }
+}
+
+.splash-jalan .splash-trail,
+.splash-jalan .splash-tirai {
+  will-change: clip-path;
+  contain: paint layout;
+}
+
+.splash-membuka .splash-tirai {
+  animation: splashTiraiKlip var(--splash-tirai-durasi) cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+
+.splash-membuka .splash-trail {
+  animation: splashTiraiKlip var(--splash-tirai-durasi) cubic-bezier(0.65, 0, 0.35, 1) var(--splash-trail-jeda) both;
+}
+
+@keyframes splashTiraiKlip {
+  from { clip-path: inset(0 0 0% 0 round 0 0 0px 0px); }
+  to { clip-path: inset(0 0 100% 0 round 0 0 32px 32px); }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  #splash-kinetra {
-    --splash-durasi-keluar: 160ms;
-    transition:
-      opacity var(--splash-durasi-keluar) ease-out,
-      visibility var(--splash-durasi-keluar) ease-out;
-  }
-
-  .splash-konten {
-    transition: opacity var(--splash-durasi-keluar) ease-out;
-  }
-
-  .splash-logo {
-    animation: kinetra-splash-fade 200ms ease-out both;
-  }
-
-  #splash-kinetra.is-selesai .splash-konten {
-    transform: none;
-  }
-
-  @keyframes kinetra-splash-fade {
-    from {
-      opacity: 0;
-    }
-    to {
-      opacity: 1;
-    }
-  }
+  #splash-kinetra { display: none; }
+  html.splash-aktif, html.splash-aktif body { overflow: auto; }
 }

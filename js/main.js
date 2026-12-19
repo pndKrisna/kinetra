@@ -3,9 +3,9 @@
  * Menginisialisasi seluruh modul dan menghubungkan callback antar-lapisan.
  */
 import { RendererKanvas } from './view/RendererKanvas.js';
-import { SimulasiEngine } from './core/SimulasiEngine.js?v=171';
+import { SimulasiEngine } from './core/SimulasiEngine.js?v=183';
 import { ApiService } from './services/ApiService.js';
-import { PengelolaUI } from './ui/PengelolaUI.js?v=171';
+import { PengelolaUI } from './ui/PengelolaUI.js?v=183';
 
 if ('scrollRestoration' in history) {
   history.scrollRestoration = 'manual';
@@ -160,7 +160,8 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       // Stagger internal panel telemetri: jalan sekali, lalu kunci state diam.
-      if (kartuStatistik) {
+      const mulaiStaggerTelemetri = () => {
+        if (!kartuStatistik || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
         kartuStatistik.classList.add('telemetri-masuk');
         const itemTerakhir = kartuStatistik.querySelector('#tab-performa .panel-sparkline');
         let selesaiTelemetri = false;
@@ -177,6 +178,12 @@ document.addEventListener('DOMContentLoaded', () => {
         };
         if (itemTerakhir) itemTerakhir.addEventListener('animationend', onAnimationEndTelemetri);
         setTimeout(akhiriTelemetri, 1200);
+      };
+      const faseSplash = document.documentElement.dataset.splashPhase;
+      if (document.getElementById('splash-kinetra') && faseSplash !== 'telemetri' && faseSplash !== 'selesai') {
+        window.addEventListener('kinetra:telemetri-mulai', mulaiStaggerTelemetri, { once: true });
+      } else {
+        mulaiStaggerTelemetri();
       }
 
       // Bar ambulans bawah: pakai kelas CSS agar transform: translateX(-50%) tidak terimbau

@@ -1636,13 +1636,12 @@ export class PengelolaUI {
     // Filter mode panel master (Semua / Statis / Siklus / Bobot)
     for (const tombol of this._filterModeBtnList) {
       this._pasangEvent(tombol, 'click', () => {
-        this.#filterMode = String(tombol.dataset.filterMode || 'semua').toLowerCase();
+        const filter = String(tombol.dataset.filterMode || 'semua').toLowerCase();
+        if (filter === this.#filterMode) return;
+        this.#filterMode = filter;
         this._sinkronkanTombolFilterMode();
         const daftarCocok = this.#daftarSesi.filter((s) => this.#sesiCocokFilterMode(s));
-        this.#sesiTerpilih = daftarCocok[0] || null;
-        this._renderMasterDaftar();
-        if (this.#sesiTerpilih) this._renderDetailSesi(this.#sesiTerpilih);
-        else this._renderDetailKosong();
+        this._pilihSesiRiwayat(daftarCocok[0] || null, { filterBerubah: true });
       });
     }
 
@@ -5310,22 +5309,46 @@ export class PengelolaUI {
     }[tab];
     void panel.offsetWidth;
     const itemTerakhir = selectorTerakhir ? panel.querySelector(selectorTerakhir) : null;
+    const waktuMulai = performance.now();
     panel.classList.add('inspektor-tab-masuk');
 
-    const selesai = () => this._bersihkanAnimasiTabInspektor();
+    const state = { panel, itemTerakhir, handler: null, timer: null };
+    const selesai = () => {
+      if (this._animasiTabInspektorAktif === state) this._bersihkanAnimasiTabInspektor();
+    };
     const handler = (event) => {
       if (event.target !== itemTerakhir || event.animationName !== 'inspektorTabMasukSpring') return;
+      if (performance.now() - waktuMulai < 330) return;
       selesai();
     };
     if (itemTerakhir) itemTerakhir.addEventListener('animationend', handler);
-    const timer = setTimeout(selesai, 700);
-    this._animasiTabInspektorAktif = { panel, itemTerakhir, handler, timer };
+    state.handler = handler;
+    state.timer = setTimeout(selesai, 700);
+    this._animasiTabInspektorAktif = state;
+  }
+
+  _pilihSesiRiwayat(sesi, { hindariLadder = false, filterBerubah = false } = {}) {
+    this._sembunyikanHoverDetailTren();
+    const idSebelumnya = this.#sesiTerpilih?.id ?? null;
+    const berubah = (sesi?.id ?? null) !== idSebelumnya;
+    if (berubah || (filterBerubah && sesi)) this._bersihkanAnimasiTabInspektor();
+    this.#sesiTerpilih = sesi;
+    this._renderMasterDaftar({ hindariLadder });
+    if (berubah) {
+      if (this.#sesiTerpilih) this._renderDetailSesi(this.#sesiTerpilih);
+      else this._renderDetailKosong();
+    }
+    if ((berubah || filterBerubah) && this.#sesiTerpilih) {
+      const tab = this.#detailTabAktif;
+      this._mulaiAnimasiTabInspektor(this.detailTabPanelMap?.[tab], tab);
+    }
   }
 
   _setTabDetail(tab, { instan = false } = {}) {
     const tabValid = ['performa', 'jalur', 'armada'].includes(tab) ? tab : 'performa';
     if (tabValid === this.#detailTabAktif) return;
 
+    this._sembunyikanHoverDetailTren();
     this._bersihkanAnimasiTabInspektor();
     this.#detailTabAktif = tabValid;
 
@@ -5453,11 +5476,9 @@ export class PengelolaUI {
     for (const el of wadah.querySelectorAll('.kartu-sesi')) {
       const id = Number(el.dataset.id);
       const pilih = () => {
-        this.#sesiTerpilih = this.#daftarSesi.find((s) => s.id === id) || null;
-        this._renderMasterDaftar({ hindariLadder: true });
-        if (this.#sesiTerpilih) {
-          this._renderDetailSesi(this.#sesiTerpilih);
-        }
+        if (this.#sesiTerpilih?.id === id) return;
+        const sesi = this.#daftarSesi.find((s) => s.id === id);
+        if (sesi) this._pilihSesiRiwayat(sesi, { hindariLadder: true });
       };
       el.addEventListener('click', pilih);
       el.addEventListener('keydown', (event) => {
@@ -5675,6 +5696,12 @@ export class PengelolaUI {
     }
   }
 
+  _sembunyikanHoverDetailTren(grafik = document.querySelector('.detail-tren-grafik')) {
+    if (!grafik) return;
+    for (const el of grafik.querySelectorAll('.is-tampil')) el.classList.remove('is-tampil');
+    grafik.querySelector('.spark-tooltip')?.setAttribute('aria-hidden', 'true');
+  }
+
   #renderDetailTren(sesi) {
     const wadah = document.getElementById('detail-tren-wadah');
     const meta = document.getElementById('detail-tren-meta');
@@ -5688,8 +5715,7 @@ export class PengelolaUI {
       return;
     }
 
-    const semuaNol = titik.every((t) => (Number(t.antrean_smp) || 0) === 0 && (Number(t.antrean_kend) || 0) === 0);
-    if (semuaNol && titik.length < 2) {
+    if (titik.length < 2) {
       wadah.innerHTML = `<p class="detail-log-kosong">Data tren antrean terlalu sedikit untuk digambar.</p>`;
       return;
     }
@@ -5698,19 +5724,21 @@ export class PengelolaUI {
     const tinggi = 104;
     const padX = 8;
     const padY = 10;
-    const maxW = Math.max(...titik.map((t) => Number(t.waktu_detik) || 0), 1);
-    const minW = Math.min(...titik.map((t) => Number(t.waktu_detik) || 0), 0);
+    const waktuTitik = titik.map((t, idx) =>
+      t.waktu_detik !== null && t.waktu_detik !== undefined && Number.isFinite(Number(t.waktu_detik))
+        ? Number(t.waktu_detik)
+        : (Number(sesi.durasi) || 0) * idx / (titik.length - 1));
+    const maxW = Math.max(...waktuTitik, 1);
+    const minW = Math.min(...waktuTitik, 0);
     const rentangW = Math.max(maxW - minW, 1);
     const maxSmp = Math.max(...titik.map((t) => Number(t.antrean_smp) || 0), 1);
 
-    const koordinat = titik.map((t, idx) => {
-      const x =
-        titik.length === 1
-          ? lebar / 2
-          : padX + (((Number(t.waktu_detik) || 0) - minW) / rentangW) * (lebar - padX * 2);
+    const posisi = titik.map((t, idx) => {
+      const x = padX + ((waktuTitik[idx] - minW) / rentangW) * (lebar - padX * 2);
       const y = tinggi - padY - ((Number(t.antrean_smp) || 0) / maxSmp) * (tinggi - padY * 2);
-      return `${idx === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`;
+      return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)) };
     });
+    const koordinat = posisi.map(({ x, y }, idx) => `${idx === 0 ? 'M' : 'L'}${x},${y}`);
 
     const dGaris = koordinat.join(' ');
     const xAkhir = titik.length === 1 ? lebar / 2 : lebar - padX;
@@ -5718,6 +5746,7 @@ export class PengelolaUI {
     const dArea = `${dGaris} L${xAkhir.toFixed(1)},${(tinggi - padY).toFixed(1)} L${xAwal.toFixed(1)},${(tinggi - padY).toFixed(1)} Z`;
 
     wadah.innerHTML = `
+      <div class="detail-tren-grafik is-aktif-hover">
       <svg class="detail-tren-svg" viewBox="0 0 ${lebar} ${tinggi}" preserveAspectRatio="none" aria-hidden="true">
         <defs>
           <linearGradient id="grad-tren-detail" x1="0" y1="0" x2="0" y2="1">
@@ -5728,12 +5757,59 @@ export class PengelolaUI {
         <path d="${dArea}" fill="url(#grad-tren-detail)"></path>
         <path d="${dGaris}" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
       </svg>
+      <div class="spark-crosshair" aria-hidden="true"></div>
+      <div class="spark-titik" aria-hidden="true"></div>
+      <div class="spark-tooltip" role="tooltip" aria-hidden="true"></div>
+      </div>
       <div class="detail-tren-sumbu">
         <span>${this._formatDurasi(minW)}</span>
         <span>Puncak ${this._formatAngka(maxSmp, 1)} SMP</span>
         <span>${this._formatDurasi(maxW)}</span>
       </div>
     `;
+
+    const grafik = wadah.querySelector('.detail-tren-grafik');
+    const garis = grafik.querySelector('.spark-crosshair');
+    const penanda = grafik.querySelector('.spark-titik');
+    const tooltip = grafik.querySelector('.spark-tooltip');
+    grafik.addEventListener('pointermove', (event) => {
+      const rect = grafik.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const xKursor = Math.max(0, Math.min(lebar, (event.clientX - rect.left) / rect.width * lebar));
+      let idx = 0;
+      for (let i = 1; i < posisi.length; i++) {
+        if (Math.abs(posisi[i].x - xKursor) < Math.abs(posisi[idx].x - xKursor)) idx = i;
+      }
+      const t = titik[idx];
+      const x = posisi[idx].x / lebar;
+      const y = posisi[idx].y / tinggi;
+      garis.style.left = `${x * 100}%`;
+      penanda.style.left = `${x * 100}%`;
+      penanda.style.top = `${y * 100}%`;
+      const kend = t.antrean_kend;
+      const waktu = waktuTitik[idx];
+      const metaTitik = kend !== null && kend !== undefined && Number.isFinite(Number(kend))
+        ? `${Number(kend)} kend · ${this._formatDurasi(waktu)}`
+        : this._formatDurasi(waktu);
+      tooltip.innerHTML = `<span class="spark-tooltip-nilai">${this._formatAngka(Number(t.antrean_smp) || 0, 2)} SMP</span><span class="spark-tooltip-meta">${metaTitik}</span>`;
+      garis.classList.add('is-tampil');
+      penanda.classList.add('is-tampil');
+      tooltip.classList.add('is-tampil');
+      tooltip.setAttribute('aria-hidden', 'false');
+      const lebarLokal = grafik.clientWidth;
+      const tinggiLokal = grafik.clientHeight;
+      const xLokal = x * lebarLokal;
+      const yLokal = y * tinggiLokal;
+      const tipW = tooltip.offsetWidth;
+      const tipH = tooltip.offsetHeight;
+      let kiri = xLokal + 8;
+      if (kiri + tipW > lebarLokal - 2) kiri = xLokal - tipW - 8;
+      tooltip.style.left = `${Math.max(2, Math.min(kiri, lebarLokal - tipW - 2))}px`;
+      tooltip.style.top = `${Math.max(2, Math.min(yLokal - tipH / 2, tinggiLokal - tipH - 2))}px`;
+    });
+    for (const event of ['pointerleave', 'pointercancel']) {
+      grafik.addEventListener(event, () => this._sembunyikanHoverDetailTren(grafik));
+    }
   }
 
   #renderDetailJalurDanLampu(sesi) {
