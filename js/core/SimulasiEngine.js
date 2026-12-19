@@ -1198,8 +1198,8 @@ export class SimulasiEngine {
       puncak_antrean_smp: this.#puncakAntreanSmp,
       total_siklus: this.#totalSiklus,
       hijau_terbuang: bulatkan(this.#hijauTerbuang, 2),
-      early_cut_off_count: this.#pengendaliAktif.infoDebug?.jumlahEarlyCutOff ?? 0,
-      starvation_guard_count: this.#pengendaliAktif.infoDebug?.starvationGuardCount ?? 0,
+      early_cut_off_count: this.#pengendaliAktif.infoDebug?.()?.jumlahEarlyCutOff ?? 0,
+      starvation_guard_count: this.#pengendaliAktif.infoDebug?.()?.starvationGuardCount ?? 0,
 
       // Metrik baru: armada & darurat
       komposisi_lolos: { ...this.#komposisiLolos },

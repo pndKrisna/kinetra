@@ -1615,7 +1615,7 @@ body.evaluasi-aktif #viewport-simulasi {
   height: 100%;
   min-height: 0;
   align-items: stretch;
-  padding: 0;
+  padding: 8px 0 0 0;
   margin: 0;
 }
 
@@ -1778,12 +1778,13 @@ body.evaluasi-aktif #viewport-simulasi {
   gap: var(--sp-2);
   height: 100%;
   min-height: 0;
+  padding: 8px 0 0 0;
 }
 
 #kartu-statistik .tabel-jalur-baru {
   width: 100%;
-  flex: 1;
-  min-height: 0;
+  flex: 0 0 auto;
+  height: auto;
   table-layout: fixed;
   border-collapse: collapse;
   font-size: 11px;
@@ -1798,19 +1799,22 @@ body.evaluasi-aktif #viewport-simulasi {
   color: var(--ts-text-muted);
   border-bottom: 1px solid var(--ts-border);
   white-space: normal;
-  line-height: 1.2;
-  padding: var(--sp-1) var(--sp-2);
+  line-height: 1.25;
+  padding: 4px 8px;
+  height: auto;
   vertical-align: bottom;
 }
 
 #kartu-statistik .tabel-jalur-baru tbody td {
-  padding: var(--sp-1) var(--sp-2);
+  padding: 4px 8px;
   color: var(--ts-text-primary);
   border-bottom: 1px solid var(--ts-border-subtle);
   vertical-align: middle;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  height: auto;
+  line-height: 1.25;
 }
 
 #kartu-statistik .tabel-jalur-baru thead th:nth-child(1),
@@ -1964,7 +1968,7 @@ body.evaluasi-aktif #viewport-simulasi {
   height: 100%;
   min-height: 0;
   align-items: stretch;
-  padding: 0;
+  padding: 8px 0 0 0;
   margin: 0;
 }
 

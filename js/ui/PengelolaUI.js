@@ -4076,7 +4076,7 @@ export class PengelolaUI {
 
     // Siklus
     if (this.outSiklus) {
-      this.outSiklus.textContent = `Fase ${Number(snapshot.total_siklus) || 0}`;
+      this.outSiklus.textContent = `Siklus ${Number(snapshot.total_siklus) || 0}`;
     }
 
     // Tunggu terlama

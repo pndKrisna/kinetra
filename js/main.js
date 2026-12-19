@@ -5,7 +5,7 @@
 import { RendererKanvas } from './view/RendererKanvas.js';
 import { SimulasiEngine } from './core/SimulasiEngine.js';
 import { ApiService } from './services/ApiService.js';
-import { PengelolaUI } from './ui/PengelolaUI.js?v=126';
+import { PengelolaUI } from './ui/PengelolaUI.js?v=127';
 
 if ('scrollRestoration' in history) {
   history.scrollRestoration = 'manual';
