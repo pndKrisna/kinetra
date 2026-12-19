@@ -24,13 +24,18 @@ import {
   PengendaliResponsif,
   PengendaliStatis,
   STATUS_LAMPU,
-} from '../controllers/PengendaliLampu.js';
+} from '../controllers/PengendaliLampu.js?v=153';
 import { JalurSimulasi } from './JalurSimulasi.js';
 import { FASE_LINTASAN } from '../entities/Kendaraan.js';
 
 const MODE_KONTROL_VALID = Object.freeze({
   STATIS: 'STATIS',
   RESPONSIF: 'RESPONSIF',
+});
+
+const STRATEGI_RESPONSIF_VALID = Object.freeze({
+  SIKLUS: 'SIKLUS',
+  BOBOT: 'BOBOT',
 });
 
 const SKENARIO_DEFAULT = 'KULIAH_NORMAL';
@@ -87,6 +92,7 @@ export class SimulasiEngine {
   #rendererKanvas;
   #daftarJalur;
   #pengendaliAktif;
+  #pengendaliResponsif;
   #modeKontrol;
   #skenarioAktif;
 
@@ -101,6 +107,7 @@ export class SimulasiEngine {
   #akumulasiWaktuTunggu;
   #akumulasiAntreanWaktu;
   #durasiHijauStatis;
+  #strategiResponsif;
 
   #statusLampuSebelum = {};
   #waktuMerahMulai = {};
@@ -172,6 +179,12 @@ export class SimulasiEngine {
         ? MODE_KONTROL_VALID.RESPONSIF
         : MODE_KONTROL_VALID.STATIS;
 
+    this.#durasiHijauStatis = 15;
+    this.#strategiResponsif = STRATEGI_RESPONSIF_VALID.BOBOT;
+    this.#pengendaliResponsif = new PengendaliResponsif({
+      strategi: this.#strategiResponsif,
+    });
+
     this.#modeKontrol = modeAwal;
     this.#pengendaliAktif = this.#buatInstancePengendali(modeAwal);
     this.#skenarioAktif = SKENARIO_DEFAULT;
@@ -224,8 +237,6 @@ export class SimulasiEngine {
     this.#onSesiSelesai =
       typeof konfigurasi.onSesiSelesai === 'function' ? konfigurasi.onSesiSelesai : null;
     this.#onTickCallback = null;
-
-    this.#durasiHijauStatis = 15;
 
     const skenarioAwal = konfigurasi.skenario || SKENARIO_DEFAULT;
     this.#terapkanKonfigurasiSkenarioInternal(skenarioAwal);
@@ -291,6 +302,32 @@ export class SimulasiEngine {
 
   get durasiHijauStatis() {
     return this.#durasiHijauStatis;
+  }
+
+  get strategiResponsif() {
+    return this.#strategiResponsif;
+  }
+
+  /**
+   * Mengganti sub-mode strategi pengendali Responsif ('SIKLUS' atau 'BOBOT')
+   * tanpa mereset timer fase hijau yang sedang berjalan.
+   *
+   * @param {'SIKLUS'|'BOBOT'} strategi
+   * @returns {boolean}
+   */
+  aturStrategiResponsif(strategi) {
+    const valid = String(strategi || '').trim().toUpperCase();
+    if (!STRATEGI_RESPONSIF_VALID[valid]) {
+      return false;
+    }
+
+    this.#strategiResponsif = valid;
+    if (this.#pengendaliResponsif) {
+      this.#pengendaliResponsif.aturStrategi(valid);
+    }
+
+    this.#notifikasiUI();
+    return true;
   }
 
   /**
@@ -1356,7 +1393,8 @@ export class SimulasiEngine {
 
     return {
       mode_kontrol: this.#modeKontrol,
-      strategi_responsif: this.#modeKontrol === MODE_KONTROL_VALID.RESPONSIF ? 'BOBOT' : null,
+      strategi_responsif:
+        this.#modeKontrol === MODE_KONTROL_VALID.RESPONSIF ? this.#strategiResponsif : null,
       nama_skenario: this.#skenarioAktif,
       laju_utara: bulatkan(this.#daftarJalur.get('UTARA').spawnRate, 2),
       laju_timur: bulatkan(this.#daftarJalur.get('TIMUR').spawnRate, 2),
@@ -1398,7 +1436,8 @@ export class SimulasiEngine {
 
   #buatInstancePengendali(mode) {
     if (mode === MODE_KONTROL_VALID.RESPONSIF) {
-      return new PengendaliResponsif();
+      this.#pengendaliResponsif.aturStrategi(this.#strategiResponsif);
+      return this.#pengendaliResponsif;
     }
     return new PengendaliStatis({ durasiHijau: this.#durasiHijauStatis });
   }

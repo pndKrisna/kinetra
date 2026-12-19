@@ -1,13 +1,21 @@
 import { PengendaliLampu } from './PengendaliLampu.js';
 import { URUTAN_ROTASI, TIMER_LAMPU } from '../config/Konstanta.js';
 
+export const STRATEGI_RESPONSIF_VALID = Object.freeze({
+  SIKLUS: 'SIKLUS',
+  BOBOT: 'BOBOT',
+});
+
 /**
- * Pengendali lampu adaptif berbasis bobot SMP zona sensor dengan preemption ambulans FIFO,
- * early cut-off, dan starvation guard.
+ * Pengendali lampu adaptif berbasis bobot SMP zona sensor dengan dua sub-mode strategi:
+ * - 'BOBOT': memilih lengan dengan akumulasi SMP tertinggi.
+ * - 'SIKLUS': giliran berurutan per siklus 1 lengan dengan durasi tetap adaptif.
+ * Dilengkapi preemption ambulans FIFO, early cut-off, dan starvation guard.
  */
 export class PengendaliResponsif extends PengendaliLampu {
   #faseAktif = 'HIJAU';
   #indeksJalurAktif = 0;
+  #indeksSiklus = 0;
   #sisaWaktuFase = TIMER_LAMPU.RESPONSIF_HIJAU_DASAR;
   #waktuTungguJalur = new Map();
   #isHold = false;
@@ -15,9 +23,44 @@ export class PengendaliResponsif extends PengendaliLampu {
   #antreanDarurat = [];
   #waktuMulaiHijau = 0;
   #lenganTerlayaniPutaran = new Set();
+  #strategi = STRATEGI_RESPONSIF_VALID.BOBOT;
 
-  constructor() {
+  constructor(opsi = {}) {
     super('RESPONSIF');
+    const strategiAwal = String(opsi?.strategi || STRATEGI_RESPONSIF_VALID.BOBOT)
+      .trim()
+      .toUpperCase();
+    if (STRATEGI_RESPONSIF_VALID[strategiAwal]) {
+      this.#strategi = strategiAwal;
+    }
+  }
+
+  get strategi() {
+    return this.#strategi;
+  }
+
+  set strategi(nilai) {
+    this.aturStrategi(nilai);
+  }
+
+  /**
+   * Mengganti strategi pengendali responsif ('SIKLUS' atau 'BOBOT') tanpa mereset
+   * timer fase yang sedang berjalan. Saat berpindah ke 'SIKLUS', pointer siklus
+   * disinkronkan dari lengan yang sedang aktif.
+   *
+   * @param {'SIKLUS'|'BOBOT'} strategi
+   * @returns {boolean}
+   */
+  aturStrategi(strategi) {
+    const valid = String(strategi || '').trim().toUpperCase();
+    if (!STRATEGI_RESPONSIF_VALID[valid]) {
+      return false;
+    }
+    if (valid === STRATEGI_RESPONSIF_VALID.SIKLUS && this.#strategi !== STRATEGI_RESPONSIF_VALID.SIKLUS) {
+      this.#indeksSiklus = this.#indeksJalurAktif;
+    }
+    this.#strategi = valid;
+    return true;
   }
 
   hitungDurasiHijau(jalur) {
@@ -76,9 +119,11 @@ export class PengendaliResponsif extends PengendaliLampu {
     }
 
     // Pilih target lengan berikutnya: darurat FIFO > starvation >= 45s >
-    // lengan belum dilayani putaran ini yang punya antrean aktif & SMP tertinggi >
-    // lengan berikutnya berurutan.
+    // strategi aktif ('SIKLUS' berurutan atau 'BOBOT' SMP tertinggi).
     let targetNama = URUTAN_ROTASI[(this.#indeksJalurAktif + 1) % URUTAN_ROTASI.length];
+    let targetDariSiklusNormal = false;
+    let targetIndeksSiklusBaru = this.#indeksSiklus;
+
     if (targetDarurat) {
       targetNama = targetDarurat;
     } else {
@@ -91,34 +136,60 @@ export class PengendaliResponsif extends PengendaliLampu {
         }
       }
       if (!starvationDitemukan) {
-        // Prioritaskan lengan belum dilayani pada putaran ini.
-        let smpTertinggi = -1;
-        let pilihanDariPutaran = null;
-        for (const nama of URUTAN_ROTASI) {
-          if (nama === jalurAktif) continue;
-          const jalurCek = daftarJalur.get(nama);
-          if (jalurCek.hitungAntreanAktif() > 0 && !this.#lenganTerlayaniPutaran.has(nama)) {
-            const smp = jalurCek.hitungTotalSmpSensor();
-            if (smp > smpTertinggi) {
-              smpTertinggi = smp;
-              pilihanDariPutaran = nama;
+        if (this.#strategi === STRATEGI_RESPONSIF_VALID.SIKLUS) {
+          targetDariSiklusNormal = true;
+          const totalLengan = URUTAN_ROTASI.length;
+          const adaAntreanLain = URUTAN_ROTASI.some(
+            (nama, idx) =>
+              idx !== this.#indeksSiklus && daftarJalur.get(nama).hitungAntreanAktif() > 0,
+          );
+
+          if (adaAntreanLain) {
+            for (let langkah = 1; langkah <= totalLengan; langkah += 1) {
+              const kandidatIdx = (this.#indeksSiklus + langkah) % totalLengan;
+              const kandidatNama = URUTAN_ROTASI[kandidatIdx];
+              if (daftarJalur.get(kandidatNama).hitungAntreanAktif() > 0) {
+                targetNama = kandidatNama;
+                targetIndeksSiklusBaru = kandidatIdx;
+                break;
+              }
             }
+          } else {
+            // Keempat lengan kosong (atau hanya lengan siklus saat ini yang tersisa):
+            // lanjutkan rotasi berurutan dengan durasi minimum 6 detik agar tidak loop tanpa akhir.
+            targetIndeksSiklusBaru = (this.#indeksSiklus + 1) % totalLengan;
+            targetNama = URUTAN_ROTASI[targetIndeksSiklusBaru];
           }
-        }
-        if (pilihanDariPutaran !== null) {
-          targetNama = pilihanDariPutaran;
         } else {
-          // Semua lengan berantrean sudah dilayani; mulai putaran baru.
-          this.#lenganTerlayaniPutaran.clear();
-          smpTertinggi = -1;
+          // Strategi BOBOT: prioritaskan lengan belum dilayani pada putaran ini.
+          let smpTertinggi = -1;
+          let pilihanDariPutaran = null;
           for (const nama of URUTAN_ROTASI) {
             if (nama === jalurAktif) continue;
             const jalurCek = daftarJalur.get(nama);
-            if (jalurCek.hitungAntreanAktif() > 0) {
+            if (jalurCek.hitungAntreanAktif() > 0 && !this.#lenganTerlayaniPutaran.has(nama)) {
               const smp = jalurCek.hitungTotalSmpSensor();
               if (smp > smpTertinggi) {
                 smpTertinggi = smp;
-                targetNama = nama;
+                pilihanDariPutaran = nama;
+              }
+            }
+          }
+          if (pilihanDariPutaran !== null) {
+            targetNama = pilihanDariPutaran;
+          } else {
+            // Semua lengan berantrean sudah dilayani; mulai putaran baru.
+            this.#lenganTerlayaniPutaran.clear();
+            smpTertinggi = -1;
+            for (const nama of URUTAN_ROTASI) {
+              if (nama === jalurAktif) continue;
+              const jalurCek = daftarJalur.get(nama);
+              if (jalurCek.hitungAntreanAktif() > 0) {
+                const smp = jalurCek.hitungTotalSmpSensor();
+                if (smp > smpTertinggi) {
+                  smpTertinggi = smp;
+                  targetNama = nama;
+                }
               }
             }
           }
@@ -238,6 +309,9 @@ export class PengendaliResponsif extends PengendaliLampu {
     this.#sisaWaktuFase -= dt;
     if (this.#sisaWaktuFase <= 0) {
       this.#indeksJalurAktif = URUTAN_ROTASI.indexOf(targetNama);
+      if (targetDariSiklusNormal) {
+        this.#indeksSiklus = targetIndeksSiklusBaru;
+      }
       this.#mulaiHijau(daftarJalur, targetNama);
       return;
     }
@@ -247,6 +321,7 @@ export class PengendaliResponsif extends PengendaliLampu {
   getInfoStatus() {
     return {
       mode: this.namaMode,
+      strategi: this.#strategi,
       jalurAktif: URUTAN_ROTASI[this.#indeksJalurAktif],
       fase: this.#faseAktif,
       sisaWaktu: this.#sisaWaktuFase,
@@ -259,11 +334,13 @@ export class PengendaliResponsif extends PengendaliLampu {
   reset(daftarJalur) {
     this.#faseAktif = 'HIJAU';
     this.#indeksJalurAktif = 0;
+    this.#indeksSiklus = 0;
     this.#sisaWaktuFase = TIMER_LAMPU.RESPONSIF_HIJAU_DASAR;
     this.#durasiHijauTerakhir = TIMER_LAMPU.RESPONSIF_HIJAU_DASAR;
     this.#isHold = false;
     this.#waktuTungguJalur = new Map();
     this.#antreanDarurat = [];
+    this.#lenganTerlayaniPutaran.clear();
     this.#mulaiHijau(daftarJalur, URUTAN_ROTASI[0]);
   }
 }

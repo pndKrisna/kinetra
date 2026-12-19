@@ -3,9 +3,9 @@
  * Menginisialisasi seluruh modul dan menghubungkan callback antar-lapisan.
  */
 import { RendererKanvas } from './view/RendererKanvas.js';
-import { SimulasiEngine } from './core/SimulasiEngine.js';
+import { SimulasiEngine } from './core/SimulasiEngine.js?v=153';
 import { ApiService } from './services/ApiService.js';
-import { PengelolaUI } from './ui/PengelolaUI.js?v=128';
+import { PengelolaUI } from './ui/PengelolaUI.js?v=155';
 
 if ('scrollRestoration' in history) {
   history.scrollRestoration = 'manual';
@@ -46,6 +46,9 @@ document.addEventListener('DOMContentLoaded', () => {
     },
     onModeChange(mode) {
       engine.setPengendali(mode);
+    },
+    onStrategiChange(strategi) {
+      engine.aturStrategiResponsif(strategi);
     },
     onSpawnRateChange({ utara, timur, selatan, barat, preset, jalur, distribusiKendaraan, distribusiArah }) {
       engine.setSpawnRate({ utara, timur, selatan, barat });

@@ -65,6 +65,10 @@
   /* Kurva Transisi & Dimensi Tata Letak */
   --ts-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --ts-ease-spring: cubic-bezier(0.34, 1.15, 0.64, 1);
+  --ease-spring: linear(0, 0.0578, 0.1915, 0.3556, 0.5201, 0.6674, 0.7890, 0.8826, 0.9499, 0.9946, 1.0214, 1.0349, 1.0390, 1.0373, 1.0324, 1.0260, 1.0196, 1.0137, 1.0088, 1.0050, 1.0022, 1.0004, 1);
+  --ease-spring-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --dur-spring: 420ms;
   --ts-sidebar-width: 320px;
   --ts-edge-x: 20px;
   --ts-edge-top: 20px;
@@ -401,52 +405,110 @@ body.evaluasi-aktif #viewport-simulasi {
   min-height: 34px;
 }
 
-/* Durasi Hijau Statis - wadah pengaturan (tersembunyi saat mode Responsif) */
-#sidebar-kendali .grup-durasi-hijau-statis {
-  display: grid;
-  grid-template-rows: 1fr;
+/* Animasi spring enter/exit untuk panel opsi pengendali */
+@keyframes panelSpringMasukTransform {
+  from {
+    transform: translateY(8px) scale(0.975);
+  }
+  to {
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes panelSpringMasukOpasitas {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes panelSpringKeluar {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+  }
+}
+
+@keyframes hintSpringMasuk {
+  from {
+    transform: translateY(4px) scale(0.985);
+  }
+  to {
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Wadah Panel Mode Pengendali (menggunakan tinggi alami panel aktif) */
+#sidebar-kendali .wadah-panel-mode {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+/* Durasi Hijau Statis & Strategi Responsif - keluar instan (display: none), masuk spring */
+#sidebar-kendali .grup-durasi-hijau-statis,
+#sidebar-kendali .grup-strategi-responsif {
+  display: none;
+  flex-direction: column;
   gap: 0;
   padding-top: 8px;
   padding-bottom: 8px;
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
-  overflow: hidden;
-  transition:
-    grid-template-rows 320ms cubic-bezier(0.22, 1, 0.36, 1),
-    margin-top 320ms cubic-bezier(0.22, 1, 0.36, 1),
-    margin-bottom 320ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 280ms ease;
-  opacity: 1;
+  pointer-events: none;
 }
 
-#sidebar-kendali .grup-durasi-hijau-statis[data-visible="false"] {
-  grid-template-rows: 0fr;
-  margin-top: -10px;
-  margin-bottom: -10px;
-  padding-top: 0;
-  padding-bottom: 0;
-  opacity: 0;
-  pointer-events: none;
+#sidebar-kendali .grup-durasi-hijau-statis.is-active,
+#sidebar-kendali .grup-strategi-responsif.is-active {
+  display: flex;
+  pointer-events: auto;
+  will-change: transform, opacity;
+  animation:
+    panelSpringMasukTransform var(--dur-spring) var(--ease-spring) both,
+    panelSpringMasukOpasitas 160ms var(--ease-spring-soft) both;
+}
+
+#sidebar-kendali .grup-durasi-hijau-statis.is-active.is-instan,
+#sidebar-kendali .grup-strategi-responsif.is-active.is-instan {
+  animation: none;
 }
 
 #sidebar-kendali .durasi-statis-inner {
   min-height: 0;
-  overflow: hidden;
   display: flex;
   flex-direction: column;
   gap: 12px;
-  transition:
-    transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 280ms ease;
-  transform: translateY(0);
-  opacity: 1;
+  padding: 2px 0 4px 0;
 }
 
-#sidebar-kendali .grup-durasi-hijau-statis[data-visible="false"] .durasi-statis-inner {
-  transform: translateY(-8px);
-  opacity: 0;
-  pointer-events: none;
+#sidebar-kendali .strategi-responsif-inner {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 2px 0 4px 0;
+}
+
+#sidebar-kendali .hint-strategi-responsif {
+  margin: 0;
+  min-height: 32px;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--teks-sekunder, #64748b);
+}
+
+#sidebar-kendali .hint-strategi-responsif.is-hint-masuk {
+  animation:
+    hintSpringMasuk var(--dur-spring) var(--ease-spring) both,
+    panelSpringMasukOpasitas 160ms var(--ease-spring-soft) both;
 }
 
 #sidebar-kendali .baris-durasi-hijau {
@@ -868,7 +930,6 @@ body.evaluasi-aktif #viewport-simulasi {
 .tab-panel.is-aktif {
   display: flex;
   height: auto;
-  transition: height 340ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .tab-panel::-webkit-scrollbar {
@@ -1113,6 +1174,10 @@ body.evaluasi-aktif #viewport-simulasi {
   transition: transform 280ms var(--ts-ease);
 }
 
+#sidebar-kendali .segmented-pill {
+  transition: transform 400ms var(--ease-spring);
+}
+
 #panel-lanjutan .segmented-control.empat-kolom .segmented-pill {
   width: calc(25% - 4px);
   top: 2px;
@@ -1176,9 +1241,23 @@ body.evaluasi-aktif #viewport-simulasi {
   background-color: rgba(255, 255, 255, 0.48);
 }
 
-.segmented-btn.is-aktif,
-.segmented-btn[aria-pressed="true"] {
+#sidebar-kendali .segmented-control:has(.segmented-pill) .segmented-btn,
+#sidebar-kendali .segmented-control:has(.segmented-pill) .segmented-btn:hover:not(.is-aktif):not([aria-pressed="true"]),
+#sidebar-kendali .segmented-control:has(.segmented-pill) .segmented-btn.is-aktif,
+#sidebar-kendali .segmented-control:has(.segmented-pill) .segmented-btn[aria-pressed="true"],
+#sidebar-kendali .segmented-control:has(.segmented-pill) .segmented-btn.is-aktif:hover,
+#sidebar-kendali .segmented-control:has(.segmented-pill) .segmented-btn[aria-pressed="true"]:hover {
   background-color: transparent;
+  box-shadow: none;
+  transition: color 200ms var(--ts-ease), transform 0.2s ease;
+}
+
+.segmented-btn.is-aktif,
+.segmented-btn[aria-pressed="true"],
+.segmented-btn.is-aktif:hover,
+.segmented-btn[aria-pressed="true"]:hover {
+  background-color: transparent;
+  box-shadow: none;
   color: #FFFFFF;
   font-weight: 600;
 }
@@ -4543,16 +4622,31 @@ html.siap-animasi-hud #wadah-dispatser {
   .toast-notifikasi,
   .segmented-pill,
   .segmented-btn,
+  .wadah-panel-mode,
+  .mode-panel-viewport,
+  .grup-durasi-hijau-statis,
+  .grup-durasi-hijau-statis.is-active,
+  .durasi-statis-inner,
+  .durasi-statis-inner > *,
+  .grup-strategi-responsif,
+  .grup-strategi-responsif.is-active,
+  .strategi-responsif-inner,
+  .strategi-responsif-inner > *,
+  .hint-strategi-responsif,
   .tombol-aksi,
   .tombol-detail-log svg,
   .titik-lampu {
     transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
     animation-duration: 0.01ms !important;
   }
 
   .masuk,
   .sidebar-kendali:not(.is-tertutup):not(.is-collapsed):not([aria-hidden="true"]) .sidebar-isi > *,
-  .baris-detail-darurat.is-terbuka .laci-log-darurat {
+  .baris-detail-darurat.is-terbuka .laci-log-darurat,
+  .grup-durasi-hijau-statis.is-active,
+  .grup-strategi-responsif.is-active,
+  .hint-strategi-responsif.is-hint-masuk {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;

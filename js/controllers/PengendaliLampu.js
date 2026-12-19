@@ -25,6 +25,11 @@ export const STATUS_LAMPU = Object.freeze({
   ALL_RED: 'ALL_RED',
 });
 
+export const STRATEGI_RESPONSIF_VALID = Object.freeze({
+  SIKLUS: 'SIKLUS',
+  BOBOT: 'BOBOT',
+});
+
 /**
  * Daftar arah belok valid yang diagregasi per lengan berdasarkan ATURAN_SUBLAJUR.
  */
@@ -1143,10 +1148,13 @@ export class PengendaliResponsif extends PengendaliLampu {
   #jalurStarvationTerpicu;
   #earlyCutOffTerpicu;
   #starvationGuardTerpicu;
+  #strategi;
+  #indeksSiklus;
 
   /**
    * @param {Object} [konfig={}]
    * @param {boolean} [konfig.aktifkanPreemption=true]
+   * @param {'SIKLUS'|'BOBOT'} [konfig.strategi='BOBOT']
    */
   constructor(konfig = {}) {
     super('RESPONSIF', {
@@ -1161,6 +1169,43 @@ export class PengendaliResponsif extends PengendaliLampu {
     this.#jalurStarvationTerpicu = null;
     this.#earlyCutOffTerpicu = 0;
     this.#starvationGuardTerpicu = 0;
+    const strategiAwal = String(konfig?.strategi || STRATEGI_RESPONSIF_VALID.BOBOT)
+      .trim()
+      .toUpperCase();
+    this.#strategi = STRATEGI_RESPONSIF_VALID[strategiAwal] || STRATEGI_RESPONSIF_VALID.BOBOT;
+    this.#indeksSiklus = 0;
+  }
+
+  get strategi() {
+    return this.#strategi;
+  }
+
+  set strategi(nilai) {
+    this.aturStrategi(nilai);
+  }
+
+  /**
+   * Mengganti sub-mode strategi responsif ('SIKLUS' atau 'BOBOT') tanpa mereset
+   * timer fase hijau yang sedang berjalan. Saat berpindah ke 'SIKLUS',
+   * pointer siklus disinkronkan dari lengan yang sedang aktif.
+   *
+   * @param {'SIKLUS'|'BOBOT'} strategi
+   * @returns {boolean}
+   */
+  aturStrategi(strategi) {
+    const valid = String(strategi || '').trim().toUpperCase();
+    if (!STRATEGI_RESPONSIF_VALID[valid]) {
+      return false;
+    }
+    if (
+      valid === STRATEGI_RESPONSIF_VALID.SIKLUS &&
+      this.#strategi !== STRATEGI_RESPONSIF_VALID.SIKLUS
+    ) {
+      const idxAktif = URUTAN_ROTASI.indexOf(this.jalurAktif);
+      this.#indeksSiklus = idxAktif >= 0 ? idxAktif : 0;
+    }
+    this.#strategi = valid;
+    return true;
   }
 
   static #buatPetaNol() {
@@ -1337,7 +1382,41 @@ export class PengendaliResponsif extends PengendaliLampu {
       };
     }
 
-    // 2. Pilih lengan dengan agregasi SMP tertinggi (tie-break: waktu tunggu terlama, lalu urutan rotasi)
+    // 2. Strategi SIKLUS: giliran berurutan per siklus 1 lengan dengan durasi tetap adaptif
+    if (this.#strategi === STRATEGI_RESPONSIF_VALID.SIKLUS) {
+      this.#jalurStarvationTerpicu = null;
+      const totalLengan = URUTAN_ROTASI.length;
+      const adaAntreanLain = URUTAN_ROTASI.some((nama, idx) => {
+        if (idx === this.#indeksSiklus) return false;
+        const info = ringkasan[nama];
+        return (info?.totalSmp ?? 0) > 0 || (info?.jumlahKendaraanSensor ?? 0) > 0;
+      });
+
+      if (adaAntreanLain) {
+        for (let langkah = 1; langkah <= totalLengan; langkah += 1) {
+          const kandidatIdx = (this.#indeksSiklus + langkah) % totalLengan;
+          const kandidatNama = URUTAN_ROTASI[kandidatIdx];
+          const info = ringkasan[kandidatNama];
+          if ((info?.totalSmp ?? 0) > 0 || (info?.jumlahKendaraanSensor ?? 0) > 0) {
+            this.#indeksSiklus = kandidatIdx;
+            return {
+              jalur: kandidatNama,
+              alasan: 'SIKLUS_ADAPTIF',
+            };
+          }
+        }
+      }
+
+      // Keempat lengan kosong (atau hanya lengan siklus saat ini yang tersisa):
+      // lanjutkan rotasi berurutan dengan durasi hijau minimum agar tidak loop tanpa akhir.
+      this.#indeksSiklus = (this.#indeksSiklus + 1) % totalLengan;
+      return {
+        jalur: URUTAN_ROTASI[this.#indeksSiklus],
+        alasan: 'ROTASI_NORMAL',
+      };
+    }
+
+    // 3. Strategi BOBOT: pilih lengan dengan agregasi SMP tertinggi (tie-break: waktu tunggu terlama, lalu urutan rotasi)
     let kandidatTerpadat = null;
     let smpMaks = 0;
     let tungguTerpadat = -1;
@@ -1392,7 +1471,8 @@ export class PengendaliResponsif extends PengendaliLampu {
   infoDebug() {
     return {
       ...super.infoDebug(),
-      strategi: 'ADAPTIVE_SMP',
+      strategi: this.#strategi,
+      indeksSiklus: this.#indeksSiklus,
       smpPerLengan: this.smpPerLengan,
       waktuTungguLengan: this.waktuTungguLengan,
       batasStarvation: TIMER_LAMPU.RESPONSIF_STARVATION_MAKS,
@@ -1411,6 +1491,7 @@ export class PengendaliResponsif extends PengendaliLampu {
     this.#jalurStarvationTerpicu = null;
     this.#earlyCutOffTerpicu = 0;
     this.#starvationGuardTerpicu = 0;
+    this.#indeksSiklus = 0;
     super.reset(dataJalur);
   }
 }

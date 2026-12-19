@@ -10,7 +10,7 @@
     href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="./css/style.css?v=151" />
+  <link rel="stylesheet" href="./css/style.css?v=157" />
   <link rel="icon" type="image/png" href="./assets/favicon.png?v=1" />
   <script>
     if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -97,32 +97,61 @@
             </div>
           </div>
 
-          <!-- Durasi Hijau Statis (hanya tampil saat mode STATIS) -->
-          <div class="grup-kontrol grup-durasi-hijau-statis" id="grup-durasi-hijau-statis" data-visible="true">
-            <div class="durasi-statis-inner">
-              <div class="baris-durasi-hijau">
-                <span class="label-kontrol">Durasi Hijau Statis</span>
-                <span id="label-durasi-hijau-statis" class="nilai-durasi-hijau angka-tabular">15 dtk</span>
-              </div>
-              <div class="baris-slider-durasi">
-                <input
-                  type="range"
-                  id="input-durasi-hijau-statis"
-                  class="input-slider-durasi"
-                  min="6"
-                  max="30"
-                  step="1"
-                  value="15"
-                  style="--slider-pct: 37.5%"
-                />
-              </div>
-              <div class="baris-preset-durasi">
-                <div class="segmented-control tiga-kolom">
-                  <button type="button" class="segmented-btn tombol-preset-durasi" data-durasi="20">Pagi 20d</button>
-                  <button type="button" class="segmented-btn tombol-preset-durasi is-aktif" data-durasi="15">Siang 15d</button>
-                  <button type="button" class="segmented-btn tombol-preset-durasi" data-durasi="10">Malam 10d</button>
-                  <div id="pil-preset-durasi" class="pil-preset-durasi"></div>
+          <!-- Wadah Viewport Morphing Tinggi Panel Mode Pengendali -->
+          <div class="wadah-panel-mode mode-panel-viewport" id="wadah-panel-mode">
+            <!-- Durasi Hijau Statis (hanya tampil saat mode STATIS) -->
+            <div class="grup-kontrol grup-durasi-hijau-statis is-active" id="grup-durasi-hijau-statis" data-visible="true" aria-hidden="false">
+              <div class="durasi-statis-inner">
+                <div class="baris-durasi-hijau">
+                  <span class="label-kontrol">Durasi Hijau Statis</span>
+                  <span id="label-durasi-hijau-statis" class="nilai-durasi-hijau angka-tabular">15 dtk</span>
                 </div>
+                <div class="baris-slider-durasi">
+                  <input
+                    type="range"
+                    id="input-durasi-hijau-statis"
+                    class="input-slider-durasi"
+                    min="6"
+                    max="30"
+                    step="1"
+                    value="15"
+                    style="--slider-pct: 37.5%"
+                  />
+                </div>
+                <div class="baris-preset-durasi">
+                  <div class="segmented-control tiga-kolom">
+                    <button type="button" class="segmented-btn tombol-preset-durasi" data-durasi="20">Pagi 20d</button>
+                    <button type="button" class="segmented-btn tombol-preset-durasi is-aktif" data-durasi="15">Siang 15d</button>
+                    <button type="button" class="segmented-btn tombol-preset-durasi" data-durasi="10">Malam 10d</button>
+                    <div id="pil-preset-durasi" class="pil-preset-durasi"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Strategi Responsif (hanya aktif saat mode RESPONSIF) -->
+            <div class="grup-kontrol grup-strategi-responsif" id="grup-strategi-responsif" data-visible="false" aria-hidden="true" inert>
+              <div class="strategi-responsif-inner">
+                <span id="label-strategi-responsif" class="label-kontrol">Strategi responsif</span>
+                <div
+                  class="segmented-control dua-kolom"
+                  role="radiogroup"
+                  aria-labelledby="label-strategi-responsif"
+                  data-kolom="2"
+                >
+                  <span class="segmented-pill" aria-hidden="true"></span>
+                  <label class="segmented-btn" data-strategi="SIKLUS">
+                    <input type="radio" name="strategi_responsif" value="SIKLUS" />
+                    <span class="segmented-btn-teks">Siklus</span>
+                  </label>
+                  <label class="segmented-btn is-aktif" data-strategi="BOBOT">
+                    <input type="radio" name="strategi_responsif" value="BOBOT" checked />
+                    <span class="segmented-btn-teks">Bobot</span>
+                  </label>
+                </div>
+                <p id="hint-strategi-responsif" class="hint-strategi-responsif">
+                  Prioritas lengan dengan akumulasi SMP tertinggi.
+                </p>
               </div>
             </div>
           </div>
@@ -579,11 +608,11 @@
         <article class="bento-kartu bento-efisiensi koreografi-blok" aria-label="Ringkasan efisiensi adaptif" style="--delay-blok: 0ms;">
           <div class="bento-kepala isi-lapis-1">
             <span class="bento-label">RINGKASAN EFISIENSI ADAPTIF</span>
-            <span class="bento-badge animasi-angka" id="eval-jumlah-sesi" data-target="19" style="white-space: nowrap; flex-shrink: 0;">0 Sesi Terkalibrasi</span>
+            <span class="bento-badge animasi-angka" id="eval-jumlah-sesi" style="white-space: nowrap; flex-shrink: 0;">0 Sesi Terkalibrasi</span>
           </div>
           <div class="bento-tubuh bento-tubuh-tinggi">
             <div class="efisiensi-kpi isi-lapis-1">
-              <span id="eval-selisih-persen" class="efisiensi-nilai animasi-angka" data-target="39.7">-</span>
+              <span id="eval-selisih-persen" class="efisiensi-nilai animasi-angka">-</span>
               <span class="efisiensi-label">waktu tunggu rata-rata</span>
               <p class="efisiensi-keterangan" id="eval-keterangan">Belum cukup data pasangan Statis dan Responsif.</p>
             </div>
@@ -593,20 +622,20 @@
                     <circle class="gauge-latar" cx="80" cy="80" r="66" fill="none" stroke="#e2e8f0" stroke-width="16" />
                     <circle class="gauge-progress" id="eval-gauge-progress" cx="80" cy="80" r="66" fill="none" stroke="#2563eb" stroke-width="16" stroke-dasharray="414.69" stroke-dashoffset="414.69" stroke-linecap="round" />
                   </svg>
-                  <span id="eval-persen-efisiensi" class="bento-nilai-tengah animasi-angka" data-target="39.7">-</span>
+                  <span id="eval-persen-efisiensi" class="bento-nilai-tengah animasi-angka">-</span>
                 </div>
                 <div class="efisiensi-batang">
                   <div class="efisiensi-batang-item">
                     <div class="efisiensi-batang-baris bg-statis" id="eval-batang-statis"></div>
                     <div class="efisiensi-batang-label isi-lapis-2">
-                      <span class="efisiensi-batang-nilai animasi-angka" id="eval-nilai-statis" data-target="22.94">-</span>
+                      <span class="efisiensi-batang-nilai animasi-angka" id="eval-nilai-statis">-</span>
                       <span class="efisiensi-batang-nama">Statis</span>
                     </div>
                   </div>
                   <div class="efisiensi-batang-item">
                     <div class="efisiensi-batang-baris bg-responsif" id="eval-batang-responsif"></div>
                     <div class="efisiensi-batang-label isi-lapis-2">
-                      <span class="efisiensi-batang-nilai animasi-angka" id="eval-nilai-responsif" data-target="13.82">-</span>
+                      <span class="efisiensi-batang-nilai animasi-angka" id="eval-nilai-responsif">-</span>
                       <span class="efisiensi-batang-nama">Responsif</span>
                     </div>
                   </div>
@@ -614,7 +643,7 @@
             </div>
             <div class="efisiensi-footer isi-lapis-3">
               <span>Penghematan rata-rata per kendaraan</span>
-              <span id="eval-penghematan-per-kendaraan" class="animasi-angka" data-target="9.12">- detik / lintasan</span>
+              <span id="eval-penghematan-per-kendaraan" class="animasi-angka">- detik / lintasan</span>
             </div>
           </div>
         </article>
@@ -623,22 +652,22 @@
         <article class="bento-kartu bento-throughput koreografi-blok" aria-label="Kapasitas lintas" style="--delay-blok: 55ms;">
           <div class="bento-kepala isi-lapis-1">
             <span class="bento-label">KAPASITAS LINTAS</span>
-            <span class="bento-badge animasi-angka" id="eval-delta-throughput" data-target="18.2">+0,0%</span>
+            <span class="bento-badge animasi-angka" id="eval-delta-throughput">-</span>
           </div>
           <div class="bento-tubuh bento-tubuh-metrik">
             <div class="metrik-besar isi-lapis-2">
-              <span id="eval-throughput-responsif-nilai" class="nilai-besar animasi-angka" data-target="57.3">0,0</span>
-              <span class="metrik-keterangan">vs <span id="eval-throughput-statis-nilai" class="animasi-angka" data-target="48.4">0,0</span> kend/sesi</span>
+              <span id="eval-throughput-responsif-nilai" class="nilai-besar animasi-angka">-</span>
+              <span class="metrik-keterangan">vs <span id="eval-throughput-statis-nilai" class="animasi-angka">-</span> kend/sesi</span>
             </div>
             <div class="metrik-baris isi-lapis-2">
               <div class="metrik-baris-item">
                 <span class="metrik-nama">Mode Responsif</span>
-                <span class="metrik-nilai-kanan animasi-angka" id="eval-throughput-responsif" data-target="57.3">0,0 kend/sesi</span>
-                <div class="trek-kapasitas"><div id="isian-kapasitas-responsif" style="width: 100%; background-color: #2563eb;"></div></div>
+                <span class="metrik-nilai-kanan animasi-angka" id="eval-throughput-responsif">-</span>
+                <div class="trek-kapasitas"><div id="isian-kapasitas-responsif" style="width: 0%; background-color: #2563eb;"></div></div>
               </div>
               <div class="metrik-baris-item">
                 <span class="metrik-nama">Mode Statis</span>
-                <span class="metrik-nilai-kanan animasi-angka" id="eval-throughput-statis" data-target="48.4">0,0 kend/sesi</span>
+                <span class="metrik-nilai-kanan animasi-angka" id="eval-throughput-statis">-</span>
                 <div class="trek-kapasitas"><div id="isian-kapasitas-statis"></div></div>
               </div>
             </div>
@@ -649,12 +678,12 @@
         <article class="bento-kartu bento-ambulans koreografi-blok" aria-label="Respons darurat ambulans" style="--delay-blok: 110ms;">
           <div class="bento-kepala isi-lapis-1">
             <span class="bento-label">RESPONS DARURAT AMBULANS</span>
-            <span class="bento-badge animasi-angka" id="eval-delta-respons" data-target="69.3">+0,0%</span>
+            <span class="bento-badge animasi-angka" id="eval-delta-respons">-</span>
           </div>
           <div class="bento-tubuh bento-tubuh-ambulans">
             <div class="ambulans-utama isi-lapis-2">
-              <span id="eval-responsif-respons" class="ambulans-nilai animasi-angka" data-target="10.36">0,00</span>
-              <span class="ambulans-keterangan">dtk vs <span id="eval-statis-respons" class="animasi-angka" data-target="33.72">0,00</span> dtk</span>
+              <span id="eval-responsif-respons" class="ambulans-nilai animasi-angka">-</span>
+              <span class="ambulans-keterangan">dtk vs <span id="eval-statis-respons" class="animasi-angka">-</span> dtk</span>
             </div>
             <div class="ambulans-status isi-lapis-2">
               <span class="ambulans-status-label">Preemption Prioritas</span>
@@ -663,11 +692,11 @@
             <div class="ambulans-footer isi-lapis-3">
               <div class="ambulans-tunda-kiri">
                 <span class="ambulans-tunda-label">Rata-rata tunda Statis</span>
-                <span id="eval-tunda-statis" class="ambulans-tunda-nilai animasi-angka" data-target="33.72">0,00</span>
+                <span id="eval-tunda-statis" class="ambulans-tunda-nilai animasi-angka">-</span>
               </div>
               <div class="ambulans-tunda-kanan">
                 <span class="ambulans-tunda-label">Rata-rata tunda Responsif</span>
-                <span id="eval-tunda-responsif" class="ambulans-tunda-nilai animasi-angka" data-target="10.36">0,00</span>
+                <span id="eval-tunda-responsif" class="ambulans-tunda-nilai animasi-angka">-</span>
               </div>
             </div>
           </div>
@@ -694,7 +723,7 @@
           <div class="master-kepala isi-lapis-1">
             <div class="baris-eyebrow-kartu">
               <span class="eyebrow-kartu">LOG SIMULASI TERKALIBRASI</span>
-              <strong id="eval-jumlah-riwayat" class="pil-eyebrow-kartu animasi-angka" data-target="19">0 sesi</strong>
+              <strong id="eval-jumlah-riwayat" class="pil-eyebrow-kartu animasi-angka">0 sesi</strong>
             </div>
             <h3 class="master-judul">Riwayat Sesi Tersimpan</h3>
             <p class="master-subjudul">Pilih baris sesi untuk meninjau metrik sesi dan log ambulans</p>
@@ -714,30 +743,30 @@
           <div class="detail-kepala isi-lapis-1">
             <div class="baris-eyebrow-kartu">
               <span class="detail-eyebrow">INSPEKTUR DETAIL SESI TERPILIH</span>
-              <span id="detail-awt-badge" class="pil-eyebrow-kartu">AWT 0,00 dtk</span>
+              <span id="detail-awt-badge" class="pil-eyebrow-kartu">AWT -</span>
             </div>
             <div class="detail-judul-grup isi-lapis-1">
               <h3 id="detail-judul-sesi" class="detail-judul">Pilih sesi</h3>
-              <span id="detail-badge-mode" class="detail-badge">—</span>
+              <span id="detail-badge-mode" class="detail-badge">-</span>
             </div>
-            <p id="detail-subjudul-sesi" class="detail-subjudul isi-lapis-1">—</p>
+            <p id="detail-subjudul-sesi" class="detail-subjudul isi-lapis-1">-</p>
           </div>
           <div class="detail-metrik-grid isi-lapis-2">
             <div class="detail-metrik">
               <span class="detail-metrik-label">Durasi</span>
-              <span id="detail-durasi" class="detail-metrik-nilai animasi-angka" data-target="37">00:00</span>
+              <span id="detail-durasi" class="detail-metrik-nilai animasi-angka">-</span>
             </div>
             <div class="detail-metrik">
               <span class="detail-metrik-label">Rata-rata Tunggu</span>
-              <span id="detail-awt" class="detail-metrik-nilai animasi-angka" data-target="9.82">0,00 dtk</span>
+              <span id="detail-awt" class="detail-metrik-nilai animasi-angka">-</span>
             </div>
             <div class="detail-metrik">
               <span class="detail-metrik-label">Kendaraan Lewat</span>
-              <span id="detail-throughput" class="detail-metrik-nilai animasi-angka" data-target="30.3">0,0</span>
+              <span id="detail-throughput" class="detail-metrik-nilai animasi-angka">-</span>
             </div>
             <div class="detail-metrik">
               <span class="detail-metrik-label">Unit Ambulans</span>
-              <span id="detail-ambulans-count" class="detail-metrik-nilai animasi-angka" data-target="2">0 unit</span>
+              <span id="detail-ambulans-count" class="detail-metrik-nilai animasi-angka">-</span>
             </div>
           </div>
           <div class="detail-log-ambulans isi-lapis-3">
@@ -747,7 +776,7 @@
             </div>
           </div>
           <div class="detail-footer isi-lapis-3">
-            <span id="detail-info-sesi">ID Sesi #... • Tersimpan di MariaDB</span>
+            <span id="detail-info-sesi">Belum ada sesi terpilih</span>
             <button type="button" id="btn-hapus-sesi" class="btn-hapus-sesi" disabled>Hapus Sesi</button>
           </div>
         </section>
@@ -771,6 +800,6 @@
       tampilkanErrorRuntime(String(ev.reason), 'promise', 0, 0);
     });
   </script>
-  <script type="module" src="./js/main.js?v=144"></script>
+  <script type="module" src="./js/main.js?v=151"></script>
 </body>
 </html>
