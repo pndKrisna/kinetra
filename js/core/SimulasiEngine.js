@@ -113,6 +113,7 @@ export class SimulasiEngine {
   #hijauTerbuang = 0;
   #smpSampelTimer = 0;
   #riwayatSmp60 = [];
+  #riwayatTrenSesi = [];
   #totalLolos = 0;
   #totalSmpLolos = 0;
   #puncakAntreanKend = 0;
@@ -207,6 +208,7 @@ export class SimulasiEngine {
     this.#hijauTerbuang = 0;
     this.#smpSampelTimer = 0;
     this.#riwayatSmp60 = [];
+    this.#riwayatTrenSesi = [];
     this.#totalLolos = 0;
     this.#totalSmpLolos = 0;
     this.#puncakAntreanKend = 0;
@@ -433,6 +435,7 @@ export class SimulasiEngine {
     this.#hijauTerbuang = 0;
     this.#smpSampelTimer = 0;
     this.#riwayatSmp60 = [];
+    this.#riwayatTrenSesi = [];
     this.#totalLolos = 0;
     this.#totalSmpLolos = 0;
     this.#puncakAntreanKend = 0;
@@ -893,6 +896,11 @@ export class SimulasiEngine {
         if (this.#riwayatSmp60.length > 60) {
           this.#riwayatSmp60.shift();
         }
+        this.#riwayatTrenSesi.push({
+          waktu_detik: bulatkan(this.#waktuSimulasi, 2),
+          antrean_smp: bulatkan(totalSmpAktif, 2),
+          antrean_kend: totalAntreanSaatIni,
+        });
       }
     }
 
@@ -1285,19 +1293,92 @@ export class SimulasiEngine {
   ambilPayloadSesi() {
     const metrik = this.ambilMetrikLangsung();
     const ringkasanDaruratFinal = this.#hitungRingkasanDarurat(true);
+    const durasiDetik = Number.isFinite(metrik.durasi_detik) ? metrik.durasi_detik : 0;
+    const hijauTerbuangDetik = Number.isFinite(metrik.hijau_terbuang) ? metrik.hijau_terbuang : 0;
+    const hijauTerbuangPersen = durasiDetik > 0
+      ? bulatkan(Math.min(100, (hijauTerbuangDetik / durasiDetik) * 100), 2)
+      : 0;
+
+    const durasiKuning = this.#modeKontrol === MODE_KONTROL_VALID.RESPONSIF
+      ? KONFIG_LAMPU.RESPONSIF_KUNING
+      : KONFIG_LAMPU.STATIS_KUNING;
+
+    const detailJalur = URUTAN_ROTASI.map((nama) => {
+      const jalur = this.#daftarJalur.get(nama);
+      const ringkasan = metrik.perJalur?.[nama] || {};
+      return {
+        jalur: nama,
+        laju_kedatangan: bulatkan(jalur.spawnRate, 2),
+        durasi_hijau_statis: this.#modeKontrol === MODE_KONTROL_VALID.STATIS
+          ? bulatkan(this.#durasiHijauStatis, 2)
+          : null,
+        durasi_kuning: bulatkan(durasiKuning, 2),
+        antrean_akhir_kend: Number.isFinite(ringkasan.jumlahAntrean) ? ringkasan.jumlahAntrean : 0,
+        antrean_akhir_smp: Number.isFinite(ringkasan.totalSmp) ? bulatkan(ringkasan.totalSmp, 2) : 0,
+        merah_jalan_akhir: Number.isFinite(metrik.merah_berjalan_per_jalur?.[nama])
+          ? bulatkan(metrik.merah_berjalan_per_jalur[nama], 2)
+          : 0,
+        tunggu_rata_detik: null,
+        tunggu_maks_detik: Number.isFinite(metrik.tunggu_maks_per_jalur?.[nama])
+          ? bulatkan(metrik.tunggu_maks_per_jalur[nama], 2)
+          : 0,
+        total_selesai: Number.isFinite(metrik.lolos_per_jalur?.[nama])
+          ? metrik.lolos_per_jalur[nama]
+          : 0,
+      };
+    });
+
+    const bobotArmada = {
+      MOTOR: JENIS_KENDARAAN.MOTOR.bobotSmp,
+      MOBIL: JENIS_KENDARAAN.MOBIL.bobotSmp,
+      TRUK: JENIS_KENDARAAN.TRUK.bobotSmp,
+      AMBULANS: JENIS_KENDARAAN.AMBULANS.bobotSmp,
+    };
+    const komposisiArmada = Object.keys(bobotArmada).map((jenis) => ({
+      jenis_kendaraan: jenis,
+      jumlah_kendaraan: Number(this.#komposisiLolos[jenis]) || 0,
+      bobot_smp: bobotArmada[jenis],
+    }));
+
+    // Downsample tren antrean menjadi maksimal 120 titik merata
+    const maksTitikTren = 120;
+    const totalTitik = this.#riwayatTrenSesi.length;
+    let trenAntrean = [];
+    if (totalTitik <= maksTitikTren) {
+      trenAntrean = this.#riwayatTrenSesi.map((t) => ({ ...t }));
+    } else {
+      const langkah = (totalTitik - 1) / (maksTitikTren - 1);
+      for (let i = 0; i < maksTitikTren; i += 1) {
+        const idx = Math.round(i * langkah);
+        trenAntrean.push({ ...this.#riwayatTrenSesi[idx] });
+      }
+    }
 
     return {
       mode_kontrol: this.#modeKontrol,
+      strategi_responsif: this.#modeKontrol === MODE_KONTROL_VALID.RESPONSIF ? 'BOBOT' : null,
       nama_skenario: this.#skenarioAktif,
       laju_utara: bulatkan(this.#daftarJalur.get('UTARA').spawnRate, 2),
       laju_timur: bulatkan(this.#daftarJalur.get('TIMUR').spawnRate, 2),
       laju_selatan: bulatkan(this.#daftarJalur.get('SELATAN').spawnRate, 2),
       laju_barat: bulatkan(this.#daftarJalur.get('BARAT').spawnRate, 2),
-      durasi_detik: Number.isFinite(metrik.durasi_detik) ? metrik.durasi_detik : 0,
+      durasi_detik: durasiDetik,
       total_kendaraan_selesai: Number.isFinite(metrik.total_kendaraan_selesai) ? metrik.total_kendaraan_selesai : 0,
       rata_waktu_tunggu: Number.isFinite(metrik.rata_waktu_tunggu) ? metrik.rata_waktu_tunggu : 0,
+      tunggu_terlama: Number.isFinite(metrik.tunggu_terlama) ? bulatkan(metrik.tunggu_terlama, 2) : 0,
       rata_panjang_antrean: Number.isFinite(metrik.rata_panjang_antrean) ? metrik.rata_panjang_antrean : 0,
       throughput_per_menit: Number.isFinite(metrik.throughput_per_menit) ? metrik.throughput_per_menit : 0,
+      antrean_aktif_akhir: Number.isFinite(metrik.total_antrean_mendekat) ? metrik.total_antrean_mendekat : 0,
+      antrean_aktif_smp_akhir: Number.isFinite(metrik.total_smp_aktif) ? bulatkan(metrik.total_smp_aktif, 2) : 0,
+      puncak_antrean_kend: Number.isFinite(metrik.puncak_antrean_kend) ? metrik.puncak_antrean_kend : 0,
+      puncak_antrean_smp: Number.isFinite(metrik.puncak_antrean_smp) ? bulatkan(metrik.puncak_antrean_smp, 2) : 0,
+      hijau_terbuang_detik: hijauTerbuangDetik,
+      hijau_terbuang_persen: hijauTerbuangPersen,
+      jumlah_early_cutoff: Number.isFinite(metrik.early_cut_off_count) ? metrik.early_cut_off_count : 0,
+      jumlah_starvation_guard: Number.isFinite(metrik.starvation_guard_count) ? metrik.starvation_guard_count : 0,
+      detail_jalur: detailJalur,
+      komposisi_armada: komposisiArmada,
+      tren_antrean: trenAntrean,
       jumlah_darurat: Number.isFinite(ringkasanDaruratFinal.jumlah_darurat) ? ringkasanDaruratFinal.jumlah_darurat : 0,
       rata_respon_darurat: ringkasanDaruratFinal.rata_respon_darurat !== null && ringkasanDaruratFinal.rata_respon_darurat !== undefined ? ringkasanDaruratFinal.rata_respon_darurat : null,
       log_darurat: Array.isArray(ringkasanDaruratFinal.log_darurat) ? ringkasanDaruratFinal.log_darurat : [],

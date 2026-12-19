@@ -1,10 +1,10 @@
 <?php
 /**
- * api/sesi.php — Endpoint REST API Riwayat Sesi Simulasi TrafficSense v2.0
+ * api/sesi.php - Endpoint REST API Riwayat Sesi Simulasi Kinetra v3.0
  *
  * Mendukung operasi:
- * - GET    : Ambil daftar riwayat sesi (beserta log_darurat) atau detail berdasarkan ?id / filter ?skenario & ?mode
- * - POST   : Simpan sesi simulasi baru beserta batch log_darurat secara atomik
+ * - GET    : Ambil daftar riwayat sesi (ringan, tanpa tren_antrean) atau detail lengkap (?id=<id>)
+ * - POST   : Simpan sesi simulasi baru beserta detail jalur, armada, tren antrean, dan log darurat secara atomik
  * - DELETE : Hapus sesi simulasi berdasarkan ?id atau body JSON {"id": ...} (ON DELETE CASCADE)
  */
 
@@ -23,6 +23,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'OPTIONS') {
 const MODE_KONTROL_VALID = [
     'STATIS',
     'RESPONSIF',
+];
+
+const STRATEGI_RESPONSIF_VALID = [
+    'SIKLUS',
+    'BOBOT',
 ];
 
 const SKENARIO_VALID = [
@@ -50,6 +55,20 @@ const JALUR_VALID = [
     'BARAT',
 ];
 
+const JENIS_ARMADA_VALID = [
+    'MOTOR',
+    'MOBIL',
+    'TRUK',
+    'AMBULANS',
+];
+
+const BOBOT_SMP_DEFAULT = [
+    'MOTOR' => 0.50,
+    'MOBIL' => 1.00,
+    'TRUK' => 2.50,
+    'AMBULANS' => 1.00,
+];
+
 const LAJU_MIN = 0.00;
 const LAJU_MAKS = 5.00;
 const LIMIT_DEFAULT = 50;
@@ -70,7 +89,7 @@ function kirimJson(int $kodeStatus, array $payload): void
 }
 
 /**
- * Membuat koneksi PDO ke database MySQL TrafficSense.
+ * Membuat koneksi PDO ke database MySQL Kinetra.
  * Mendukung konfigurasi opsional melalui api/koneksi.php atau variabel lingkungan.
  *
  * @return PDO
@@ -90,7 +109,7 @@ function buatKoneksiPdo(): PDO
 
     $host = getenv('DB_HOST') ?: '127.0.0.1';
     $port = getenv('DB_PORT') ?: '3306';
-    $dbname = getenv('DB_NAME') ?: 'trafficsense';
+    $dbname = getenv('DB_NAME') ?: 'kinetra';
     $user = getenv('DB_USER') ?: 'root';
     $pass = getenv('DB_PASS') !== false ? (string) getenv('DB_PASS') : '';
 
@@ -103,12 +122,6 @@ function buatKoneksiPdo(): PDO
     ]);
 }
 
-/**
- * Membersihkan dan menormalisasi string enumerasi menjadi huruf kapital.
- *
- * @param mixed $nilai
- * @return string
- */
 function sanitasiEnum(mixed $nilai): string
 {
     if (!is_string($nilai)) {
@@ -117,12 +130,6 @@ function sanitasiEnum(mixed $nilai): string
     return strtoupper(trim($nilai));
 }
 
-/**
- * Memvalidasi ID bilangan bulat positif.
- *
- * @param mixed $nilai
- * @return int|null
- */
 function validasiIdPositif(mixed $nilai): ?int
 {
     if (is_bool($nilai) || $nilai === null) {
@@ -136,14 +143,6 @@ function validasiIdPositif(mixed $nilai): ?int
     return $terfilter === false ? null : (int) $terfilter;
 }
 
-/**
- * Memvalidasi angka desimal pada rentang tertentu.
- *
- * @param mixed      $nilai
- * @param float      $min
- * @param float|null $maks
- * @return float|null
- */
 function validasiDesimal(mixed $nilai, float $min = 0.0, ?float $maks = null): ?float
 {
     if (is_bool($nilai) || is_array($nilai) || is_object($nilai) || $nilai === null || $nilai === '') {
@@ -164,14 +163,20 @@ function validasiDesimal(mixed $nilai, float $min = 0.0, ?float $maks = null): ?
     return round($angka, 2);
 }
 
-/**
- * Memvalidasi bilangan bulat non-negatif.
- *
- * @param mixed    $nilai
- * @param int      $min
- * @param int|null $maks
- * @return int|null
- */
+function validasiDesimalOpsional(mixed $nilai, string $field, array &$galat, float $min = 0.0, ?float $maks = null): ?float
+{
+    if ($nilai === null || $nilai === '') {
+        return null;
+    }
+    $valid = validasiDesimal($nilai, $min, $maks);
+    if ($valid === null) {
+        $galat[$field] = $maks !== null
+            ? sprintf('%s harus null atau angka antara %.2f hingga %.2f.', $field, $min, $maks)
+            : sprintf('%s harus null atau angka >= %.2f.', $field, $min);
+    }
+    return $valid;
+}
+
 function validasiBulat(mixed $nilai, int $min = 0, ?int $maks = null): ?int
 {
     if (is_bool($nilai) || is_array($nilai) || is_object($nilai) || $nilai === null || $nilai === '') {
@@ -187,12 +192,18 @@ function validasiBulat(mixed $nilai, int $min = 0, ?int $maks = null): ?int
     return $terfilter === false ? null : (int) $terfilter;
 }
 
-/**
- * Memformat baris database log_darurat ke tipe JSON native.
- *
- * @param array<string, mixed> $baris
- * @return array<string, mixed>
- */
+function validasiBulatOpsional(mixed $nilai, string $field, array &$galat, int $min = 0, ?int $maks = null): ?int
+{
+    if ($nilai === null || $nilai === '') {
+        return null;
+    }
+    $valid = validasiBulat($nilai, $min, $maks);
+    if ($valid === null) {
+        $galat[$field] = sprintf('%s harus null atau bilangan bulat >= %d.', $field, $min);
+    }
+    return $valid;
+}
+
 function formatLogDarurat(array $baris): array
 {
     return [
@@ -201,48 +212,146 @@ function formatLogDarurat(array $baris): array
         'jalur_asal' => (string) $baris['jalur_asal'],
         'waktu_deteksi_detik' => (float) $baris['waktu_deteksi_detik'],
         'waktu_respon_detik' => (float) $baris['waktu_respon_detik'],
+        'durasi_hold_detik' => $baris['durasi_hold_detik'] === null ? null : (float) $baris['durasi_hold_detik'],
         'created_at' => (string) $baris['created_at'],
     ];
 }
 
-/**
- * Memformat baris database sesi_simulasi ke tipe JSON native beserta daftar log_darurat.
- *
- * @param array<string, mixed>              $baris
- * @param array<int, array<string, mixed>>  $logDarurat
- * @return array<string, mixed>
- */
-function formatSesi(array $baris, array $logDarurat = []): array
+function formatDetailJalur(array $baris): array
 {
     return [
+        'jalur' => (string) $baris['jalur'],
+        'laju_kedatangan' => (float) $baris['laju_kedatangan'],
+        'durasi_hijau_statis' => $baris['durasi_hijau_statis'] === null ? null : (float) $baris['durasi_hijau_statis'],
+        'durasi_kuning' => $baris['durasi_kuning'] === null ? null : (float) $baris['durasi_kuning'],
+        'antrean_akhir_kend' => $baris['antrean_akhir_kend'] === null ? null : (int) $baris['antrean_akhir_kend'],
+        'antrean_akhir_smp' => $baris['antrean_akhir_smp'] === null ? null : (float) $baris['antrean_akhir_smp'],
+        'merah_jalan_akhir' => $baris['merah_jalan_akhir'] === null ? null : (float) $baris['merah_jalan_akhir'],
+        'tunggu_rata_detik' => $baris['tunggu_rata_detik'] === null ? null : (float) $baris['tunggu_rata_detik'],
+        'tunggu_maks_detik' => $baris['tunggu_maks_detik'] === null ? null : (float) $baris['tunggu_maks_detik'],
+        'total_selesai' => $baris['total_selesai'] === null ? null : (int) $baris['total_selesai'],
+    ];
+}
+
+/**
+ * Memformat baris sesi_simulasi beserta agregat jalur & log darurat.
+ * Untuk endpoint daftar riwayat ($detail === null), tren_antrean tidak disertakan agar ringan.
+ */
+function formatSesi(array $baris, array $daftarJalur = [], array $logDarurat = [], ?array $detail = null): array
+{
+    $lajuPerJalur = [
+        'UTARA' => 0.0,
+        'TIMUR' => 0.0,
+        'SELATAN' => 0.0,
+        'BARAT' => 0.0,
+    ];
+    foreach ($daftarJalur as $j) {
+        $nama = strtoupper((string) ($j['jalur'] ?? ''));
+        if (array_key_exists($nama, $lajuPerJalur)) {
+            $lajuPerJalur[$nama] = (float) $j['laju_kedatangan'];
+        }
+    }
+
+    $jumlahDarurat = count($logDarurat);
+    $rataResponDarurat = null;
+    $responTercepat = null;
+    $responTerlama = null;
+    $totalHoldCount = 0;
+    $totalHoldDetik = 0.0;
+
+    if ($jumlahDarurat > 0) {
+        $daftarRespon = array_map(static fn(array $item): float => (float) $item['waktu_respon_detik'], $logDarurat);
+        $rataResponDarurat = round(array_sum($daftarRespon) / $jumlahDarurat, 2);
+        $responTercepat = round(min($daftarRespon), 2);
+        $responTerlama = round(max($daftarRespon), 2);
+
+        foreach ($logDarurat as $item) {
+            if ($item['durasi_hold_detik'] !== null && (float) $item['durasi_hold_detik'] > 0) {
+                $totalHoldCount += 1;
+                $totalHoldDetik += (float) $item['durasi_hold_detik'];
+            }
+        }
+        $totalHoldDetik = round($totalHoldDetik, 2);
+    }
+
+    $konfigEvent = null;
+    if (isset($baris['konfigurasi_event']) && $baris['konfigurasi_event'] !== null && $baris['konfigurasi_event'] !== '') {
+        $decoded = json_decode((string) $baris['konfigurasi_event'], true);
+        $konfigEvent = json_last_error() === JSON_ERROR_NONE ? $decoded : null;
+    }
+
+    $hasil = [
         'id' => (int) $baris['id'],
         'mode_kontrol' => (string) $baris['mode_kontrol'],
+        'strategi_responsif' => $baris['strategi_responsif'] === null ? null : (string) $baris['strategi_responsif'],
         'nama_skenario' => (string) $baris['nama_skenario'],
-        'laju_utara' => (float) $baris['laju_utara'],
-        'laju_timur' => (float) $baris['laju_timur'],
-        'laju_selatan' => (float) $baris['laju_selatan'],
-        'laju_barat' => (float) $baris['laju_barat'],
+        'laju_utara' => $lajuPerJalur['UTARA'],
+        'laju_timur' => $lajuPerJalur['TIMUR'],
+        'laju_selatan' => $lajuPerJalur['SELATAN'],
+        'laju_barat' => $lajuPerJalur['BARAT'],
         'durasi_detik' => (float) $baris['durasi_detik'],
+        'konfigurasi_event' => $konfigEvent,
         'total_kendaraan_selesai' => (int) $baris['total_kendaraan_selesai'],
         'rata_waktu_tunggu' => (float) $baris['rata_waktu_tunggu'],
+        'tunggu_terlama' => $baris['tunggu_terlama'] === null ? null : (float) $baris['tunggu_terlama'],
         'rata_panjang_antrean' => (float) $baris['rata_panjang_antrean'],
         'throughput_per_menit' => (float) $baris['throughput_per_menit'],
-        'jumlah_darurat' => (int) $baris['jumlah_darurat'],
-        'rata_respon_darurat' => $baris['rata_respon_darurat'] === null
-            ? null
-            : (float) $baris['rata_respon_darurat'],
+        'antrean_aktif_akhir' => $baris['antrean_aktif_akhir'] === null ? null : (int) $baris['antrean_aktif_akhir'],
+        'antrean_aktif_smp_akhir' => $baris['antrean_aktif_smp_akhir'] === null ? null : (float) $baris['antrean_aktif_smp_akhir'],
+        'puncak_antrean_kend' => $baris['puncak_antrean_kend'] === null ? null : (int) $baris['puncak_antrean_kend'],
+        'puncak_antrean_smp' => $baris['puncak_antrean_smp'] === null ? null : (float) $baris['puncak_antrean_smp'],
+        'hijau_terbuang_detik' => $baris['hijau_terbuang_detik'] === null ? null : (float) $baris['hijau_terbuang_detik'],
+        'hijau_terbuang_persen' => $baris['hijau_terbuang_persen'] === null ? null : (float) $baris['hijau_terbuang_persen'],
+        'jumlah_early_cutoff' => $baris['jumlah_early_cutoff'] === null ? null : (int) $baris['jumlah_early_cutoff'],
+        'jumlah_starvation_guard' => $baris['jumlah_starvation_guard'] === null ? null : (int) $baris['jumlah_starvation_guard'],
+        'jumlah_darurat' => $jumlahDarurat,
+        'rata_respon_darurat' => $rataResponDarurat,
+        'respon_tercepat_detik' => $responTercepat,
+        'respon_terlama_detik' => $responTerlama,
+        'total_hold_count' => $totalHoldCount,
+        'total_hold_detik' => $totalHoldDetik,
         'created_at' => (string) $baris['created_at'],
         'log_darurat' => $logDarurat,
     ];
+
+    if ($detail !== null) {
+        $hasil['detail_jalur'] = array_map('formatDetailJalur', $daftarJalur);
+        $hasil['komposisi_armada'] = $detail['komposisi_armada'] ?? [];
+        $hasil['tren_antrean'] = $detail['tren_antrean'] ?? [];
+    }
+
+    return $hasil;
 }
 
-/**
- * Mengambil seluruh log_darurat untuk sekumpulan sesi_id dalam satu kueri (anti N+1).
- *
- * @param PDO        $pdo
- * @param array<int> $daftarSesiId
- * @return array<int, array<int, array<string, mixed>>>
- */
+function ambilJalurBySesiIds(PDO $pdo, array $daftarSesiId): array
+{
+    if ($daftarSesiId === []) {
+        return [];
+    }
+
+    $placeholder = implode(', ', array_fill(0, count($daftarSesiId), '?'));
+    $sql = "
+        SELECT
+            sesi_id, jalur, laju_kedatangan, durasi_hijau_statis, durasi_kuning,
+            antrean_akhir_kend, antrean_akhir_smp, merah_jalan_akhir,
+            tunggu_rata_detik, tunggu_maks_detik, total_selesai
+        FROM sesi_jalur
+        WHERE sesi_id IN ({$placeholder})
+        ORDER BY FIELD(jalur, 'UTARA', 'TIMUR', 'SELATAN', 'BARAT')
+    ";
+
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute(array_values($daftarSesiId));
+
+    $peta = [];
+    while ($baris = $stmt->fetch()) {
+        $sesiId = (int) $baris['sesi_id'];
+        $peta[$sesiId][] = $baris;
+    }
+
+    return $peta;
+}
+
 function ambilLogDaruratBySesiIds(PDO $pdo, array $daftarSesiId): array
 {
     if ($daftarSesiId === []) {
@@ -251,7 +360,7 @@ function ambilLogDaruratBySesiIds(PDO $pdo, array $daftarSesiId): array
 
     $placeholder = implode(', ', array_fill(0, count($daftarSesiId), '?'));
     $sql = "
-        SELECT id, sesi_id, jalur_asal, waktu_deteksi_detik, waktu_respon_detik, created_at
+        SELECT id, sesi_id, jalur_asal, waktu_deteksi_detik, waktu_respon_detik, durasi_hold_detik, created_at
         FROM log_darurat
         WHERE sesi_id IN ({$placeholder})
         ORDER BY waktu_deteksi_detik ASC, id ASC
@@ -269,11 +378,57 @@ function ambilLogDaruratBySesiIds(PDO $pdo, array $daftarSesiId): array
     return $petaLog;
 }
 
-/**
- * Membaca dan mendecode body request JSON.
- *
- * @return array<string, mixed>
- */
+function ambilArmadaBySesiId(PDO $pdo, int $sesiId): array
+{
+    $stmt = $pdo->prepare("
+        SELECT jenis_kendaraan, jumlah_kendaraan, bobot_smp
+        FROM sesi_armada
+        WHERE sesi_id = :sesi_id
+        ORDER BY FIELD(jenis_kendaraan, 'MOTOR', 'MOBIL', 'TRUK', 'AMBULANS')
+    ");
+    $stmt->execute([':sesi_id' => $sesiId]);
+    $rows = $stmt->fetchAll();
+
+    $totalUnit = 0;
+    foreach ($rows as $r) {
+        $totalUnit += (int) $r['jumlah_kendaraan'];
+    }
+
+    return array_map(static function (array $r) use ($totalUnit): array {
+        $jenis = (string) $r['jenis_kendaraan'];
+        $jumlah = (int) $r['jumlah_kendaraan'];
+        $bobot = $r['bobot_smp'] === null ? (BOBOT_SMP_DEFAULT[$jenis] ?? 1.0) : (float) $r['bobot_smp'];
+        return [
+            'jenis_kendaraan' => $jenis,
+            'jumlah_kendaraan' => $jumlah,
+            'bobot_smp' => $bobot,
+            'total_smp' => round($jumlah * $bobot, 2),
+            'porsi_persen' => $totalUnit > 0 ? round(($jumlah / $totalUnit) * 100, 1) : 0.0,
+        ];
+    }, $rows);
+}
+
+function ambilTrenBySesiId(PDO $pdo, int $sesiId): array
+{
+    $stmt = $pdo->prepare('
+        SELECT waktu_detik, antrean_smp, antrean_kend
+        FROM sesi_tren_antrean
+        WHERE sesi_id = :sesi_id
+        ORDER BY waktu_detik ASC, id ASC
+    ');
+    $stmt->execute([':sesi_id' => $sesiId]);
+
+    $hasil = [];
+    while ($r = $stmt->fetch()) {
+        $hasil[] = [
+            'waktu_detik' => (float) $r['waktu_detik'],
+            'antrean_smp' => (float) $r['antrean_smp'],
+            'antrean_kend' => $r['antrean_kend'] === null ? null : (int) $r['antrean_kend'],
+        ];
+    }
+    return $hasil;
+}
+
 function bacaBodyJson(): array
 {
     $mentah = file_get_contents('php://input');
@@ -303,12 +458,14 @@ function bacaBodyJson(): array
     return $terdecode;
 }
 
-/**
- * Menangani permintaan GET /api/sesi.php.
- *
- * @param PDO $pdo
- * @return void
- */
+const KOLOM_SESI_SELECT = '
+    id, mode_kontrol, strategi_responsif, nama_skenario, durasi_detik, konfigurasi_event,
+    total_kendaraan_selesai, rata_waktu_tunggu, tunggu_terlama, rata_panjang_antrean,
+    throughput_per_menit, antrean_aktif_akhir, antrean_aktif_smp_akhir,
+    puncak_antrean_kend, puncak_antrean_smp, hijau_terbuang_detik,
+    hijau_terbuang_persen, jumlah_early_cutoff, jumlah_starvation_guard, created_at
+';
+
 function tanganiGet(PDO $pdo): void
 {
     if (isset($_GET['id'])) {
@@ -320,17 +477,7 @@ function tanganiGet(PDO $pdo): void
             ]);
         }
 
-        $stmt = $pdo->prepare('
-            SELECT
-                id, mode_kontrol, nama_skenario,
-                laju_utara, laju_timur, laju_selatan, laju_barat,
-                durasi_detik, total_kendaraan_selesai,
-                rata_waktu_tunggu, rata_panjang_antrean, throughput_per_menit,
-                jumlah_darurat, rata_respon_darurat, created_at
-            FROM sesi_simulasi
-            WHERE id = :id
-            LIMIT 1
-        ');
+        $stmt = $pdo->prepare('SELECT ' . KOLOM_SESI_SELECT . ' FROM sesi_simulasi WHERE id = :id LIMIT 1');
         $stmt->execute([':id' => $id]);
         $baris = $stmt->fetch();
 
@@ -341,11 +488,22 @@ function tanganiGet(PDO $pdo): void
             ]);
         }
 
+        $petaJalur = ambilJalurBySesiIds($pdo, [$id]);
         $petaLog = ambilLogDaruratBySesiIds($pdo, [$id]);
+        $komposisiArmada = ambilArmadaBySesiId($pdo, $id);
+        $trenAntrean = ambilTrenBySesiId($pdo, $id);
 
         kirimJson(200, [
             'sukses' => true,
-            'data' => formatSesi($baris, $petaLog[$id] ?? []),
+            'data' => formatSesi(
+                $baris,
+                $petaJalur[$id] ?? [],
+                $petaLog[$id] ?? [],
+                [
+                    'komposisi_armada' => $komposisiArmada,
+                    'tren_antrean' => $trenAntrean,
+                ]
+            ),
         ]);
     }
 
@@ -410,18 +568,7 @@ function tanganiGet(PDO $pdo): void
     $stmtHitung->execute($parameter);
     $total = (int) $stmtHitung->fetchColumn();
 
-    $sql = "
-        SELECT
-            id, mode_kontrol, nama_skenario,
-            laju_utara, laju_timur, laju_selatan, laju_barat,
-            durasi_detik, total_kendaraan_selesai,
-            rata_waktu_tunggu, rata_panjang_antrean, throughput_per_menit,
-            jumlah_darurat, rata_respon_darurat, created_at
-        FROM sesi_simulasi
-        {$klausaWhere}
-        ORDER BY created_at DESC, id DESC
-        LIMIT :limit OFFSET :offset
-    ";
+    $sql = 'SELECT ' . KOLOM_SESI_SELECT . " FROM sesi_simulasi {$klausaWhere} ORDER BY created_at DESC, id DESC LIMIT :limit OFFSET :offset";
 
     $stmt = $pdo->prepare($sql);
     foreach ($parameter as $kunci => $nilai) {
@@ -433,10 +580,15 @@ function tanganiGet(PDO $pdo): void
 
     $daftarBaris = $stmt->fetchAll();
     $daftarIds = array_map(static fn(array $r): int => (int) $r['id'], $daftarBaris);
+    $petaJalur = ambilJalurBySesiIds($pdo, $daftarIds);
     $petaLog = ambilLogDaruratBySesiIds($pdo, $daftarIds);
 
     $hasil = array_map(
-        static fn(array $r): array => formatSesi($r, $petaLog[(int) $r['id']] ?? []),
+        static fn(array $r): array => formatSesi(
+            $r,
+            $petaJalur[(int) $r['id']] ?? [],
+            $petaLog[(int) $r['id']] ?? []
+        ),
         $daftarBaris
     );
 
@@ -449,12 +601,24 @@ function tanganiGet(PDO $pdo): void
     ]);
 }
 
-/**
- * Menangani permintaan POST /api/sesi.php.
- *
- * @param PDO $pdo
- * @return void
- */
+function bindNullableDecimal(PDOStatement $stmt, string $param, ?float $nilai): void
+{
+    if ($nilai === null) {
+        $stmt->bindValue($param, null, PDO::PARAM_NULL);
+    } else {
+        $stmt->bindValue($param, number_format($nilai, 2, '.', ''), PDO::PARAM_STR);
+    }
+}
+
+function bindNullableInt(PDOStatement $stmt, string $param, ?int $nilai): void
+{
+    if ($nilai === null) {
+        $stmt->bindValue($param, null, PDO::PARAM_NULL);
+    } else {
+        $stmt->bindValue($param, $nilai, PDO::PARAM_INT);
+    }
+}
+
 function tanganiPost(PDO $pdo): void
 {
     $input = bacaBodyJson();
@@ -465,27 +629,22 @@ function tanganiPost(PDO $pdo): void
         $galat['mode_kontrol'] = 'Wajib diisi dengan STATIS atau RESPONSIF.';
     }
 
+    $strategiResponsif = null;
+    if ($modeKontrol === 'RESPONSIF') {
+        $rawStrategi = $input['strategi_responsif'] ?? null;
+        if ($rawStrategi !== null && $rawStrategi !== '') {
+            $kandidatStrategi = sanitasiEnum($rawStrategi);
+            if (!in_array($kandidatStrategi, STRATEGI_RESPONSIF_VALID, true)) {
+                $galat['strategi_responsif'] = 'strategi_responsif harus SIKLUS, BOBOT, atau null.';
+            } else {
+                $strategiResponsif = $kandidatStrategi;
+            }
+        }
+    }
+
     $namaSkenario = sanitasiEnum($input['nama_skenario'] ?? ($input['skenario'] ?? ''));
     if (!in_array($namaSkenario, SKENARIO_VALID, true)) {
         $galat['nama_skenario'] = 'Wajib diisi dengan salah satu skenario valid: ' . implode(', ', SKENARIO_VALID) . '.';
-    }
-
-    $lajuLenganNested = is_array($input['laju_lengan'] ?? null) ? $input['laju_lengan'] : [];
-    $nilaiLaju = [
-        'laju_utara' => $input['laju_utara'] ?? ($lajuLenganNested['UTARA'] ?? null),
-        'laju_timur' => $input['laju_timur'] ?? ($lajuLenganNested['TIMUR'] ?? null),
-        'laju_selatan' => $input['laju_selatan'] ?? ($lajuLenganNested['SELATAN'] ?? null),
-        'laju_barat' => $input['laju_barat'] ?? ($lajuLenganNested['BARAT'] ?? null),
-    ];
-
-    $lajuValid = [];
-    foreach ($nilaiLaju as $kolom => $nilai) {
-        $tervalidasi = validasiDesimal($nilai, LAJU_MIN, LAJU_MAKS);
-        if ($tervalidasi === null) {
-            $galat[$kolom] = sprintf('Wajib berupa angka antara %.2f hingga %.2f.', LAJU_MIN, LAJU_MAKS);
-        } else {
-            $lajuValid[$kolom] = $tervalidasi;
-        }
     }
 
     $durasiDetik = validasiDesimal($input['durasi_detik'] ?? null, 0.0, 99999999.99);
@@ -515,6 +674,130 @@ function tanganiPost(PDO $pdo): void
         $galat['throughput_per_menit'] = 'Wajib berupa angka >= 0.';
     }
 
+    // Field opsional Tab 1 & Tab 2
+    $tungguTerlama = validasiDesimalOpsional($input['tunggu_terlama'] ?? null, 'tunggu_terlama', $galat, 0.0, 999999.99);
+    $antreanAktifAkhir = validasiBulatOpsional($input['antrean_aktif_akhir'] ?? null, 'antrean_aktif_akhir', $galat, 0);
+    $antreanAktifSmpAkhir = validasiDesimalOpsional($input['antrean_aktif_smp_akhir'] ?? null, 'antrean_aktif_smp_akhir', $galat, 0.0, 999999.99);
+    $puncakAntreanKend = validasiBulatOpsional($input['puncak_antrean_kend'] ?? null, 'puncak_antrean_kend', $galat, 0);
+    $puncakAntreanSmp = validasiDesimalOpsional($input['puncak_antrean_smp'] ?? null, 'puncak_antrean_smp', $galat, 0.0, 999999.99);
+    $hijauTerbuangDetik = validasiDesimalOpsional($input['hijau_terbuang_detik'] ?? null, 'hijau_terbuang_detik', $galat, 0.0, 99999999.99);
+    $hijauTerbuangPersen = validasiDesimalOpsional($input['hijau_terbuang_persen'] ?? null, 'hijau_terbuang_persen', $galat, 0.0, 100.00);
+    $jumlahEarlyCutoff = validasiBulatOpsional($input['jumlah_early_cutoff'] ?? null, 'jumlah_early_cutoff', $galat, 0);
+    $jumlahStarvationGuard = validasiBulatOpsional($input['jumlah_starvation_guard'] ?? null, 'jumlah_starvation_guard', $galat, 0);
+
+    $konfigurasiEventJson = null;
+    if (array_key_exists('konfigurasi_event', $input) && $input['konfigurasi_event'] !== null) {
+        if (!is_array($input['konfigurasi_event'])) {
+            $galat['konfigurasi_event'] = 'konfigurasi_event harus null atau objek JSON.';
+        } else {
+            $konfigurasiEventJson = json_encode($input['konfigurasi_event'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        }
+    }
+
+    // Validasi 4 jalur (sesi_jalur)
+    $lajuLenganNested = is_array($input['laju_lengan'] ?? null) ? $input['laju_lengan'] : [];
+    $detailJalurInput = [];
+    if (isset($input['detail_jalur']) && is_array($input['detail_jalur'])) {
+        foreach ($input['detail_jalur'] as $k => $v) {
+            if (is_array($v)) {
+                $nama = sanitasiEnum($v['jalur'] ?? (is_string($k) ? $k : ''));
+                if ($nama !== '') {
+                    $detailJalurInput[$nama] = $v;
+                }
+            }
+        }
+    }
+
+    $jalurValid = [];
+    foreach (JALUR_VALID as $namaJalur) {
+        $sumberJalur = $detailJalurInput[$namaJalur] ?? [];
+        $kunciFlat = 'laju_' . strtolower($namaJalur);
+        $rawLaju = $sumberJalur['laju_kedatangan']
+            ?? $input[$kunciFlat]
+            ?? $lajuLenganNested[$namaJalur]
+            ?? null;
+
+        $laju = validasiDesimal($rawLaju, LAJU_MIN, LAJU_MAKS);
+        if ($laju === null) {
+            $galat[$kunciFlat] = sprintf('Wajib berupa angka antara %.2f hingga %.2f.', LAJU_MIN, LAJU_MAKS);
+            continue;
+        }
+
+        $jalurValid[$namaJalur] = [
+            'jalur' => $namaJalur,
+            'laju_kedatangan' => $laju,
+            'durasi_hijau_statis' => validasiDesimalOpsional($sumberJalur['durasi_hijau_statis'] ?? null, "detail_jalur.{$namaJalur}.durasi_hijau_statis", $galat, 0.0, 9999.99),
+            'durasi_kuning' => validasiDesimalOpsional($sumberJalur['durasi_kuning'] ?? null, "detail_jalur.{$namaJalur}.durasi_kuning", $galat, 0.0, 999.99),
+            'antrean_akhir_kend' => validasiBulatOpsional($sumberJalur['antrean_akhir_kend'] ?? null, "detail_jalur.{$namaJalur}.antrean_akhir_kend", $galat, 0),
+            'antrean_akhir_smp' => validasiDesimalOpsional($sumberJalur['antrean_akhir_smp'] ?? null, "detail_jalur.{$namaJalur}.antrean_akhir_smp", $galat, 0.0, 999999.99),
+            'merah_jalan_akhir' => validasiDesimalOpsional($sumberJalur['merah_jalan_akhir'] ?? null, "detail_jalur.{$namaJalur}.merah_jalan_akhir", $galat, 0.0, 999999.99),
+            'tunggu_rata_detik' => validasiDesimalOpsional($sumberJalur['tunggu_rata_detik'] ?? null, "detail_jalur.{$namaJalur}.tunggu_rata_detik", $galat, 0.0, 999999.99),
+            'tunggu_maks_detik' => validasiDesimalOpsional($sumberJalur['tunggu_maks_detik'] ?? null, "detail_jalur.{$namaJalur}.tunggu_maks_detik", $galat, 0.0, 999999.99),
+            'total_selesai' => validasiBulatOpsional($sumberJalur['total_selesai'] ?? null, "detail_jalur.{$namaJalur}.total_selesai", $galat, 0),
+        ];
+    }
+
+    // Validasi komposisi armada (sesi_armada)
+    $armadaInput = [];
+    if (isset($input['komposisi_armada']) && is_array($input['komposisi_armada'])) {
+        foreach ($input['komposisi_armada'] as $k => $v) {
+            if (is_array($v)) {
+                $jenis = sanitasiEnum($v['jenis_kendaraan'] ?? (is_string($k) ? $k : ''));
+                if ($jenis !== '') {
+                    $armadaInput[$jenis] = $v;
+                }
+            }
+        }
+    }
+
+    $armadaValid = [];
+    foreach (JENIS_ARMADA_VALID as $jenis) {
+        $item = $armadaInput[$jenis] ?? [];
+        $jumlah = validasiBulat($item['jumlah_kendaraan'] ?? 0, 0);
+        if ($jumlah === null) {
+            $galat["komposisi_armada.{$jenis}.jumlah_kendaraan"] = 'jumlah_kendaraan harus bilangan bulat >= 0.';
+            continue;
+        }
+        $bobotDefault = BOBOT_SMP_DEFAULT[$jenis] ?? 1.00;
+        $bobot = array_key_exists('bobot_smp', $item)
+            ? validasiDesimalOpsional($item['bobot_smp'], "komposisi_armada.{$jenis}.bobot_smp", $galat, 0.0, 99.99)
+            : $bobotDefault;
+
+        $armadaValid[] = [
+            'jenis_kendaraan' => $jenis,
+            'jumlah_kendaraan' => $jumlah,
+            'bobot_smp' => $bobot,
+        ];
+    }
+
+    // Validasi tren antrean (sesi_tren_antrean, opsional)
+    $trenValid = [];
+    if (array_key_exists('tren_antrean', $input) && $input['tren_antrean'] !== null) {
+        if (!is_array($input['tren_antrean']) || !array_is_list($input['tren_antrean'])) {
+            $galat['tren_antrean'] = 'Field tren_antrean harus berupa array.';
+        } else {
+            foreach ($input['tren_antrean'] as $idx => $titik) {
+                if (!is_array($titik)) {
+                    $galat["tren_antrean.{$idx}"] = 'Setiap item tren_antrean harus berupa objek.';
+                    continue;
+                }
+                $waktu = validasiDesimal($titik['waktu_detik'] ?? null, 0.0, 99999999.99);
+                $smp = validasiDesimal($titik['antrean_smp'] ?? null, 0.0, 999999.99);
+                $kend = validasiBulatOpsional($titik['antrean_kend'] ?? null, "tren_antrean.{$idx}.antrean_kend", $galat, 0);
+                if ($waktu === null || $smp === null) {
+                    $galat["tren_antrean.{$idx}"] = 'waktu_detik dan antrean_smp wajib berupa angka >= 0.';
+                    continue;
+                }
+                $trenValid[] = [
+                    'waktu_detik' => $waktu,
+                    'antrean_smp' => $smp,
+                    'antrean_kend' => $kend,
+                ];
+            }
+        }
+    }
+
+    // Validasi log darurat (log_darurat, opsional)
     $logDaruratValid = [];
     if (array_key_exists('log_darurat', $input) && $input['log_darurat'] !== null) {
         if (!is_array($input['log_darurat']) || !array_is_list($input['log_darurat'])) {
@@ -549,35 +832,24 @@ function tanganiPost(PDO $pdo): void
                     $galat["log_darurat.{$indeks}.waktu_respon_detik"] = 'waktu_respon_detik wajib berupa angka >= 0.';
                 }
 
+                $durasiHold = validasiDesimalOpsional(
+                    $item['durasi_hold_detik'] ?? null,
+                    "log_darurat.{$indeks}.durasi_hold_detik",
+                    $galat,
+                    0.0,
+                    999999.99
+                );
+
                 if ($jalurAsal !== '' && $waktuDeteksi !== null && $waktuRespon !== null) {
                     $logDaruratValid[] = [
                         'jalur_asal' => $jalurAsal,
                         'waktu_deteksi_detik' => $waktuDeteksi,
                         'waktu_respon_detik' => $waktuRespon,
+                        'durasi_hold_detik' => $durasiHold,
                     ];
                 }
             }
         }
-    }
-
-    if (array_key_exists('jumlah_darurat', $input) && $input['jumlah_darurat'] !== null && $input['jumlah_darurat'] !== '') {
-        $jumlahDarurat = validasiBulat($input['jumlah_darurat'], 0);
-        if ($jumlahDarurat === null) {
-            $galat['jumlah_darurat'] = 'jumlah_darurat harus berupa bilangan bulat >= 0.';
-        }
-    } else {
-        $jumlahDarurat = count($logDaruratValid);
-    }
-
-    $rataResponDarurat = null;
-    if (array_key_exists('rata_respon_darurat', $input) && $input['rata_respon_darurat'] !== null && $input['rata_respon_darurat'] !== '') {
-        $rataResponDarurat = validasiDesimal($input['rata_respon_darurat'], 0.0, 999999.99);
-        if ($rataResponDarurat === null) {
-            $galat['rata_respon_darurat'] = 'rata_respon_darurat harus null atau angka >= 0.';
-        }
-    } elseif ($logDaruratValid !== []) {
-        $totalRespon = array_sum(array_column($logDaruratValid, 'waktu_respon_detik'));
-        $rataResponDarurat = round($totalRespon / count($logDaruratValid), 2);
     }
 
     if ($galat !== []) {
@@ -593,103 +865,136 @@ function tanganiPost(PDO $pdo): void
     try {
         $stmtSesi = $pdo->prepare('
             INSERT INTO sesi_simulasi (
-                mode_kontrol,
-                nama_skenario,
-                laju_utara,
-                laju_timur,
-                laju_selatan,
-                laju_barat,
-                durasi_detik,
-                total_kendaraan_selesai,
-                rata_waktu_tunggu,
-                rata_panjang_antrean,
-                throughput_per_menit,
-                jumlah_darurat,
-                rata_respon_darurat
+                mode_kontrol, strategi_responsif, nama_skenario, durasi_detik, konfigurasi_event,
+                total_kendaraan_selesai, rata_waktu_tunggu, tunggu_terlama, rata_panjang_antrean,
+                throughput_per_menit, antrean_aktif_akhir, antrean_aktif_smp_akhir,
+                puncak_antrean_kend, puncak_antrean_smp, hijau_terbuang_detik,
+                hijau_terbuang_persen, jumlah_early_cutoff, jumlah_starvation_guard
             ) VALUES (
-                :mode_kontrol,
-                :nama_skenario,
-                :laju_utara,
-                :laju_timur,
-                :laju_selatan,
-                :laju_barat,
-                :durasi_detik,
-                :total_kendaraan_selesai,
-                :rata_waktu_tunggu,
-                :rata_panjang_antrean,
-                :throughput_per_menit,
-                :jumlah_darurat,
-                :rata_respon_darurat
+                :mode_kontrol, :strategi_responsif, :nama_skenario, :durasi_detik, :konfigurasi_event,
+                :total_kendaraan_selesai, :rata_waktu_tunggu, :tunggu_terlama, :rata_panjang_antrean,
+                :throughput_per_menit, :antrean_aktif_akhir, :antrean_aktif_smp_akhir,
+                :puncak_antrean_kend, :puncak_antrean_smp, :hijau_terbuang_detik,
+                :hijau_terbuang_persen, :jumlah_early_cutoff, :jumlah_starvation_guard
             )
         ');
 
         $stmtSesi->bindValue(':mode_kontrol', $modeKontrol, PDO::PARAM_STR);
+        if ($strategiResponsif === null) {
+            $stmtSesi->bindValue(':strategi_responsif', null, PDO::PARAM_NULL);
+        } else {
+            $stmtSesi->bindValue(':strategi_responsif', $strategiResponsif, PDO::PARAM_STR);
+        }
         $stmtSesi->bindValue(':nama_skenario', $namaSkenario, PDO::PARAM_STR);
-        $stmtSesi->bindValue(':laju_utara', number_format($lajuValid['laju_utara'], 2, '.', ''), PDO::PARAM_STR);
-        $stmtSesi->bindValue(':laju_timur', number_format($lajuValid['laju_timur'], 2, '.', ''), PDO::PARAM_STR);
-        $stmtSesi->bindValue(':laju_selatan', number_format($lajuValid['laju_selatan'], 2, '.', ''), PDO::PARAM_STR);
-        $stmtSesi->bindValue(':laju_barat', number_format($lajuValid['laju_barat'], 2, '.', ''), PDO::PARAM_STR);
         $stmtSesi->bindValue(':durasi_detik', number_format((float) $durasiDetik, 2, '.', ''), PDO::PARAM_STR);
+        if ($konfigurasiEventJson === null) {
+            $stmtSesi->bindValue(':konfigurasi_event', null, PDO::PARAM_NULL);
+        } else {
+            $stmtSesi->bindValue(':konfigurasi_event', $konfigurasiEventJson, PDO::PARAM_STR);
+        }
         $stmtSesi->bindValue(':total_kendaraan_selesai', (int) $totalKendaraanSelesai, PDO::PARAM_INT);
         $stmtSesi->bindValue(':rata_waktu_tunggu', number_format((float) $rataWaktuTunggu, 2, '.', ''), PDO::PARAM_STR);
+        bindNullableDecimal($stmtSesi, ':tunggu_terlama', $tungguTerlama);
         $stmtSesi->bindValue(':rata_panjang_antrean', number_format((float) $rataPanjangAntrean, 2, '.', ''), PDO::PARAM_STR);
         $stmtSesi->bindValue(':throughput_per_menit', number_format((float) $throughputPerMenit, 2, '.', ''), PDO::PARAM_STR);
-        $stmtSesi->bindValue(':jumlah_darurat', (int) $jumlahDarurat, PDO::PARAM_INT);
-        if ($rataResponDarurat === null) {
-            $stmtSesi->bindValue(':rata_respon_darurat', null, PDO::PARAM_NULL);
-        } else {
-            $stmtSesi->bindValue(':rata_respon_darurat', number_format($rataResponDarurat, 2, '.', ''), PDO::PARAM_STR);
-        }
+        bindNullableInt($stmtSesi, ':antrean_aktif_akhir', $antreanAktifAkhir);
+        bindNullableDecimal($stmtSesi, ':antrean_aktif_smp_akhir', $antreanAktifSmpAkhir);
+        bindNullableInt($stmtSesi, ':puncak_antrean_kend', $puncakAntreanKend);
+        bindNullableDecimal($stmtSesi, ':puncak_antrean_smp', $puncakAntreanSmp);
+        bindNullableDecimal($stmtSesi, ':hijau_terbuang_detik', $hijauTerbuangDetik);
+        bindNullableDecimal($stmtSesi, ':hijau_terbuang_persen', $hijauTerbuangPersen);
+        bindNullableInt($stmtSesi, ':jumlah_early_cutoff', $jumlahEarlyCutoff);
+        bindNullableInt($stmtSesi, ':jumlah_starvation_guard', $jumlahStarvationGuard);
         $stmtSesi->execute();
 
         $sesiId = (int) $pdo->lastInsertId();
 
+        // 2. sesi_jalur (4 baris)
+        $stmtJalur = $pdo->prepare('
+            INSERT INTO sesi_jalur (
+                sesi_id, jalur, laju_kedatangan, durasi_hijau_statis, durasi_kuning,
+                antrean_akhir_kend, antrean_akhir_smp, merah_jalan_akhir,
+                tunggu_rata_detik, tunggu_maks_detik, total_selesai
+            ) VALUES (
+                :sesi_id, :jalur, :laju_kedatangan, :durasi_hijau_statis, :durasi_kuning,
+                :antrean_akhir_kend, :antrean_akhir_smp, :merah_jalan_akhir,
+                :tunggu_rata_detik, :tunggu_maks_detik, :total_selesai
+            )
+        ');
+        foreach ($jalurValid as $j) {
+            $stmtJalur->bindValue(':sesi_id', $sesiId, PDO::PARAM_INT);
+            $stmtJalur->bindValue(':jalur', $j['jalur'], PDO::PARAM_STR);
+            $stmtJalur->bindValue(':laju_kedatangan', number_format($j['laju_kedatangan'], 2, '.', ''), PDO::PARAM_STR);
+            bindNullableDecimal($stmtJalur, ':durasi_hijau_statis', $j['durasi_hijau_statis']);
+            bindNullableDecimal($stmtJalur, ':durasi_kuning', $j['durasi_kuning']);
+            bindNullableInt($stmtJalur, ':antrean_akhir_kend', $j['antrean_akhir_kend']);
+            bindNullableDecimal($stmtJalur, ':antrean_akhir_smp', $j['antrean_akhir_smp']);
+            bindNullableDecimal($stmtJalur, ':merah_jalan_akhir', $j['merah_jalan_akhir']);
+            bindNullableDecimal($stmtJalur, ':tunggu_rata_detik', $j['tunggu_rata_detik']);
+            bindNullableDecimal($stmtJalur, ':tunggu_maks_detik', $j['tunggu_maks_detik']);
+            bindNullableInt($stmtJalur, ':total_selesai', $j['total_selesai']);
+            $stmtJalur->execute();
+        }
+
+        // 3. sesi_armada (4 baris)
+        $stmtArmada = $pdo->prepare('
+            INSERT INTO sesi_armada (sesi_id, jenis_kendaraan, jumlah_kendaraan, bobot_smp)
+            VALUES (:sesi_id, :jenis_kendaraan, :jumlah_kendaraan, :bobot_smp)
+        ');
+        foreach ($armadaValid as $a) {
+            $stmtArmada->bindValue(':sesi_id', $sesiId, PDO::PARAM_INT);
+            $stmtArmada->bindValue(':jenis_kendaraan', $a['jenis_kendaraan'], PDO::PARAM_STR);
+            $stmtArmada->bindValue(':jumlah_kendaraan', $a['jumlah_kendaraan'], PDO::PARAM_INT);
+            bindNullableDecimal($stmtArmada, ':bobot_smp', $a['bobot_smp']);
+            $stmtArmada->execute();
+        }
+
+        // 4. sesi_tren_antrean
+        if ($trenValid !== []) {
+            $stmtTren = $pdo->prepare('
+                INSERT INTO sesi_tren_antrean (sesi_id, waktu_detik, antrean_smp, antrean_kend)
+                VALUES (:sesi_id, :waktu_detik, :antrean_smp, :antrean_kend)
+            ');
+            foreach ($trenValid as $t) {
+                $stmtTren->bindValue(':sesi_id', $sesiId, PDO::PARAM_INT);
+                $stmtTren->bindValue(':waktu_detik', number_format($t['waktu_detik'], 2, '.', ''), PDO::PARAM_STR);
+                $stmtTren->bindValue(':antrean_smp', number_format($t['antrean_smp'], 2, '.', ''), PDO::PARAM_STR);
+                bindNullableInt($stmtTren, ':antrean_kend', $t['antrean_kend']);
+                $stmtTren->execute();
+            }
+        }
+
+        // 5. log_darurat
         if ($logDaruratValid !== []) {
             $stmtLog = $pdo->prepare('
                 INSERT INTO log_darurat (
-                    sesi_id,
-                    jalur_asal,
-                    waktu_deteksi_detik,
-                    waktu_respon_detik
+                    sesi_id, jalur_asal, waktu_deteksi_detik, waktu_respon_detik, durasi_hold_detik
                 ) VALUES (
-                    :sesi_id,
-                    :jalur_asal,
-                    :waktu_deteksi_detik,
-                    :waktu_respon_detik
+                    :sesi_id, :jalur_asal, :waktu_deteksi_detik, :waktu_respon_detik, :durasi_hold_detik
                 )
             ');
-
             foreach ($logDaruratValid as $log) {
-                $stmtLog->execute([
-                    ':sesi_id' => $sesiId,
-                    ':jalur_asal' => $log['jalur_asal'],
-                    ':waktu_deteksi_detik' => number_format($log['waktu_deteksi_detik'], 2, '.', ''),
-                    ':waktu_respon_detik' => number_format($log['waktu_respon_detik'], 2, '.', ''),
-                ]);
+                $stmtLog->bindValue(':sesi_id', $sesiId, PDO::PARAM_INT);
+                $stmtLog->bindValue(':jalur_asal', $log['jalur_asal'], PDO::PARAM_STR);
+                $stmtLog->bindValue(':waktu_deteksi_detik', number_format($log['waktu_deteksi_detik'], 2, '.', ''), PDO::PARAM_STR);
+                $stmtLog->bindValue(':waktu_respon_detik', number_format($log['waktu_respon_detik'], 2, '.', ''), PDO::PARAM_STR);
+                bindNullableDecimal($stmtLog, ':durasi_hold_detik', $log['durasi_hold_detik']);
+                $stmtLog->execute();
             }
         }
 
         $pdo->commit();
 
-        $stmtAmbil = $pdo->prepare('
-            SELECT
-                id, mode_kontrol, nama_skenario,
-                laju_utara, laju_timur, laju_selatan, laju_barat,
-                durasi_detik, total_kendaraan_selesai,
-                rata_waktu_tunggu, rata_panjang_antrean, throughput_per_menit,
-                jumlah_darurat, rata_respon_darurat, created_at
-            FROM sesi_simulasi
-            WHERE id = :id
-            LIMIT 1
-        ');
+        $stmtAmbil = $pdo->prepare('SELECT ' . KOLOM_SESI_SELECT . ' FROM sesi_simulasi WHERE id = :id LIMIT 1');
         $stmtAmbil->execute([':id' => $sesiId]);
         $barisBaru = $stmtAmbil->fetch();
+        $petaJalur = ambilJalurBySesiIds($pdo, [$sesiId]);
         $petaLog = ambilLogDaruratBySesiIds($pdo, [$sesiId]);
 
         kirimJson(201, [
             'sukses' => true,
             'pesan' => 'Sesi simulasi berhasil disimpan.',
-            'data' => formatSesi($barisBaru, $petaLog[$sesiId] ?? []),
+            'data' => formatSesi($barisBaru, $petaJalur[$sesiId] ?? [], $petaLog[$sesiId] ?? []),
         ]);
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) {
@@ -699,12 +1004,6 @@ function tanganiPost(PDO $pdo): void
     }
 }
 
-/**
- * Menangani permintaan DELETE /api/sesi.php.
- *
- * @param PDO $pdo
- * @return void
- */
 function tanganiDelete(PDO $pdo): void
 {
     $nilaiId = $_GET['id'] ?? null;
@@ -746,7 +1045,7 @@ function tanganiDelete(PDO $pdo): void
 
     kirimJson(200, [
         'sukses' => true,
-        'pesan' => "Sesi simulasi dengan id {$id} beserta log darurat terkait berhasil dihapus.",
+        'pesan' => "Sesi simulasi dengan id {$id} beserta seluruh data terkait berhasil dihapus.",
         'data' => ['id' => $id],
     ]);
 }
@@ -770,14 +1069,14 @@ try {
         'DELETE' => tanganiDelete($pdo),
     };
 } catch (PDOException $e) {
-    error_log('[TrafficSense API PDOException] ' . $e->getMessage());
+    error_log('[Kinetra API PDOException] ' . $e->getMessage());
     kirimJson(500, [
         'sukses' => false,
         'pesan' => 'Terjadi kesalahan pada koneksi atau operasi database.',
         'detail' => $e->getMessage(),
     ]);
 } catch (Throwable $e) {
-    error_log('[TrafficSense API Error] ' . $e->getMessage());
+    error_log('[Kinetra API Error] ' . $e->getMessage());
     kirimJson(500, [
         'sukses' => false,
         'pesan' => 'Terjadi kesalahan internal pada server.',

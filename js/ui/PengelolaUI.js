@@ -4664,6 +4664,19 @@ export class PengelolaUI {
   }
 
   /**
+   * Mengembalikan konfigurasi event aktif (kedatangan/bubaran) untuk payload penyimpanan sesi.
+   *
+   * @returns {{ event_aktif: string, fase: string, skenario: string }}
+   */
+  ambilKonfigurasiEvent() {
+    return {
+      event_aktif: this.state?.eventAktif || 'kuliah_normal',
+      fase: this.state?.fase || 'KEDATANGAN',
+      skenario: this.state?.skenario || 'KULIAH_NORMAL',
+    };
+  }
+
+  /**
    * Memuat riwayat sesi dari server dan merender ulang Bento, Master, dan Detail.
    */
   async muatDataRiwayat() {

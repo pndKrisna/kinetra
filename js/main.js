@@ -111,7 +111,10 @@ document.addEventListener('DOMContentLoaded', () => {
     if (btn) btn.disabled = true;
 
     try {
-      const payload = engine.eksporPayloadSesi();
+      const payload = {
+        ...engine.eksporPayloadSesi(),
+        konfigurasi_event: pengelolaUI.ambilKonfigurasiEvent(),
+      };
       const res = await apiService.simpanSesi(payload);
       pengelolaUI.tampilkanToast(res.pesan || 'Sesi berhasil disimpan.', 'sukses');
       await pengelolaUI.muatDataRiwayat();

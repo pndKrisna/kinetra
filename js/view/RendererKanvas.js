@@ -43,6 +43,25 @@ const WARNA_LAMPU = Object.freeze({
   MERAH: Object.freeze({ r: 0xef, g: 0x44, b: 0x44 }),
 });
 
+const WARNA_BALON = Object.freeze({
+  HIJAU: Object.freeze({
+    bg: Object.freeze({ r: 0x16, g: 0xa3, b: 0x4a }),
+    teks: Object.freeze({ r: 0xff, g: 0xff, b: 0xff }),
+  }),
+  HOLD: Object.freeze({
+    bg: Object.freeze({ r: 0xd9, g: 0x77, b: 0x06 }),
+    teks: Object.freeze({ r: 0xff, g: 0xff, b: 0xff }),
+  }),
+  KUNING: Object.freeze({
+    bg: Object.freeze({ r: 0xf5, g: 0x9e, b: 0x0b }),
+    teks: Object.freeze({ r: 0x0f, g: 0x17, b: 0x2a }),
+  }),
+  MERAH: Object.freeze({
+    bg: Object.freeze({ r: 0xef, g: 0x44, b: 0x44 }),
+    teks: Object.freeze({ r: 0xff, g: 0xff, b: 0xff }),
+  }),
+});
+
 const STATUS_GAMBAR = Object.freeze({
   MEMUAT: 'MEMUAT',
   SIAP: 'SIAP',
@@ -120,6 +139,7 @@ export class RendererKanvas {
 
   #waktuAnimasiTerakhir = 0;
   #animasiBar = new Map();
+  #animasiBalon = new Map();
 
   #kanvasStatis;
   #ctxStatis;
@@ -783,8 +803,6 @@ export class RendererKanvas {
 
     const { status, sisaWaktu, merahBerjalan, isHold } = dataLampu;
     const terbuka = status === 'HIJAU';
-    const tampilkanBadgeHijau = terbuka;
-    const tampilkanBadgeMerah = status === 'MERAH' && simulasiAktifAtauDijeda;
 
     // Warna target berdasarkan status
     let warnaTarget;
@@ -901,25 +919,153 @@ export class RendererKanvas {
     this.#gambarPilKapsul(ctx, 0, 0, panjangSaatIni, radius);
     ctx.restore();
 
-    // Badge hitung mundur / HOLD saat HIJAU, atau durasi merah berjalan saat MERAH (kuning tidak menampilkan badge)
-    if (tampilkanBadgeHijau && konfigSinyal.balon) {
-      const teks = isHold ? 'HOLD' : `${Math.max(0, sisaWaktu ?? 0).toFixed(1)}s`;
-      this.#gambarBadgeSinyal(ctx, konfigSinyal.balon, teks, {
-        warnaLatar: isHold ? '#d97706' : '#16a34a',
-        lebarMin: isHold ? 66 : 58,
-      });
-    } else if (tampilkanBadgeMerah && konfigSinyal.balon) {
-      const teks = `${Math.max(0, merahBerjalan ?? 0).toFixed(1)}s`;
-      const jangkarMerah = {
-        x: pivotX,
-        y: pivotY,
-        arahEkor: konfigSinyal.balon.arahEkor,
-      };
-      const warnaMerah = `rgb(${WARNA_LAMPU.MERAH.r}, ${WARNA_LAMPU.MERAH.g}, ${WARNA_LAMPU.MERAH.b})`;
-      this.#gambarBadgeSinyal(ctx, jangkarMerah, teks, {
-        warnaLatar: warnaMerah,
-        lebarMin: 58,
-      });
+    // Badge waktu & status lampu: HIJAU (countdown / HOLD), KUNING (countdown), MERAH (count-up saat berjalan/dijeda)
+    if (konfigSinyal.balon) {
+      const tampilkanBalon =
+        status === 'HIJAU' ||
+        status === 'KUNING' ||
+        (status === 'MERAH' && simulasiAktifAtauDijeda);
+
+      if (!tampilkanBalon) {
+        this.#animasiBalon.delete(namaLengan);
+      } else {
+        let kunciStatus = 'MERAH';
+        let teks = '';
+        let jangkar = konfigSinyal.balon;
+        let lebarMin = 58;
+
+        if (status === 'HIJAU') {
+          kunciStatus = isHold ? 'HOLD' : 'HIJAU';
+          teks = isHold ? 'HOLD' : `${Math.max(0, sisaWaktu ?? 0).toFixed(1)}s`;
+          lebarMin = isHold ? 66 : 58;
+        } else if (status === 'KUNING') {
+          kunciStatus = 'KUNING';
+          teks = `${Math.max(0, sisaWaktu ?? 0).toFixed(1)}s`;
+          jangkar = { x: pivotX, y: pivotY, arahEkor: konfigSinyal.balon.arahEkor };
+        } else {
+          kunciStatus = 'MERAH';
+          teks = `${Math.max(0, merahBerjalan ?? 0).toFixed(1)}s`;
+          jangkar = { x: pivotX, y: pivotY, arahEkor: konfigSinyal.balon.arahEkor };
+        }
+
+        const kurangiGerak =
+          typeof window !== 'undefined' &&
+          typeof window.matchMedia === 'function' &&
+          window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        const targetPalet = WARNA_BALON[kunciStatus] || WARNA_BALON.MERAH;
+        let animBalon = this.#animasiBalon.get(namaLengan);
+
+        if (!animBalon) {
+          const baruMulai = simulasiAktifAtauDijeda;
+          animBalon = {
+            kunciStatus,
+            sebelumAktif: simulasiAktifAtauDijeda,
+            popT: baruMulai && !kurangiGerak ? 0 : 1,
+            popDurasi: 0.28,
+            scaleAwal: baruMulai ? 0.78 : 0.86,
+            fadeMasuk: baruMulai,
+            warnaBg: { ...targetPalet.bg },
+            warnaBgMulai: { ...targetPalet.bg },
+            warnaBgTarget: { ...targetPalet.bg },
+            warnaTeks: { ...targetPalet.teks },
+            warnaTeksMulai: { ...targetPalet.teks },
+            warnaTeksTarget: { ...targetPalet.teks },
+            warnaT: 1,
+            lebar: null,
+          };
+          this.#animasiBalon.set(namaLengan, animBalon);
+        } else {
+          const mulaiDariIdle = !animBalon.sebelumAktif && simulasiAktifAtauDijeda;
+          const gantiStatus = animBalon.kunciStatus !== kunciStatus;
+
+          if (mulaiDariIdle && !kurangiGerak) {
+            animBalon.popT = 0;
+            animBalon.popDurasi = 0.28;
+            animBalon.scaleAwal = 0.78;
+            animBalon.fadeMasuk = true;
+          } else if (gantiStatus && !kurangiGerak) {
+            animBalon.popT = 0;
+            animBalon.popDurasi = 0.28;
+            animBalon.scaleAwal = 0.86;
+            animBalon.fadeMasuk = false;
+          }
+
+          if (
+            animBalon.warnaBgTarget.r !== targetPalet.bg.r ||
+            animBalon.warnaBgTarget.g !== targetPalet.bg.g ||
+            animBalon.warnaBgTarget.b !== targetPalet.bg.b
+          ) {
+            animBalon.warnaBgMulai = { ...animBalon.warnaBg };
+            animBalon.warnaBgTarget = { ...targetPalet.bg };
+            animBalon.warnaTeksMulai = { ...animBalon.warnaTeks };
+            animBalon.warnaTeksTarget = { ...targetPalet.teks };
+            animBalon.warnaT = kurangiGerak ? 1 : 0;
+          }
+
+          animBalon.kunciStatus = kunciStatus;
+          animBalon.sebelumAktif = simulasiAktifAtauDijeda;
+        }
+
+        if (kurangiGerak) {
+          animBalon.popT = 1;
+          animBalon.warnaT = 1;
+          animBalon.warnaBg = { ...targetPalet.bg };
+          animBalon.warnaTeks = { ...targetPalet.teks };
+        } else {
+          if (animBalon.popT < 1) {
+            animBalon.popT = Math.min(1, animBalon.popT + dt / animBalon.popDurasi);
+          }
+          if (animBalon.warnaT < 1) {
+            animBalon.warnaT = Math.min(1, animBalon.warnaT + dt / 0.2);
+            const kw = 1 - Math.pow(1 - animBalon.warnaT, 2);
+            animBalon.warnaBg.r =
+              animBalon.warnaBgMulai.r + (animBalon.warnaBgTarget.r - animBalon.warnaBgMulai.r) * kw;
+            animBalon.warnaBg.g =
+              animBalon.warnaBgMulai.g + (animBalon.warnaBgTarget.g - animBalon.warnaBgMulai.g) * kw;
+            animBalon.warnaBg.b =
+              animBalon.warnaBgMulai.b + (animBalon.warnaBgTarget.b - animBalon.warnaBgMulai.b) * kw;
+            animBalon.warnaTeks.r =
+              animBalon.warnaTeksMulai.r +
+              (animBalon.warnaTeksTarget.r - animBalon.warnaTeksMulai.r) * kw;
+            animBalon.warnaTeks.g =
+              animBalon.warnaTeksMulai.g +
+              (animBalon.warnaTeksTarget.g - animBalon.warnaTeksMulai.g) * kw;
+            animBalon.warnaTeks.b =
+              animBalon.warnaTeksMulai.b +
+              (animBalon.warnaTeksTarget.b - animBalon.warnaTeksMulai.b) * kw;
+          }
+        }
+
+        let scale = 1;
+        let opacity = 1;
+        let dorongan = 0;
+        if (animBalon.popT < 1) {
+          const tp = animBalon.popT;
+          const easeOut = 1 - Math.pow(1 - tp, 3);
+          const overshoot = Math.sin(Math.PI * Math.pow(tp, 0.7)) * (1 - tp) * 0.12;
+          scale = animBalon.scaleAwal + (1 - animBalon.scaleAwal) * easeOut + overshoot;
+          dorongan = 4 * (1 - easeOut);
+          if (animBalon.fadeMasuk) {
+            opacity = Math.min(1, tp / 0.65);
+          }
+        }
+
+        const warnaLatar = `rgb(${Math.round(animBalon.warnaBg.r)}, ${Math.round(animBalon.warnaBg.g)}, ${Math.round(animBalon.warnaBg.b)})`;
+        const warnaTeks = `rgb(${Math.round(animBalon.warnaTeks.r)}, ${Math.round(animBalon.warnaTeks.g)}, ${Math.round(animBalon.warnaTeks.b)})`;
+
+        this.#gambarBadgeSinyal(ctx, jangkar, teks, {
+          warnaLatar,
+          warnaTeks,
+          lebarMin,
+          animBalon,
+          dt,
+          kurangiGerak,
+          scale,
+          opacity,
+          dorongan,
+        });
+      }
     }
   }
 
@@ -950,7 +1096,7 @@ export class RendererKanvas {
     ctx.fill();
   }
 
-  #gambarBalonFlat(ctx, x, y, w, h, teks, warna, arah = 'BAWAH') {
+  #gambarBalonFlat(ctx, x, y, w, h, teks, warna, arah = 'BAWAH', warnaTeks = '#ffffff') {
     const radius = 6;
     const alasEkor = 10;
     const tinggiEkor = 5;
@@ -970,7 +1116,7 @@ export class RendererKanvas {
     this.#buatPathBalon(ctx, x, y, w, h, r, a, t, arah);
     ctx.fill();
 
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = warnaTeks;
     ctx.fillText(teks, cx, cy + 0.5);
     ctx.restore();
   }
@@ -1050,7 +1196,15 @@ export class RendererKanvas {
 
   #gambarBadgeSinyal(ctx, jangkar, teks, opsi = {}) {
     const warnaLatar = opsi.warnaLatar ?? '#16a34a';
+    const warnaTeks = opsi.warnaTeks ?? '#ffffff';
     const lebarMin = opsi.lebarMin ?? 58;
+    const animBalon = opsi.animBalon ?? null;
+    const dt = opsi.dt ?? 0;
+    const kurangiGerak = opsi.kurangiGerak === true;
+    const scale = opsi.scale ?? 1;
+    const opacity = opsi.opacity ?? 1;
+    const dorongan = opsi.dorongan ?? 0;
+
     const tinggiBadge = 25;
     const jarakDariBatang = 9;
     const panjangEkor = 5;
@@ -1059,29 +1213,56 @@ export class RendererKanvas {
     ctx.save();
     ctx.font = '700 12px "JetBrains Mono", "Poppins", monospace';
     const lebarTeks = ctx.measureText(teks).width;
-    const lebarBadge = Math.max(lebarMin, Math.ceil(lebarTeks + paddingX * 2));
+    const targetLebar = Math.max(lebarMin, Math.ceil(lebarTeks + paddingX * 2));
+
+    let lebarBadge = targetLebar;
+    if (animBalon) {
+      if (animBalon.lebar === null || kurangiGerak) {
+        animBalon.lebar = targetLebar;
+      } else {
+        const faktor = 1 - Math.exp(-18 * dt);
+        animBalon.lebar += (targetLebar - animBalon.lebar) * faktor;
+        if (Math.abs(targetLebar - animBalon.lebar) < 0.2) {
+          animBalon.lebar = targetLebar;
+        }
+      }
+      lebarBadge = animBalon.lebar;
+    }
 
     let boxX = 0;
     let boxY = 0;
     let arah = 'BAWAH';
+    let tipX = 0;
+    let tipY = 0;
+    let nx = 0;
+    let ny = 0;
 
     switch (jangkar.arahEkor) {
       case 'KIRI':
         arah = 'KIRI';
         boxX = jangkar.x + jarakDariBatang + panjangEkor;
         boxY = jangkar.y - tinggiBadge / 2;
+        tipX = boxX - panjangEkor;
+        tipY = boxY + tinggiBadge / 2;
+        nx = 1;
         break;
 
       case 'KANAN':
         arah = 'KANAN';
         boxX = jangkar.x - jarakDariBatang - panjangEkor - lebarBadge;
         boxY = jangkar.y - tinggiBadge / 2;
+        tipX = boxX + lebarBadge + panjangEkor;
+        tipY = boxY + tinggiBadge / 2;
+        nx = -1;
         break;
 
       case 'ATAS':
         arah = 'ATAS';
         boxX = jangkar.x - lebarBadge / 2;
         boxY = jangkar.y + jarakDariBatang + panjangEkor;
+        tipX = boxX + lebarBadge / 2;
+        tipY = boxY - panjangEkor;
+        ny = 1;
         break;
 
       case 'BAWAH':
@@ -1089,10 +1270,22 @@ export class RendererKanvas {
         arah = 'BAWAH';
         boxX = jangkar.x - lebarBadge / 2;
         boxY = jangkar.y - jarakDariBatang - panjangEkor - tinggiBadge;
+        tipX = boxX + lebarBadge / 2;
+        tipY = boxY + tinggiBadge + panjangEkor;
+        ny = -1;
         break;
     }
 
-    this.#gambarBalonFlat(ctx, boxX, boxY, lebarBadge, tinggiBadge, teks, warnaLatar, arah);
+    if (opacity < 1) {
+      ctx.globalAlpha *= opacity;
+    }
+    if (scale !== 1 || dorongan !== 0) {
+      ctx.translate(tipX + nx * dorongan, tipY + ny * dorongan);
+      ctx.scale(scale, scale);
+      ctx.translate(-tipX, -tipY);
+    }
+
+    this.#gambarBalonFlat(ctx, boxX, boxY, lebarBadge, tinggiBadge, teks, warnaLatar, arah, warnaTeks);
 
     ctx.restore();
   }

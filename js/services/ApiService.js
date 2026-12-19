@@ -28,6 +28,21 @@ export class ApiService {
     return { komparasi: null, riwayat: json.data };
   }
 
+  async muatDetailSesi(idSesi) {
+    const res = await fetch(`${this.#baseUrl}?id=${encodeURIComponent(idSesi)}`, {
+      method: 'GET',
+      headers: { 'Content-Type': 'application/json; charset=utf-8' },
+    });
+
+    const json = await res.json().catch(() => ({}));
+    const detail = json.detail ? ` (${json.detail})` : '';
+    if (!res.ok || !json.sukses || !json.data) {
+      throw new Error(`${json.pesan || 'Gagal memuat detail sesi.'}${detail}`);
+    }
+
+    return json.data;
+  }
+
   async simpanSesi(payloadSesi) {
     const res = await fetch(`${this.#baseUrl}`, {
       method: 'POST',
