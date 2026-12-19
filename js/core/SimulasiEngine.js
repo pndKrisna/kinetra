@@ -26,6 +26,7 @@ import {
   STATUS_LAMPU,
 } from '../controllers/PengendaliLampu.js';
 import { JalurSimulasi } from './JalurSimulasi.js';
+import { FASE_LINTASAN } from '../entities/Kendaraan.js';
 
 const MODE_KONTROL_VALID = Object.freeze({
   STATIS: 'STATIS',
@@ -101,10 +102,30 @@ export class SimulasiEngine {
   #akumulasiAntreanWaktu;
   #durasiHijauStatis;
 
+  #statusLampuSebelum = {};
+  #waktuMerahMulai = {};
+  #totalDurasiMerahSelesai = {};
+  #jumlahFaseMerahSelesai = {};
+  #lolosPerJalur = {};
+  #tungguMaksPerJalur = {};
+  #tungguTerlama = 0;
+  #totalSiklus = 0;
+  #hijauTerbuang = 0;
+  #smpSampelTimer = 0;
+  #riwayatSmp60 = [];
+  #totalLolos = 0;
+  #totalSmpLolos = 0;
+  #puncakAntreanKend = 0;
+  #puncakAntreanSmp = 0;
+  #komposisiLolos = { MOTOR: 0, MOBIL: 0, TRUK: 0, AMBULANS: 0 };
+
   #cooldownAmbulans;
   #pelacakAmbulans;
   #logDarurat;
-
+  #holdAktifSebelum = false;
+  #totalHoldCount = 0;
+  #totalHoldDetik = 0;
+  #jalurAktifSebelum = null;
   #intervalUpdateUI;
   #akumulatorUI;
   #onUpdateUI;
@@ -168,6 +189,29 @@ export class SimulasiEngine {
     this.#cooldownAmbulans = 0;
     this.#pelacakAmbulans = new Map();
     this.#logDarurat = [];
+
+    this.#holdAktifSebelum = false;
+    this.#totalHoldCount = 0;
+    this.#totalHoldDetik = 0;
+    this.#jalurAktifSebelum = null;
+    for (const nama of URUTAN_ROTASI) {
+      this.#statusLampuSebelum[nama] = null;
+      this.#waktuMerahMulai[nama] = null;
+      this.#totalDurasiMerahSelesai[nama] = 0;
+      this.#jumlahFaseMerahSelesai[nama] = 0;
+      this.#lolosPerJalur[nama] = 0;
+      this.#tungguMaksPerJalur[nama] = 0;
+    }
+    this.#tungguTerlama = 0;
+    this.#totalSiklus = 0;
+    this.#hijauTerbuang = 0;
+    this.#smpSampelTimer = 0;
+    this.#riwayatSmp60 = [];
+    this.#totalLolos = 0;
+    this.#totalSmpLolos = 0;
+    this.#puncakAntreanKend = 0;
+    this.#puncakAntreanSmp = 0;
+    this.#komposisiLolos = { MOTOR: 0, MOBIL: 0, TRUK: 0, AMBULANS: 0 };
 
     this.#intervalUpdateUI = Number.isFinite(konfigurasi.intervalUpdateUI)
       ? Math.max(0, konfigurasi.intervalUpdateUI)
@@ -371,6 +415,29 @@ export class SimulasiEngine {
     this.#cooldownAmbulans = 0;
     this.#pelacakAmbulans.clear();
     this.#logDarurat = [];
+
+    this.#holdAktifSebelum = false;
+    this.#totalHoldCount = 0;
+    this.#totalHoldDetik = 0;
+    this.#jalurAktifSebelum = null;
+    for (const nama of URUTAN_ROTASI) {
+      this.#statusLampuSebelum[nama] = null;
+      this.#waktuMerahMulai[nama] = null;
+      this.#totalDurasiMerahSelesai[nama] = 0;
+      this.#jumlahFaseMerahSelesai[nama] = 0;
+      this.#lolosPerJalur[nama] = 0;
+      this.#tungguMaksPerJalur[nama] = 0;
+    }
+    this.#tungguTerlama = 0;
+    this.#totalSiklus = 0;
+    this.#hijauTerbuang = 0;
+    this.#smpSampelTimer = 0;
+    this.#riwayatSmp60 = [];
+    this.#totalLolos = 0;
+    this.#totalSmpLolos = 0;
+    this.#puncakAntreanKend = 0;
+    this.#puncakAntreanSmp = 0;
+    this.#komposisiLolos = { MOTOR: 0, MOBIL: 0, TRUK: 0, AMBULANS: 0 };
     this.#akumulatorUI = 0;
     this.#lastTimestamp = null;
 
@@ -690,16 +757,144 @@ export class SimulasiEngine {
       keluarTick += hasil.kendaraanKeluar.length;
       waktuTungguTick += hasil.totalWaktuTungguBaru;
       totalAntreanSaatIni += hasil.panjangAntrean;
+
+      // Lolos baru dari lengan ini
+      const lolosBaru = hasil.kendaraanKeluar.length;
+      if (lolosBaru > 0) {
+        this.#lolosPerJalur[nama] += lolosBaru;
+        this.#totalLolos += lolosBaru;
+        for (const k of hasil.kendaraanKeluar) {
+          const jenis = String(k.jenis || 'MOBIL').toUpperCase();
+          if (Object.prototype.hasOwnProperty.call(this.#komposisiLolos, jenis)) {
+            this.#komposisiLolos[jenis] += 1;
+            this.#totalSmpLolos += Number(k.bobotSmp) || 1;
+          }
+          if (Number.isFinite(k.waktuTunggu)) {
+            if (k.waktuTunggu > this.#tungguMaksPerJalur[nama]) {
+              this.#tungguMaksPerJalur[nama] = k.waktuTunggu;
+            }
+            if (k.waktuTunggu > this.#tungguTerlama) {
+              this.#tungguTerlama = k.waktuTunggu;
+            }
+          }
+        }
+      }
+
+      // Tunggu maks dari kendaraan yang sedang mengantre (live)
+      for (const k of jalur.getDaftarKendaraan()) {
+        if (k.faseLintasan === FASE_LINTASAN.MENDEKAT && Number.isFinite(k.waktuTunggu)) {
+          if (k.waktuTunggu > this.#tungguMaksPerJalur[nama]) {
+            this.#tungguMaksPerJalur[nama] = k.waktuTunggu;
+          }
+          if (k.waktuTunggu > this.#tungguTerlama) {
+            this.#tungguTerlama = k.waktuTunggu;
+          }
+        }
+      }
     }
 
-    // 5. Akumulasi metrik performa sesi
-    this.#totalKendaraanSelesai += throughputTick;
-    this.#totalKendaraanKeluar += keluarTick;
     this.#akumulasiWaktuTunggu += waktuTungguTick;
     this.#akumulasiAntreanWaktu += totalAntreanSaatIni * delta;
 
+    const faseSaatIni = this.#pengendaliAktif.statusFase;
+    const jalurAktif = this.#pengendaliAktif.jalurAktif;
+    const sedangHold = this.#pengendaliAktif.sedangHold;
+    for (let i = 0; i < URUTAN_ROTASI.length; i += 1) {
+      const nama = URUTAN_ROTASI[i];
+      const jalur = this.#daftarJalur.get(nama);
+      const statusLampu = this.#pengendaliAktif.getStatusLampu(nama);
+      const statusSebelum = this.#statusLampuSebelum[nama];
+
+      // Masuk ke fase MERAH -> mulai timer durasi merah
+      if (statusSebelum !== 'MERAH' && statusLampu === 'MERAH') {
+        this.#waktuMerahMulai[nama] = this.#waktuSimulasi;
+      }
+
+      // Keluar dari fase MERAH -> simpan durasi fase merah yang selesai
+      if (statusSebelum === 'MERAH' && statusLampu !== 'MERAH') {
+        const mulai = this.#waktuMerahMulai[nama];
+        if (mulai !== null) {
+          const durasiMerah = Math.max(0, this.#waktuSimulasi - mulai);
+          this.#totalDurasiMerahSelesai[nama] += durasiMerah;
+          this.#jumlahFaseMerahSelesai[nama] += 1;
+        }
+        this.#waktuMerahMulai[nama] = null;
+      }
+
+      this.#statusLampuSebelum[nama] = statusLampu;
+
+      // Efisiensi hijau: lengan hijau tapi tidak ada kendaraan menunggu/melintas ke garis stop
+      if (statusLampu === 'HIJAU') {
+        const totalSmp = jalur.hitungTotalSmpSensor();
+        const panjangAntrean = jalur.hitungPanjangAntrean();
+        if (totalSmp <= 0 && panjangAntrean <= 0) {
+          this.#hijauTerbuang += delta;
+        }
+      }
+    }
+
+    // Efisiensi hijau dihitung hanya saat simulasi berjalan
+    if (!this.#sedangBerjalan) {
+      this.#hijauTerbuang = 0;
+    }
+
+    // Siklus: naik setiap kali jalur aktif HIJAU berganti (1 pergantian lengan).
+    // Tidak di-reset dalam satu sesi, hanya saat tombol Reset ditekan.
+    let aktifBaru = null;
+    for (let i = 0; i < URUTAN_ROTASI.length; i += 1) {
+      const nama = URUTAN_ROTASI[i];
+      if (this.#pengendaliAktif.getStatusLampu(nama) === 'HIJAU' &&
+        this.#pengendaliAktif.statusFase !== STATUS_LAMPU.ALL_RED) {
+        aktifBaru = nama;
+      }
+    }
+
+    if (
+      aktifBaru !== null &&
+      this.#jalurAktifSebelum !== null &&
+      aktifBaru !== this.#jalurAktifSebelum
+    ) {
+      this.#totalSiklus += 1;
+    }
+    this.#jalurAktifSebelum = aktifBaru;
+
     // 6. Sinkronisasi pelacak ambulans & pencatatan waktu respons darurat
     this.#perbaruiPelacakAmbulans();
+
+    // Hold: akumulasi detik saat ambulans menahan hijau melewati batas normal
+    if (sedangHold && !this.#holdAktifSebelum) {
+      this.#totalHoldCount += 1;
+    }
+    if (sedangHold && this.#sedangBerjalan) {
+      this.#totalHoldDetik += delta;
+    }
+    this.#holdAktifSebelum = sedangHold;
+
+    // Puncak antrean
+    if (totalAntreanSaatIni > this.#puncakAntreanKend) {
+      this.#puncakAntreanKend = totalAntreanSaatIni;
+    }
+    let totalSmpAktif = 0;
+    for (let i = 0; i < URUTAN_ROTASI.length; i += 1) {
+      const jalur = this.#daftarJalur.get(URUTAN_ROTASI[i]);
+      totalSmpAktif += jalur.hitungTotalSmpSensor();
+    }
+    if (totalSmpAktif > this.#puncakAntreanSmp) {
+      this.#puncakAntreanSmp = totalSmpAktif;
+    }
+
+    // Sampel sparkline: 1 sampel per 1 detik simulasi
+    this.#smpSampelTimer += this.#sedangBerjalan ? delta : 0;
+    if (this.#smpSampelTimer >= 1 && this.#sedangBerjalan) {
+      const sampel = Math.floor(this.#smpSampelTimer);
+      this.#smpSampelTimer -= sampel;
+      for (let s = 0; s < sampel; s += 1) {
+        this.#riwayatSmp60.push(totalSmpAktif);
+        if (this.#riwayatSmp60.length > 60) {
+          this.#riwayatSmp60.shift();
+        }
+      }
+    }
 
     return this.ambilMetrikLangsung();
   }
@@ -941,6 +1136,25 @@ export class SimulasiEngine {
 
     const ringkasanDarurat = this.#hitungRingkasanDarurat(false);
     const infoPengendali = this.#pengendaliAktif.infoDebug();
+    const debug = infoPengendali || {};
+
+    const merahBerjalan = {};
+    const merahRata = {};
+    for (let i = 0; i < URUTAN_ROTASI.length; i += 1) {
+      const nama = URUTAN_ROTASI[i];
+      let detikBerjalan = 0;
+      if (this.#statusLampuSebelum[nama] === 'MERAH') {
+        const mulai = this.#waktuMerahMulai[nama];
+        if (mulai !== null && this.#sedangBerjalan) {
+          detikBerjalan = Math.max(0, this.#waktuSimulasi - mulai);
+        }
+      }
+      merahBerjalan[nama] = bulatkan(detikBerjalan, 2);
+      merahRata[nama] =
+        this.#jumlahFaseMerahSelesai[nama] > 0
+          ? bulatkan(this.#totalDurasiMerahSelesai[nama] / this.#jumlahFaseMerahSelesai[nama], 2)
+          : null;
+    }
 
     return {
       // Status operasional & konfigurasi aktif
@@ -968,6 +1182,32 @@ export class SimulasiEngine {
       throughput_per_menit: throughputPerMenit,
       jumlah_darurat: ringkasanDarurat.jumlah_darurat,
       rata_respon_darurat: ringkasanDarurat.rata_respon_darurat,
+
+      // Metrik baru: lampu merah per lengan
+      merah_berjalan_per_jalur: merahBerjalan,
+      merah_rata_per_jalur: merahRata,
+      lolos_per_jalur: this.#lolosPerJalur,
+      tunggu_maks_per_jalur: this.#tungguMaksPerJalur,
+      tunggu_terlama: this.#tungguTerlama,
+
+      // Metrik baru: global & efisiensi lampu
+      smp_per_menit: this.#waktuSimulasi > 0
+        ? bulatkan((this.#totalSmpLolos / this.#waktuSimulasi) * 60, 2)
+        : 0,
+      puncak_antrean_kend: this.#puncakAntreanKend,
+      puncak_antrean_smp: this.#puncakAntreanSmp,
+      total_siklus: this.#totalSiklus,
+      hijau_terbuang: bulatkan(this.#hijauTerbuang, 2),
+      early_cut_off_count: this.#pengendaliAktif.infoDebug?.jumlahEarlyCutOff ?? 0,
+      starvation_guard_count: this.#pengendaliAktif.infoDebug?.starvationGuardCount ?? 0,
+
+      // Metrik baru: armada & darurat
+      komposisi_lolos: { ...this.#komposisiLolos },
+      total_lolos: this.#totalLolos,
+      total_smp_lolos: bulatkan(this.#totalSmpLolos, 2),
+      total_hold_count: this.#totalHoldCount,
+      total_hold_detik: bulatkan(this.#totalHoldDetik, 2),
+      riwayat_smp_60: [...this.#riwayatSmp60],
 
       // Metrik seketika (live HUD)
       panjang_antrean_saat_ini: panjangAntreanSaatIni,

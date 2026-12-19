@@ -1142,6 +1142,7 @@ export class PengendaliResponsif extends PengendaliLampu {
   #smpPerLengan;
   #jalurStarvationTerpicu;
   #earlyCutOffTerpicu;
+  #starvationGuardTerpicu;
 
   /**
    * @param {Object} [konfig={}]
@@ -1159,6 +1160,7 @@ export class PengendaliResponsif extends PengendaliLampu {
     this.#smpPerLengan = PengendaliResponsif.#buatPetaNol();
     this.#jalurStarvationTerpicu = null;
     this.#earlyCutOffTerpicu = 0;
+    this.#starvationGuardTerpicu = 0;
   }
 
   static #buatPetaNol() {
@@ -1328,6 +1330,7 @@ export class PengendaliResponsif extends PengendaliLampu {
 
     if (kandidatStarving) {
       this.#jalurStarvationTerpicu = kandidatStarving;
+      this.#starvationGuardTerpicu += 1;
       return {
         jalur: kandidatStarving,
         alasan: 'STARVATION_GUARD',
@@ -1395,6 +1398,7 @@ export class PengendaliResponsif extends PengendaliLampu {
       batasStarvation: TIMER_LAMPU.RESPONSIF_STARVATION_MAKS,
       jalurStarvationTerpicu: this.#jalurStarvationTerpicu,
       jumlahEarlyCutOff: this.#earlyCutOffTerpicu,
+      starvationGuardCount: this.#starvationGuardTerpicu,
     };
   }
 
@@ -1406,6 +1410,7 @@ export class PengendaliResponsif extends PengendaliLampu {
     this.#smpPerLengan = PengendaliResponsif.#buatPetaNol();
     this.#jalurStarvationTerpicu = null;
     this.#earlyCutOffTerpicu = 0;
+    this.#starvationGuardTerpicu = 0;
     super.reset(dataJalur);
   }
 }

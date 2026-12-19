@@ -68,6 +68,14 @@
   --ts-edge-x: 20px;
   --ts-edge-top: 20px;
   --ts-edge-bottom: 16px;
+
+  /* Token dimensi & skala spacing kartu telemetri */
+  --ts-card-w: 695px;
+  --ts-card-h: 288px;
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 16px;
+  --sp-4: 24px;
 }
 
 *,
@@ -347,8 +355,8 @@ body.evaluasi-aktif #viewport-simulasi {
 }
 
 #sidebar-kendali .grup-kontrol:has(.input-slider) {
-  margin-bottom: -3px;
-  gap: 2px;
+  margin-bottom: 0;
+  gap: 6px;
 }
 
 #sidebar-kendali .input-slider {
@@ -394,26 +402,50 @@ body.evaluasi-aktif #viewport-simulasi {
 
 /* Durasi Hijau Statis - wadah pengaturan (tersembunyi saat mode Responsif) */
 #sidebar-kendali .grup-durasi-hijau-statis {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding-top: 0;
-  padding-bottom: 0;
+  display: grid;
+  grid-template-rows: 1fr;
+  gap: 0;
+  padding-top: 8px;
+  padding-bottom: 8px;
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
   overflow: hidden;
-  transition: max-height 0.25s ease, opacity 0.25s ease;
-  max-height: 200px;
+  transition:
+    grid-template-rows 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    margin-top 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    margin-bottom 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 280ms ease;
   opacity: 1;
 }
 
 #sidebar-kendali .grup-durasi-hijau-statis[data-visible="false"] {
-  max-height: 0;
-  opacity: 0;
+  grid-template-rows: 0fr;
+  margin-top: -10px;
+  margin-bottom: -10px;
   padding-top: 0;
   padding-bottom: 0;
-  gap: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+#sidebar-kendali .durasi-statis-inner {
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition:
+    transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 280ms ease;
+  transform: translateY(0);
+  opacity: 1;
+}
+
+#sidebar-kendali .grup-durasi-hijau-statis[data-visible="false"] .durasi-statis-inner {
+  transform: translateY(-8px);
+  opacity: 0;
+  pointer-events: none;
 }
 
 #sidebar-kendali .baris-durasi-hijau {
@@ -644,92 +676,6 @@ body.evaluasi-aktif #viewport-simulasi {
   height: 17px;
 }
 
-/* Panel Mode Lanjutan — animasi morph buka/tutup dari tombol Mode Lanjutan */
-#panel-lanjutan,
-.panel-lanjutan {
-  position: absolute;
-  top: var(--ts-edge-top);
-  right: calc(var(--ts-edge-x) + 316px + 6px);
-  width: 300px;
-  max-height: calc(100vh - 235px);
-  display: flex;
-  flex-direction: column;
-  overflow-y: auto;
-  overflow-x: hidden;
-  scrollbar-width: thin;
-  scrollbar-color: var(--ts-border-strong) transparent;
-
-  background-color: var(--ts-surface-panel);
-  border: 1px solid var(--ts-border-panel);
-  border-radius: var(--ts-radius-panel);
-  box-shadow: var(--ts-shadow-md);
-  z-index: 35;
-  clip-path: inset(0 0 0 0 round 20px);
-  opacity: 0;
-  transform: translateY(-6px);
-  visibility: hidden;
-  pointer-events: none;
-  will-change: clip-path, opacity, transform;
-  transition:
-    clip-path 380ms var(--ts-ease),
-    opacity 380ms var(--ts-ease),
-    transform 380ms var(--ts-ease),
-    visibility 0s linear 380ms;
-}
-
-#panel-lanjutan.terbuka,
-#panel-lanjutan.is-open,
-.panel-lanjutan.terbuka,
-.panel-lanjutan.is-open {
-  opacity: 1;
-  transform: translateY(0);
-  visibility: visible;
-  pointer-events: auto;
-  transition:
-    clip-path 380ms var(--ts-ease),
-    opacity 380ms var(--ts-ease),
-    transform 380ms var(--ts-ease),
-    visibility 0s linear 0s;
-}
-
-#panel-lanjutan[hidden],
-.panel-lanjutan[hidden] { display: none !important; }
-
-/* Staggered konten dalam panel — sama ritme dengan sidebar */
-#panel-lanjutan > *,
-.panel-lanjutan > * {
-  opacity: 0;
-  transform: translateX(10px);
-  animation: none;
-}
-
-#panel-lanjutan.terbuka > *,
-.panel-lanjutan.is-open > * {
-  opacity: 1;
-  transform: translateX(0);
-  animation: masukStaggerSidebar 320ms var(--ts-ease) both;
-}
-
-#panel-lanjutan.terbuka > *:nth-child(1),
-.panel-lanjutan.is-open > *:nth-child(1) { animation-delay: 35ms; }
-
-#panel-lanjutan.terbuka > *:nth-child(2),
-.panel-lanjutan.is-open > *:nth-child(2) { animation-delay: 70ms; }
-
-#panel-lanjutan.terbuka > *:nth-child(3),
-.panel-lanjutan.is-open > *:nth-child(3) { animation-delay: 105ms; }
-
-#panel-lanjutan.terbuka > *:nth-child(4),
-.panel-lanjutan.is-open > *:nth-child(4) { animation-delay: 140ms; }
-
-/* Reset state saat tertutup agar stagger segar saat dibuka kembali */
-#panel-lanjutan:not(.terbuka):not(.is-open) > *,
-.panel-lanjutan:not(.terbuka):not(.is-open) > * {
-  animation: none;
-  opacity: 0;
-  transform: translateX(10px);
-}
-
 /* Baris slider untuk komponensi & arah (panel lanjutan) */
 .baris-slider {
   display: flex;
@@ -754,7 +700,7 @@ body.evaluasi-aktif #viewport-simulasi {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 15px 10px;
+  padding: 12px 18px 8px 18px;
   background-color: var(--ts-surface-panel);
   border-bottom: 1px solid var(--ts-border);
   flex-shrink: 0;
@@ -812,8 +758,8 @@ body.evaluasi-aktif #viewport-simulasi {
 .sidebar-isi {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 12px 14px;
+  gap: 8px;
+  padding: 0;
   flex: 1 1 auto;
   min-height: 0;
   overflow: visible;
@@ -828,6 +774,252 @@ body.evaluasi-aktif #viewport-simulasi {
 .sidebar-isi::-webkit-scrollbar-thumb {
   background-color: var(--ts-border-strong);
   border-radius: var(--ts-radius-pill);
+}
+
+/* ==========================================================================
+   3a. Tab Bar & Panel Tab (Kontrol | Arus)
+   ========================================================================== */
+
+.tab-bar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 100%;
+  gap: 0;
+  border-bottom: 1px solid var(--ts-border);
+  margin: 0;
+  padding: 0;
+  background-color: var(--ts-surface-panel);
+  position: relative;
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+
+.tab-indikator {
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  width: 50%;
+  height: 2px;
+  margin: 0;
+  padding: 1px;
+  background-color: var(--ts-brand);
+  border-radius: 2px 2px 0 0;
+  pointer-events: none;
+  z-index: 2;
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tab-bar:has(.tab-btn[data-tab="kontrol"].is-aktif) .tab-indikator {
+  transform: translateX(0%);
+}
+
+.tab-bar:has(.tab-btn[data-tab="arus"].is-aktif) .tab-indikator {
+  transform: translateX(100%);
+}
+
+.tab-btn {
+  position: relative;
+  width: 100%;
+  margin: 0;
+  min-height: 34px;
+  padding: 8px 0;
+  border: none;
+  border-bottom: none;
+  box-sizing: border-box;
+  background: transparent;
+  color: var(--ts-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+  user-select: none;
+  transition: color 260ms ease;
+  z-index: 3;
+}
+
+.tab-btn:hover:not(.is-aktif) {
+  color: var(--ts-text-primary);
+}
+
+.tab-btn.is-aktif {
+  color: var(--ts-brand);
+}
+
+.tab-panels {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.tab-panel {
+  display: none;
+  flex-direction: column;
+  gap: 0px;
+  padding: 0;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ts-border-strong) transparent;
+  animation: none;
+}
+
+.tab-panel.is-aktif {
+  display: flex;
+  height: auto;
+  transition: height 340ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tab-panel::-webkit-scrollbar {
+  width: 5px;
+}
+
+.tab-panel::-webkit-scrollbar-thumb {
+  background-color: var(--ts-border-strong);
+  border-radius: var(--ts-radius-pill);
+}
+
+/* Baris tautan mikro datar saat Skenario = Kustom (tanpa kotak/card/border) */
+.baris-tautan-mikro {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 12px;
+}
+
+.baris-tautan-mikro .teks-status {
+  color: var(--ts-text-muted);
+  font-weight: 500;
+}
+
+.baris-tautan-mikro .tautan-geser-arus {
+  color: var(--ts-brand);
+  text-decoration: none;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.baris-tautan-mikro .tautan-geser-arus:hover {
+  text-decoration: underline;
+}
+
+/* Baris Pilih Lengan + tautan Reset preset (satu baris kiri-kanan) */
+#sidebar-kendali .baris-pilih-lengan {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  gap: 8px;
+  min-height: 20px;
+  margin: 12px 0px 0px 8px;
+  padding: 0;
+}
+
+#sidebar-kendali .baris-pilih-lengan .label-kontrol {
+  flex: 0 0 auto;
+  width: auto;
+  margin: 0;
+  padding: 0;
+  text-align: left;
+  white-space: nowrap;
+}
+
+#sidebar-kendali .tautan-reset-preset {
+  color: var(--ts-brand);
+  text-decoration: none;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  background: transparent;
+  border: none;
+  padding: 0;
+  margin: 0;
+  flex: 0 0 auto;
+  width: auto;
+  text-align: right;
+  cursor: pointer;
+}
+
+#sidebar-kendali .tautan-reset-preset:hover {
+  text-decoration: underline;
+}
+
+#sidebar-kendali .tautan-reset-preset[hidden] {
+  display: inline-flex !important;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   3b. Animasi Sidebar: Indikator Slide Tab Bar & Stagger Masuk Tab
+   ========================================================================== */
+
+@keyframes masukTabTransform {
+  from { transform: translateX(14px) scale(0.988); }
+  to   { transform: translateX(0) scale(1); }
+}
+
+@keyframes masukTabOpacity {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+/* Sidebar buka/keluar */
+.sidebar-keluar {
+  opacity: 0;
+  transform: scale(0.96) translate(10px, -6px);
+  transition:
+    opacity 240ms cubic-bezier(0.4, 0, 0.2, 1),
+    transform 240ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+#sidebar-kendali.is-open {
+  opacity: 1;
+  transform: scale(1) translate(0, 0);
+  transition:
+    opacity 320ms cubic-bezier(0.34, 1.15, 0.64, 1),
+    transform 320ms cubic-bezier(0.34, 1.15, 0.64, 1);
+}
+
+.animasi-masuk-tab {
+  animation-fill-mode: both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab-indikator {
+    transition: none !important;
+  }
+  .tab-indikator,
+  .animasi-masuk-tab {
+    animation: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
+  .sidebar-keluar,
+  #sidebar-kendali.is-open {
+    transition: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  #sidebar-kendali.is-tertutup,
+  #sidebar-kendali.is-collapsed,
+  #sidebar-kendali[aria-hidden="true"] {
+    opacity: 0 !important;
+    transform: none !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+}
+
+/* Slider Laju Spawn dinamis (1 slider per lengan yang dipilih) */
+#input-spawn-laju {
+  margin: 0;
+  height: 6px;
 }
 
 /* Grup Kontrol Individu */
@@ -1138,7 +1330,7 @@ body.evaluasi-aktif #viewport-simulasi {
   display: flex;
   flex-direction: column;
   gap: 7px;
-  padding-top: 2px;
+  padding: 10px 18px 12px 18px;
 }
 
 .baris-aksi-utama {
@@ -1225,52 +1417,19 @@ body.evaluasi-aktif #viewport-simulasi {
 }
 
 /* ==========================================================================
-   4. Kartu Ringkasan Statistik / Telemetri (Pojok Kanan Bawah)
+   4. Kartu Ringkasan Statistik / Telemetri (Pojok Kiri Atas, 3 Tab)
    ========================================================================== */
 
-#kartu-statistik,
-.kartu-statistik {
-  position: absolute;
-  top: var(--ts-edge-top);
-  left: var(--ts-edge-x);
-  z-index: 25;
-
-  width: min(480px, calc(100vw - 260px));
-  height: fit-content;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 11px 14px 12px;
-
-  background-color: var(--ts-surface-panel);
-  border: 1px solid var(--ts-border-panel);
-  border-radius: var(--ts-radius-panel);
-  box-shadow: var(--ts-shadow-md);
-}
-
-.statistik-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.statistik-judul {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ts-text-primary);
-  line-height: 1.25;
-}
-
+/* Gaya global aksen & badge (jika dipakai di luar kartu telemetri) */
 .badge-mode {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 2.5px 9px;
-  border-radius: var(--ts-radius-pill);
+  gap: var(--sp-1);
+  padding: var(--sp-1) var(--sp-2);
+  border-radius: var(--sp-4);
   font-size: 11px;
   font-weight: 600;
-  line-height: 1.3;
+  line-height: 1.2;
   background-color: var(--ts-surface-muted);
   color: var(--ts-text-secondary);
 }
@@ -1285,65 +1444,245 @@ body.evaluasi-aktif #viewport-simulasi {
   color: var(--ts-text-secondary);
 }
 
-/* Tata letak 2 kolom horizontal seimbang: grid metrik 2x2 kiri, antrean & tabel kanan */
-.statistik-tubuh {
-  display: grid;
-  grid-template-columns: 1fr 1.15fr;
-  gap: 12px;
-  align-items: stretch;
+.hero-card.cobalt,
+.kartu-metrik-komparasi.hero-card.cobalt {
+  background: linear-gradient(135deg, var(--ts-brand) 0%, var(--ts-brand-2) 100%);
+  color: #FFFFFF;
+  border: none;
+  box-shadow: none;
 }
 
-.statistik-kolom-kiri {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
+/* Wadah utama kartu telemetri */
+#kartu-statistik,
+.kartu-statistik {
+  position: absolute;
+  top: var(--ts-edge-top);
+  left: var(--ts-edge-x);
+  z-index: 25;
 
-.statistik-kolom-kanan {
+  width: min(var(--ts-card-w), calc(100vw - 28px));
+  max-width: none;
+  height: var(--ts-card-h);
+  padding: var(--sp-4);
+  margin: 0;
+  box-sizing: border-box;
+
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  min-width: 0;
-  padding: 8px 10px 7px;
-  border-radius: var(--ts-radius-card);
-  background-color: var(--ts-surface-card);
+  gap: var(--sp-2);
+  overflow: hidden;
+
+  background-color: var(--ts-surface-panel);
   border: 1px solid var(--ts-border-panel);
-  box-shadow: var(--ts-shadow-sm);
+  border-radius: var(--sp-3);
+  box-shadow: var(--ts-shadow-md);
 }
 
-/* Grid Metrik Utama 2x2 */
-.grid-metrik {
+/* Header kartu */
+#kartu-statistik .statistik-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  flex-shrink: 0;
+  padding: 0;
+  margin: 0;
+}
+
+#kartu-statistik .statistik-judul {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ts-text-primary);
+  line-height: 1.25;
+  margin: 0;
+  padding: 0;
+}
+
+#kartu-statistik .status-fase-live {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 0;
+  margin: 0;
+}
+
+#kartu-statistik .titik-fase {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: var(--ts-merah);
+  flex-shrink: 0;
+}
+
+#kartu-statistik #teks-fase-live {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ts-text-secondary);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+#kartu-statistik .badge-mode {
+  padding: var(--sp-1) var(--sp-2);
+  gap: var(--sp-1);
+  border-radius: var(--sp-4);
+  font-size: 10.5px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+/* Tab bar 3 kolom simetris */
+#kartu-statistik .tab-bar-telemetri {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-rows: repeat(2, 1fr);
-  gap: 8px;
-  height: 100%;
+  grid-template-columns: repeat(3, 1fr);
+  position: relative;
+  height: 28px;
+  flex-shrink: 0;
+  padding: 0;
+  margin: 0;
+  border-bottom: 1px solid var(--ts-border);
 }
 
-.item-metrik {
+#kartu-statistik .tab-telemetri {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--ts-text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+  user-select: none;
+  transition: color 200ms ease;
+}
+
+#kartu-statistik .tab-telemetri.is-aktif {
+  color: var(--ts-text-primary);
+}
+
+#kartu-statistik .indikator-tab-telemetri {
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  width: calc(100% / 3);
+  height: 2px;
+  background-color: var(--ts-brand);
+  border-radius: 0;
+  pointer-events: none;
+  z-index: 2;
+  transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#kartu-statistik .tab-bar-telemetri[data-tab-aktif="jalur"] .indikator-tab-telemetri {
+  transform: translateX(100%);
+}
+
+#kartu-statistik .tab-bar-telemetri[data-tab-aktif="armada"] .indikator-tab-telemetri {
+  transform: translateX(200%);
+}
+
+/* Area tubuh & manajemen tab */
+#kartu-statistik .statistik-tubuh {
+  flex: 1;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  display: block;
+  overflow: hidden;
+}
+
+#kartu-statistik .tab-pane-telemetri:not(.is-aktif) {
+  display: none;
+}
+
+#kartu-statistik .tab-pane-telemetri.is-aktif {
+  height: 100%;
+  min-height: 0;
+}
+
+/* --- Tab 1: Performa --- */
+#tab-performa.is-aktif {
+  display: block;
+}
+
+#kartu-statistik .panel-performa {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-3);
+  height: 100%;
+  min-height: 0;
+  align-items: stretch;
+  padding: 0;
+  margin: 0;
+}
+
+#kartu-statistik .blok-kiri,
+#kartu-statistik .blok-kanan {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  padding: 0;
+  margin: 0;
+}
+
+#kartu-statistik .grid-kpi {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: var(--sp-2);
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+}
+
+#kartu-statistik .item-kpi {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 2px;
-  padding: 8px 10px;
-  border-radius: var(--ts-radius-card);
-  background-color: var(--ts-surface-card);
-  border: 1px solid var(--ts-border-panel);
-  box-shadow: var(--ts-shadow-sm);
+  gap: 0;
+  padding: var(--sp-3);
+  margin: 0;
   min-width: 0;
+  min-height: 0;
+  border-radius: var(--sp-2);
+  background-color: var(--ts-surface-card);
+  border: 1px solid var(--ts-border);
+  box-shadow: none;
 }
 
-.metrik-label {
+#kartu-statistik .item-kpi.hero-card.cobalt {
+  background: linear-gradient(135deg, var(--ts-brand) 0%, var(--ts-brand-2) 100%);
+  color: #FFFFFF;
+  border: none;
+  box-shadow: none;
+}
+
+#kartu-statistik .item-kpi.hero-card.cobalt .label-kpi,
+#kartu-statistik .item-kpi.hero-card.cobalt .sub-kpi {
+  color: rgba(255, 255, 255, 0.9);
+}
+
+#kartu-statistik .item-kpi.hero-card.cobalt .nilai-kpi {
+  color: #FFFFFF;
+}
+
+#kartu-statistik .label-kpi {
   font-size: 10.5px;
   font-weight: 500;
   color: var(--ts-text-muted);
-  line-height: 1.2;
+  line-height: 1.25;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.metrik-nilai {
+#kartu-statistik .nilai-kpi {
   font-size: 15px;
   font-weight: 600;
   color: var(--ts-text-primary);
@@ -1352,111 +1691,200 @@ body.evaluasi-aktif #viewport-simulasi {
   white-space: nowrap;
 }
 
-/* Hero Accent Card (Cobalt Blue) */
-.hero-card.cobalt,
-.item-metrik.hero-card.cobalt,
-.kartu-metrik-komparasi.hero-card.cobalt {
-  background: linear-gradient(135deg, var(--ts-brand) 0%, var(--ts-brand-2) 100%);
-  color: #FFFFFF;
-  border: none;
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.22);
+#kartu-statistik .sub-kpi {
+  font-size: 10.5px;
+  color: var(--ts-text-secondary);
+  line-height: 1.2;
+  white-space: nowrap;
 }
 
-.hero-card.cobalt .metrik-label,
-.item-metrik.hero-card.cobalt .metrik-label,
-.kartu-metrik-komparasi.hero-card.cobalt .metrik-label {
-  color: rgba(255, 255, 255, 0.9);
-}
-
-.hero-card.cobalt .metrik-nilai,
-.item-metrik.hero-card.cobalt .metrik-nilai,
-.kartu-metrik-komparasi.hero-card.cobalt .metrik-nilai {
-  color: #FFFFFF;
-}
-
-/* Header Ringkas Antrean Aktif di Atas Tabel 4 Jalur */
-.ringkasan-antrean-baris {
+#kartu-statistik .panel-sparkline {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   justify-content: space-between;
-  gap: 8px;
-  padding: 0 2px 5px;
-  margin-bottom: 4px;
-  border-bottom: 1px solid var(--ts-border-subtle);
-  font-size: 11.5px;
-  line-height: 1.25;
+  gap: var(--sp-2);
+  height: 100%;
+  min-height: 0;
+  padding: var(--sp-3);
+  margin: 0;
+  border-radius: var(--sp-2);
+  background-color: var(--ts-surface-card);
+  border: 1px solid var(--ts-border);
+  box-shadow: none;
+  overflow: hidden;
 }
 
-.ringkasan-antrean-label {
-  font-weight: 500;
-  color: var(--ts-text-muted);
+#kartu-statistik .baris-sparkline {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--sp-2);
+  flex-shrink: 0;
+  padding: 0;
+  margin: 0;
 }
 
-.ringkasan-antrean-nilai {
+#kartu-statistik .label-sparkline {
+  font-size: 11px;
   font-weight: 600;
   color: var(--ts-text-primary);
-  font-variant-numeric: tabular-nums;
-}
-
-/* Tabel Ringkas 3 Kolom untuk 4 Jalur */
-.tabel-jalur {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 11.5px;
   line-height: 1.25;
 }
 
-.tabel-jalur thead th {
-  padding: 0 2px 4px;
+#kartu-statistik .kondisi-simpang {
   font-size: 10.5px;
   font-weight: 500;
+  color: var(--ts-text-secondary);
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+#kartu-statistik .svg-sparkline {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  display: block;
+}
+
+#kartu-statistik .garis-spark {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#kartu-statistik .garis-puncak {
+  stroke: rgba(15, 23, 42, 0.16);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+}
+
+#kartu-statistik .baris-info-spark {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  flex-shrink: 0;
+  padding: 0;
+  margin: 0;
+  font-size: 10.5px;
+  line-height: 1.25;
+  color: var(--ts-text-secondary);
+  white-space: nowrap;
+}
+
+/* --- Tab 2: Jalur & Lampu --- */
+#tab-jalur.is-aktif {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  height: 100%;
+  min-height: 0;
+}
+
+#kartu-statistik .tabel-jalur-baru {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 11px;
+  line-height: 1.25;
+  margin: 0;
+  padding: 0;
+}
+
+#kartu-statistik .tabel-jalur-baru thead th {
+  font-size: 9.5px;
+  font-weight: 600;
   color: var(--ts-text-muted);
-  text-align: left;
   border-bottom: 1px solid var(--ts-border);
-  white-space: nowrap;
+  white-space: normal;
+  line-height: 1.2;
+  padding: var(--sp-1) var(--sp-2);
+  vertical-align: bottom;
 }
 
-.tabel-jalur thead th:nth-child(2),
-.tabel-jalur thead th:nth-child(3),
-.tabel-jalur tbody td:nth-child(2),
-.tabel-jalur tbody td:nth-child(3) {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.tabel-jalur tbody td {
-  padding: 3.5px 2px;
+#kartu-statistik .tabel-jalur-baru tbody td {
+  padding: var(--sp-1) var(--sp-2);
   color: var(--ts-text-primary);
   border-bottom: 1px solid var(--ts-border-subtle);
   vertical-align: middle;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.tabel-jalur tbody tr:last-child td {
+#kartu-statistik .tabel-jalur-baru thead th:nth-child(1),
+#kartu-statistik .tabel-jalur-baru tbody td:nth-child(1) {
+  width: 28%;
+  text-align: left;
+  padding-left: 0;
+}
+
+#kartu-statistik .tabel-jalur-baru thead th:nth-child(2),
+#kartu-statistik .tabel-jalur-baru tbody td:nth-child(2) {
+  width: 15%;
+  text-align: right;
+}
+
+#kartu-statistik .tabel-jalur-baru thead th:nth-child(3),
+#kartu-statistik .tabel-jalur-baru tbody td:nth-child(3) {
+  width: 9%;
+  text-align: right;
+}
+
+#kartu-statistik .tabel-jalur-baru thead th:nth-child(4),
+#kartu-statistik .tabel-jalur-baru tbody td:nth-child(4) {
+  width: 12%;
+  text-align: right;
+}
+
+#kartu-statistik .tabel-jalur-baru thead th:nth-child(5),
+#kartu-statistik .tabel-jalur-baru tbody td:nth-child(5) {
+  width: 12%;
+  text-align: right;
+}
+
+#kartu-statistik .tabel-jalur-baru thead th:nth-child(6),
+#kartu-statistik .tabel-jalur-baru tbody td:nth-child(6) {
+  width: 12%;
+  text-align: right;
+}
+
+#kartu-statistik .tabel-jalur-baru thead th:nth-child(7),
+#kartu-statistik .tabel-jalur-baru tbody td:nth-child(7) {
+  width: 12%;
+  text-align: right;
+  padding-right: 0;
+}
+
+#kartu-statistik .tabel-jalur-baru tbody tr:last-child td {
   border-bottom: none;
-  padding-bottom: 0;
 }
 
-.sel-jalur {
+#kartu-statistik .tabel-jalur-baru tbody td[colspan="7"] {
+  text-align: center;
+  color: var(--ts-text-muted);
+  padding: var(--sp-2) 0;
+}
+
+#kartu-statistik .sel-jalur {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
   font-weight: 500;
   color: var(--ts-text-primary);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.sel-smp {
+#kartu-statistik .sel-smp {
   color: var(--ts-text-muted);
-  font-size: 10.5px;
-  margin-left: 2px;
+  font-size: 10px;
+  margin: 0;
 }
 
-.sel-hijau-terakhir {
-  color: var(--ts-text-secondary);
-  font-weight: 500;
-}
-
-/* Titik Indikator Warna Lampu (hanya hijau, kuning, merah dipakai di sini) */
+/* Titik indikator warna lampu */
 .titik-lampu {
   width: 7px;
   height: 7px;
@@ -1484,6 +1912,284 @@ body.evaluasi-aktif #viewport-simulasi {
 .titik-lampu.is-merah {
   background-color: var(--ts-merah);
   box-shadow: 0 0 0 2.5px rgba(239, 68, 68, 0.14);
+}
+
+#kartu-statistik .strip-efisiensi {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+#kartu-statistik .item-efisiensi {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: var(--sp-2) var(--sp-3);
+  margin: 0;
+  border-radius: var(--sp-2);
+  background-color: var(--ts-surface-card);
+  border: 1px solid var(--ts-border);
+  box-shadow: none;
+}
+
+#kartu-statistik .label-efisiensi {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--ts-text-muted);
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+#kartu-statistik .nilai-efisiensi {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ts-text-primary);
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* --- Tab 3: Armada & Darurat --- */
+#tab-armada.is-aktif {
+  display: block;
+}
+
+#kartu-statistik .grid-armada {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: var(--sp-3);
+  height: 100%;
+  min-height: 0;
+  align-items: stretch;
+  padding: 0;
+  margin: 0;
+}
+
+#kartu-statistik .panel-armada-kiri,
+#kartu-statistik .panel-armada-kanan {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  padding: 0;
+  margin: 0;
+  background-color: var(--ts-surface-card);
+  border: 1px solid var(--ts-border);
+  border-radius: var(--sp-2);
+  box-shadow: none;
+  overflow: hidden;
+}
+
+#kartu-statistik .tabel-komposisi {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 11px;
+  line-height: 1.25;
+}
+
+#kartu-statistik .tabel-komposisi thead th {
+  padding: var(--sp-2) var(--sp-1);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--ts-text-muted);
+  border-bottom: 1px solid var(--ts-border);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+#kartu-statistik .tabel-komposisi tbody td {
+  padding: var(--sp-1);
+  color: var(--ts-text-primary);
+  border-bottom: 1px solid var(--ts-border-subtle);
+  vertical-align: middle;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#kartu-statistik .tabel-komposisi thead th:nth-child(1),
+#kartu-statistik .tabel-komposisi tbody td:nth-child(1) {
+  width: 22%;
+  text-align: left;
+  padding-left: var(--sp-2);
+}
+
+#kartu-statistik .tabel-komposisi thead th:nth-child(2),
+#kartu-statistik .tabel-komposisi tbody td:nth-child(2) {
+  width: 13%;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+#kartu-statistik .tabel-komposisi thead th:nth-child(3),
+#kartu-statistik .tabel-komposisi tbody td:nth-child(3) {
+  width: 12%;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+#kartu-statistik .tabel-komposisi thead th:nth-child(4),
+#kartu-statistik .tabel-komposisi tbody td:nth-child(4) {
+  width: 20%;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+#kartu-statistik .tabel-komposisi thead th:nth-child(5),
+#kartu-statistik .tabel-komposisi tbody td:nth-child(5) {
+  width: 33%;
+  text-align: right;
+  padding-right: var(--sp-2);
+  font-variant-numeric: tabular-nums;
+}
+
+#kartu-statistik .tabel-komposisi tbody tr:last-child td {
+  border-bottom: none;
+}
+
+#kartu-statistik .tabel-komposisi tbody tr.baris-total td {
+  font-weight: 600;
+  border-top: 1px solid var(--ts-border);
+  border-bottom: none;
+  background-color: var(--ts-surface-subtle);
+}
+
+#kartu-statistik .porsi-baris {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-1);
+  padding: 0;
+  margin: 0;
+}
+
+#kartu-statistik .bar-porsi {
+  display: inline-block;
+  width: 48px;
+  height: 6px;
+  flex-shrink: 0;
+  background-color: var(--ts-border-subtle);
+  border-radius: var(--sp-1);
+  margin: 0;
+  position: relative;
+  overflow: hidden;
+}
+
+#kartu-statistik .bar-porsi::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: var(--pct, 0%);
+  background-color: var(--ts-brand);
+}
+
+#kartu-statistik .teks-porsi {
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ts-text-secondary);
+  white-space: nowrap;
+  text-align: right;
+  display: inline-block;
+  min-width: 28px;
+}
+
+#kartu-statistik .metrik-darurat {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-1);
+  padding: var(--sp-2);
+  margin: 0;
+  border-bottom: 1px solid var(--ts-border);
+  flex-shrink: 0;
+}
+
+#kartu-statistik .item-darurat {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+}
+
+#kartu-statistik .label-darurat {
+  font-size: 9.5px;
+  font-weight: 500;
+  color: var(--ts-text-muted);
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#kartu-statistik .nilai-darurat {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ts-text-primary);
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#kartu-statistik .tabel-darurat {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 11px;
+  line-height: 1.25;
+  margin: 0;
+}
+
+#kartu-statistik .tabel-darurat thead th {
+  padding: var(--sp-1) var(--sp-2);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--ts-text-muted);
+  text-align: left;
+  border-bottom: 1px solid var(--ts-border);
+  white-space: nowrap;
+}
+
+#kartu-statistik .tabel-darurat tbody td {
+  padding: var(--sp-1) var(--sp-2);
+  color: var(--ts-text-primary);
+  border-bottom: 1px solid var(--ts-border-subtle);
+  vertical-align: middle;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#kartu-statistik .tabel-darurat tbody tr:last-child td {
+  border-bottom: none;
+}
+
+#kartu-statistik .tabel-darurat tbody td[colspan="4"] {
+  color: var(--ts-text-muted);
+  font-size: 10.5px;
+  text-align: center;
+  padding: var(--sp-2);
+}
+
+/* Preferensi gerakan berkurang */
+@media (prefers-reduced-motion: reduce) {
+  #kartu-statistik .tab-pane-telemetri {
+    animation: none;
+  }
+  #kartu-statistik .indikator-tab-telemetri {
+    transition: none;
+  }
 }
 
 /* ==========================================================================
@@ -3120,40 +3826,41 @@ body.evaluasi-aktif #bagian-riwayat {
   transform: translateX(10px);
 }
 
-/* Stagger organik (jeda 35ms per baris) pada setiap grup kontrol saat sidebar terbuka */
-.sidebar-kendali:not(.is-tertutup):not(.is-collapsed):not([aria-hidden="true"]) .sidebar-isi > * {
+/* Stagger organik (jeda 35ms per baris) pada setiap grup kontrol saat sidebar terbuka.
+   Footer (.grup-aksi-sidebar) dikecualikan — difanimasikan tepat 1× oleh JS sebagai urutan terakhir. */
+.sidebar-kendali:not(.is-tertutup):not(.is-collapsed):not([aria-hidden="true"]) .sidebar-isi > *:not(.grup-aksi-sidebar) {
   animation: masukStaggerSidebar 320ms var(--ts-ease) both;
 }
 
-.sidebar-kendali:not(.is-tertutup):not(.is-collapsed):not([aria-hidden="true"]) .sidebar-isi > :nth-child(1) {
+.sidebar-kendali:not(.is-tertutup):not(.is-collapsed):not([aria-hidden="true"]) .sidebar-isi > :nth-child(1):not(.grup-aksi-sidebar) {
   animation-delay: 35ms;
 }
 
-.sidebar-kendali:not(.is-tertutup):not(.is-collapsed):not([aria-hidden="true"]) .sidebar-isi > :nth-child(2) {
+.sidebar-kendali:not(.is-tertutup):not(.is-collapsed):not([aria-hidden="true"]) .sidebar-isi > :nth-child(2):not(.grup-aksi-sidebar) {
   animation-delay: 70ms;
 }
 
-.sidebar-kendali:not(.is-tertutup):not(.is-collapsed):not([aria-hidden="true"]) .sidebar-isi > :nth-child(3) {
+.sidebar-kendali:not(.is-tertutup):not(.is-collapsed):not([aria-hidden="true"]) .sidebar-isi > :nth-child(3):not(.grup-aksi-sidebar) {
   animation-delay: 105ms;
 }
 
-.sidebar-kendali:not(.is-tertutup):not(.is-collapsed):not([aria-hidden="true"]) .sidebar-isi > :nth-child(4) {
+.sidebar-kendali:not(.is-tertutup):not(.is-collapsed):not([aria-hidden="true"]) .sidebar-isi > :nth-child(4):not(.grup-aksi-sidebar) {
   animation-delay: 140ms;
 }
 
-.sidebar-kendali:not(.is-tertutup):not(.is-collapsed):not([aria-hidden="true"]) .sidebar-isi > :nth-child(5) {
+.sidebar-kendali:not(.is-tertutup):not(.is-collapsed):not([aria-hidden="true"]) .sidebar-isi > :nth-child(5):not(.grup-aksi-sidebar) {
   animation-delay: 175ms;
 }
 
-.sidebar-kendali:not(.is-tertutup):not(.is-collapsed):not([aria-hidden="true"]) .sidebar-isi > :nth-child(6) {
+.sidebar-kendali:not(.is-tertutup):not(.is-collapsed):not([aria-hidden="true"]) .sidebar-isi > :nth-child(6):not(.grup-aksi-sidebar) {
   animation-delay: 210ms;
 }
 
-.sidebar-kendali:not(.is-tertutup):not(.is-collapsed):not([aria-hidden="true"]) .sidebar-isi > :nth-child(7) {
+.sidebar-kendali:not(.is-tertutup):not(.is-collapsed):not([aria-hidden="true"]) .sidebar-isi > :nth-child(7):not(.grup-aksi-sidebar) {
   animation-delay: 245ms;
 }
 
-.sidebar-kendali:not(.is-tertutup):not(.is-collapsed):not([aria-hidden="true"]) .sidebar-isi > :nth-child(8) {
+.sidebar-kendali:not(.is-tertutup):not(.is-collapsed):not([aria-hidden="true"]) .sidebar-isi > :nth-child(8):not(.grup-aksi-sidebar) {
   animation-delay: 280ms;
 }
 
@@ -3488,13 +4195,6 @@ html.siap-animasi-hud #wadah-dispatser {
     --ts-edge-bottom: 14px;
   }
 
-  #kartu-statistik,
-  .kartu-statistik {
-    bottom: 14px;
-    right: 16px;
-    width: min(540px, calc(100vw - 32px));
-  }
-
   .grid-komparasi {
     grid-template-columns: 1fr;
   }
@@ -3514,19 +4214,6 @@ html.siap-animasi-hud #wadah-dispatser {
     --ts-edge-x: 12px;
     --ts-edge-top: 12px;
     --ts-edge-bottom: 12px;
-  }
-
-  #kartu-statistik,
-  .kartu-statistik {
-    bottom: 12px;
-    right: 12px;
-    width: calc(100vw - 24px);
-    padding: 10px 12px;
-  }
-
-  .statistik-tubuh {
-    grid-template-columns: 1fr;
-    gap: 8px;
   }
 
   .tautan-gulir-riwayat {
@@ -3549,16 +4236,8 @@ html.siap-animasi-hud #wadah-dispatser {
   }
 
   .sidebar-isi {
-    gap: 7px;
-    padding: 8px 14px 10px;
-  }
-
-  #kartu-statistik,
-  .kartu-statistik {
-    bottom: 12px;
-    right: 16px;
-    padding: 9px 12px 10px;
     gap: 6px;
+    padding: 8px 14px 10px;
   }
 }
 
@@ -3574,13 +4253,11 @@ html.siap-animasi-hud #wadah-dispatser {
   .sidebar-kendali {
     width: var(--ts-sidebar-width);
     max-height: calc(100vh - 215px);
-    padding: 9px 12px 8px;
-    font-size: 13px;
+    padding: 16px;
   }
 
   .sidebar-header {
-    padding: 9px 12px 8px;
-    gap: 10px;
+    padding: 16px;
   }
 
   .sidebar-judul {
@@ -3592,8 +4269,8 @@ html.siap-animasi-hud #wadah-dispatser {
   }
 
   .grup-kontrol {
-    gap: 4px;
-    padding: 9px 10px;
+    gap: 12px;
+    padding: 12px 8px;
   }
 
   .label-kontrol {
@@ -3651,53 +4328,6 @@ html.siap-animasi-hud #wadah-dispatser {
   .tombol-toggle-sidebar svg {
     width: 18px;
     height: 18px;
-  }
-
-  #kartu-statistik,
-  .kartu-statistik {
-    bottom: var(--ts-edge-bottom);
-    right: var(--ts-edge-x);
-    width: min(520px, calc(100vw - 28px));
-    padding: 9px 12px 10px;
-    gap: 6px;
-  }
-
-  .statistik-judul {
-    font-size: 12.5px;
-  }
-
-  .badge-mode {
-    font-size: 10.5px;
-    padding: 2px 8px;
-  }
-
-  .metrik-label {
-    font-size: 9.5px;
-  }
-
-  .metrik-nilai {
-    font-size: 14px;
-  }
-
-  .grid-metrik {
-    gap: 6px;
-  }
-
-  .item-metrik {
-    padding: 6px 8px;
-  }
-
-  .tabel-jalur {
-    font-size: 11px;
-  }
-
-  .tabel-jalur thead th {
-    font-size: 10px;
-    padding: 0 2px 3px;
-  }
-
-  .tabel-jalur tbody td {
-    padding: 3px 2px;
   }
 
   .tautan-gulir-riwayat {

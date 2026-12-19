@@ -921,6 +921,7 @@ export class PengelolaUI {
     spawnTimur: 0.35,
     spawnSelatan: 0.10,
     spawnBarat: 0.35,
+    spawnLajurAktif: 'BARAT',
     lanjutanLajur: 'BARAT',
     fase: 'KEDATANGAN',
     eventAktif: 'kuliah_normal',
@@ -1023,6 +1024,9 @@ export class PengelolaUI {
     this._touchStartY = 0;
     this._evaluasiSudahRenderPertama = false;
     this._offsetDonatTerakhir = null;
+    this._timerTutupSidebar = null;
+    this._timerHeightTab = null;
+    this._sedangGantiTab = false;
 
     // State parameter per lengan (tidak dibagi referensi antar lengan)
     this.#komposisiPerLengan = {};
@@ -1057,6 +1061,42 @@ export class PengelolaUI {
     this.tombolModeList = Array.from(document.querySelectorAll('[data-mode]'));
     this.badgeModeAktif = document.getElementById('badge-mode-aktif');
 
+    // 2b. Panel telemetri pojok kiri atas (3 tab)
+    this.barTabTelemetri = document.querySelector('.tab-bar-telemetri');
+    this.tombolTabTelemetriList = Array.from(
+      document.querySelectorAll('.tab-telemetri')
+    );
+    this.panelTabTelemetriList = Array.from(
+      document.querySelectorAll('.tab-pane-telemetri')
+    );
+    this.indikatorTabTelemetri = document.querySelector('.indikator-tab-telemetri');
+    this.teksFaseLive = document.getElementById('teks-fase-live');
+    this.titikFase = document.getElementById('titik-fase');
+
+    // Output telemetri baru
+    this.outAwat = document.getElementById('out-awt-utama');
+    this.outDurasi = document.getElementById('out-durasi-sesi');
+    this.outThroughput = document.getElementById('out-throughput');
+    this.outSmpPerMenit = document.getElementById('out-smp-per-menit');
+    this.outSiklus = document.getElementById('out-siklus');
+    this.outTungguTerlama = document.getElementById('out-tunggu-terlama');
+    this.outHijauTerbuang = document.getElementById('out-hijau-terbuang');
+    this.outEarlyCutoff = document.getElementById('out-early-cutoff');
+    this.outStarvation = document.getElementById('out-starvation');
+    this.outResponsRata = document.getElementById('out-respons-rata');
+    this.outResponsCepatLama = document.getElementById('out-respons-cepat-lama');
+    this.outTotalHold = document.getElementById('out-total-hold');
+    this.outTotalUnit = document.getElementById('out-total-unit');
+    this.outTotalSmp = document.getElementById('out-total-smp');
+    this.outSparkAktif = document.getElementById('out-spark-aktif');
+    this.outSparkPuncak = document.getElementById('out-spark-puncak');
+    this.kondisiSimpang = document.getElementById('kondisi-simpang');
+    this.garisSpark = document.getElementById('garis-spark');
+    this.isiSpark = document.getElementById('isi-spark');
+    this.tbodyJalurBaru = document.getElementById('tbody-jalur-baru');
+    this.tbodyKomposisi = document.getElementById('tbody-komposisi');
+    this.tbodyDarurat = document.getElementById('tbody-darurat');
+
     // 2b. Durasi Hijau Statis
     this.grupDurasiHijauStatis = document.getElementById('grup-durasi-hijau-statis');
     this.labelDurasiHijauStatis = document.getElementById('label-durasi-hijau-statis');
@@ -1068,38 +1108,21 @@ export class PengelolaUI {
 
     // 3. Preset & slider kepadatan per lengan
     this.selectPreset = document.getElementById('input-preset-kepadatan');
-    this.sliderSpawnUtara = document.getElementById('input-spawn-utara');
-    this.sliderSpawnTimur = document.getElementById('input-spawn-timur');
-    this.sliderSpawnSelatan = document.getElementById('input-spawn-selatan');
-    this.sliderSpawnBarat = document.getElementById('input-spawn-barat');
-    this.labelSpawnUtara = this._cariLabelSlider(this.sliderSpawnUtara, 'val-spawn-utara');
-    this.labelSpawnTimur = this._cariLabelSlider(this.sliderSpawnTimur, 'val-spawn-timur');
-    this.labelSpawnSelatan = this._cariLabelSlider(this.sliderSpawnSelatan, 'val-spawn-selatan');
-    this.labelSpawnBarat = this._cariLabelSlider(this.sliderSpawnBarat, 'val-spawn-barat');
 
-    // 3b. Panel Mode Lanjutan & tombol toggle
-    this.btnToggleLanjutan = document.getElementById('btn-toggle-lanjutan');
-    this.btnTutupLanjutan = document.getElementById('btn-tutup-lanjutan');
-    this.panelLanjutan = document.getElementById('panel-lanjutan');
-    this.sliderVehMotor = document.getElementById('input-veh-motor');
-    this.sliderVehMobil = document.getElementById('input-veh-mobil');
-    this.sliderVehTruk = document.getElementById('input-veh-truk');
-    this.labelVehMotor = this._cariLabelSlider(this.sliderVehMotor, 'val-veh-motor');
-    this.labelVehMobil = this._cariLabelSlider(this.sliderVehMobil, 'val-veh-mobil');
-    this.labelVehTruk = this._cariLabelSlider(this.sliderVehTruk, 'val-veh-truk');
-    this.sliderDirLurus = document.getElementById('input-dir-lurus');
-    this.sliderDirKiri = document.getElementById('input-dir-kiri');
-    this.sliderDirKanan = document.getElementById('input-dir-kanan');
-    this.labelDirLurus = this._cariLabelSlider(this.sliderDirLurus, 'val-dir-lurus');
-    this.labelDirKiri = this._cariLabelSlider(this.sliderDirKiri, 'val-dir-kiri');
-    this.labelDirKanan = this._cariLabelSlider(this.sliderDirKanan, 'val-dir-kanan');
+    // 3b. Tab kontrol & arus
+    this.tombolTabList = Array.from(document.querySelectorAll('[data-tab]'));
+    this.panelTabList = Array.from(document.querySelectorAll('.tab-panel'));
 
-    // 3c. Tab pemilih lengan panel lanjutan
-    this.tombolLanjutanLajurList = Array.from(
-      document.querySelectorAll('[data-lanjutan-lajur]')
-    );
+    // 3c. Tautan mikro Kustom (tab Kontrol) & Reset preset (tab Arus)
+    this.barisTautanMikro = document.getElementById('baris-tautan-mikro');
+    this.tautanGeserArus = document.getElementById('tautan-geser-arus');
+    this.tautanResetPreset = document.getElementById('tautan-reset-preset');
 
-    // 3d. Referensi slider & label panel lanjutan (komposisi & arah belok)
+    // 3d. Slider Laju Spawn dinamis (1 slider per lengan yang dipilih)
+    this.sliderSpawnLaju = document.getElementById('input-spawn-laju');
+    this.labelSpawnLaju = this._cariLabelSlider(this.sliderSpawnLaju, 'val-spawn-laju');
+
+    // 3e. Referensi slider & label panel lanjutan (komposisi & arah belok)
     this.sliderVehMotor = document.getElementById('input-veh-motor');
     this.sliderVehMobil = document.getElementById('input-veh-mobil');
     this.sliderVehTruk = document.getElementById('input-veh-truk');
@@ -1113,9 +1136,14 @@ export class PengelolaUI {
     this.labelDirKiri = document.getElementById('val-dir-kiri');
     this.labelDirKanan = document.getElementById('val-dir-kanan');
 
-    // 3e. Segmented toggle fase Kedatangan | Bubaran
+    // 3f. Segmented toggle fase Kedatangan | Bubaran
     this.wrapperFase = document.getElementById('grup-fase');
     this.tombolFaseList = Array.from(document.querySelectorAll('[data-fase]'));
+
+    // 3g. Tab pemilih lengan (Barat | Timur | Utara | Selatan)
+    this.tombolLanjutanLajurList = Array.from(
+      document.querySelectorAll('[data-lanjutan-lajur]')
+    );
 
     // 4. Kecepatan simulasi (1x, 2x, 4x)
     this.tombolKecepatanList = Array.from(
@@ -1373,33 +1401,12 @@ export class PengelolaUI {
       });
     }
 
-    // Slider laju kendaraan per lengan
-    this._pasangEvent(this.sliderSpawnUtara, 'input', () => {
-      this._tanganiGeserSliderManual();
+    // Slider Laju Spawn dinamis (1 slider per lengan yang dipilih)
+    this._pasangEvent(this.sliderSpawnLaju, 'input', () => {
+      this._tanganiGeserSliderLaju();
     });
-    this._pasangEvent(this.sliderSpawnUtara, 'pointerdown', () => {
-      this.batalkanAnimasiSlider(this.sliderSpawnUtara);
-    });
-
-    this._pasangEvent(this.sliderSpawnTimur, 'input', () => {
-      this._tanganiGeserSliderManual();
-    });
-    this._pasangEvent(this.sliderSpawnTimur, 'pointerdown', () => {
-      this.batalkanAnimasiSlider(this.sliderSpawnTimur);
-    });
-
-    this._pasangEvent(this.sliderSpawnSelatan, 'input', () => {
-      this._tanganiGeserSliderManual();
-    });
-    this._pasangEvent(this.sliderSpawnSelatan, 'pointerdown', () => {
-      this.batalkanAnimasiSlider(this.sliderSpawnSelatan);
-    });
-
-    this._pasangEvent(this.sliderSpawnBarat, 'input', () => {
-      this._tanganiGeserSliderManual();
-    });
-    this._pasangEvent(this.sliderSpawnBarat, 'pointerdown', () => {
-      this.batalkanAnimasiSlider(this.sliderSpawnBarat);
+    this._pasangEvent(this.sliderSpawnLaju, 'pointerdown', () => {
+      this.batalkanAnimasiSlider(this.sliderSpawnLaju);
     });
 
     // Slider komponensi kendaraan (panel lanjutan)
@@ -1442,16 +1449,33 @@ export class PengelolaUI {
       this.batalkanAnimasiSlider(this.sliderDirKanan);
     });
 
-    // Tombol toggle panel Mode Lanjutan
-    this._pasangEvent(this.btnToggleLanjutan, 'click', () => {
-      this.togglePanelLanjutan();
+    // Tab kontrol / arus
+    for (const tombol of this.tombolTabList) {
+      this._pasangEvent(tombol, 'click', () => {
+        this.setTabAktif(tombol.dataset.tab);
+      });
+    }
+
+    // Tab telemetri pojok kiri atas (Performa | Jalur & Lampu | Armada & Darurat)
+    for (const tombol of this.tombolTabTelemetriList) {
+      this._pasangEvent(tombol, 'click', () => {
+        this.setTabTelemetriAktif(tombol.dataset.tab);
+      });
+    }
+
+    // Tautan geser ke tab Arus (baris mikro Kustom)
+    this._pasangEvent(this.tautanGeserArus, 'click', (event) => {
+      event.preventDefault();
+      this.setTabAktif('arus');
     });
 
-    this._pasangEvent(this.btnTutupLanjutan, 'click', () => {
-      this.tutupPanelLanjutan();
+    // Tautan Reset preset (tab Arus)
+    this._pasangEvent(this.tautanResetPreset, 'click', (event) => {
+      event.preventDefault();
+      this.resetPreset();
     });
 
-    // Tab pemilih lengan panel lanjutan
+    // Tab pemilih lengan (Barat | Timur | Utara | Selatan)
     for (const tombol of this.tombolLanjutanLajurList) {
       this._pasangEvent(tombol, 'click', () => {
         this.setLanjutanLajur(tombol.dataset.lanjutanLajur);
@@ -2099,6 +2123,7 @@ export class PengelolaUI {
       this.state.spawnSelatan,
       this.state.spawnBarat
     );
+    this._muatTampilanSliderLaju(this.state.lanjutanLajur);
     this.setKecepatan(this.state.kecepatan, { pemicuCallback: false });
     this.setStatusBerjalan(this.state.berjalan, { pemicuCallback: false });
 
@@ -2114,6 +2139,8 @@ export class PengelolaUI {
       this._sinkronkanSemuaPill();
       this._sinkronkanTombolFilterMode();
       this._awasiIndikatorTabSkenario();
+      this._perbaruiIndikatorTabBar();
+      this._mulaiAnimasiMasukTab(null, 30, false);
     });
 
     if (document.fonts?.ready) {
@@ -2135,6 +2162,9 @@ export class PengelolaUI {
       this.sidebarKendali.classList.remove('is-tertutup', 'is-collapsed');
       this.sidebarKendali.classList.add('is-open');
       this.sidebarKendali.setAttribute('aria-hidden', 'false');
+      this.sidebarKendali.style.transform = '';
+      this.sidebarKendali.style.opacity = '';
+      this.sidebarKendali.classList.remove('sidebar-keluar');
     }
 
     if (this.tombolToggleSidebar) {
@@ -2142,8 +2172,15 @@ export class PengelolaUI {
       this.tombolToggleSidebar.setAttribute('aria-expanded', 'true');
     }
 
+    clearTimeout(this._timerTutupSidebar);
+    this._timerTutupSidebar = setTimeout(() => {
+      this._perbaruiIndikatorTabBar();
+      this._mulaiAnimasiMasukTab(null, 30, true);
+    }, 30);
+
     requestAnimationFrame(() => {
       this._sinkronkanSemuaPill();
+      this._perbaruiIndikatorTabBar();
     });
 
     if (fokus && this.tombolTutupSidebar) {
@@ -2154,9 +2191,11 @@ export class PengelolaUI {
   tutupSidebar() {
     this.state.sidebarTerbuka = false;
 
+    clearTimeout(this._timerTutupSidebar);
+
     if (this.sidebarKendali) {
+      this.sidebarKendali.classList.add('sidebar-keluar');
       this.sidebarKendali.classList.remove('is-open');
-      this.sidebarKendali.classList.add('is-collapsed', 'is-tertutup');
       this.sidebarKendali.setAttribute('aria-hidden', 'true');
     }
 
@@ -2165,7 +2204,15 @@ export class PengelolaUI {
       this.tombolToggleSidebar.setAttribute('aria-expanded', 'false');
     }
 
-    this.tutupPanelLanjutan();
+    this._timerTutupSidebar = setTimeout(() => {
+      if (this.sidebarKendali) {
+        this.sidebarKendali.classList.add('is-collapsed', 'is-tertutup');
+        this.sidebarKendali.classList.remove('sidebar-keluar');
+        this.sidebarKendali.style.transform = '';
+        this.sidebarKendali.style.opacity = '';
+      }
+      this._batalAnimasiMasukTab();
+    }, 250);
   }
 
   toggleSidebar() {
@@ -2231,6 +2278,16 @@ export class PengelolaUI {
     const tampilkan = mode === 'STATIS';
     if (this.grupDurasiHijauStatis) {
       this.grupDurasiHijauStatis.dataset.visible = String(tampilkan);
+      this.grupDurasiHijauStatis.toggleAttribute('inert', !tampilkan);
+      this.grupDurasiHijauStatis.setAttribute('aria-hidden', String(!tampilkan));
+    }
+
+    // Kalibrasi ulang pil preset saat kembali ke mode STATIS agar posisi
+    // dan lebar pil biru aktif presisi di tengah tombol terpilih.
+    if (tampilkan) {
+      requestAnimationFrame(() => {
+        this._perbaruiPilPresetDurasi(this.state.durasiHijauStatis);
+      });
     }
   }
 
@@ -2347,6 +2404,8 @@ export class PengelolaUI {
     const konfigurasi = PengelolaUI.PRESET_KEPADATAN[kunci];
     if (konfigurasi) {
       const arus = konfigurasi.arusPerJalur || {};
+
+      // Perbarui semua nilai spawn per-lengan di state (tanpa animasi DOM 4 slider)
       this._perbaruiNilaiSliderPerLengan(
         Number.isFinite(arus.UTARA?.spawnRate) ? arus.UTARA.spawnRate : PengelolaUI.STATE_AWAL.spawnUtara,
         Number.isFinite(arus.TIMUR?.spawnRate) ? arus.TIMUR.spawnRate : PengelolaUI.STATE_AWAL.spawnTimur,
@@ -2354,12 +2413,13 @@ export class PengelolaUI {
         Number.isFinite(arus.BARAT?.spawnRate) ? arus.BARAT.spawnRate : PengelolaUI.STATE_AWAL.spawnBarat
       );
 
-      // Animate spawn sliders ke nilai preset
+      // Animate slider Laju Spawn dinamis ke nilai lengan yang sedang aktif
       const fmtSpawn = (v) => `${v.toFixed(2)}/dtk`;
-      this.animasikanSliderKe(this.sliderSpawnUtara, arus.UTARA?.spawnRate ?? PengelolaUI.STATE_AWAL.spawnUtara, { formatLabelFn: fmtSpawn });
-      this.animasikanSliderKe(this.sliderSpawnTimur, arus.TIMUR?.spawnRate ?? PengelolaUI.STATE_AWAL.spawnTimur, { formatLabelFn: fmtSpawn });
-      this.animasikanSliderKe(this.sliderSpawnSelatan, arus.SELATAN?.spawnRate ?? PengelolaUI.STATE_AWAL.spawnSelatan, { formatLabelFn: fmtSpawn });
-      this.animasikanSliderKe(this.sliderSpawnBarat, arus.BARAT?.spawnRate ?? PengelolaUI.STATE_AWAL.spawnBarat, { formatLabelFn: fmtSpawn });
+      this.animasikanSliderKe(
+        this.sliderSpawnLaju,
+        this._bacaSpawnPerLengan(this.state.lanjutanLajur),
+        { formatLabelFn: fmtSpawn }
+      );
 
       // Salin komposisi & arah belok per-lengan dari preset (salinan baru per lengan, tidak dibagi referensi)
       for (const jalan of ['BARAT', 'TIMUR', 'UTARA', 'SELATAN']) {
@@ -2424,6 +2484,8 @@ export class PengelolaUI {
     if (eventId === 'kustom') {
       this.state.preset = 'KUSTOM';
       if (this.selectPreset) this.selectPreset.value = 'kustom';
+      this._tampilkanBarisTautanMikro(true);
+      this._perbaruiTautanResetPreset();
       if (typeof this.opsi.onSpawnRateChange === 'function') {
         this.opsi.onSpawnRateChange({
           utara: this.state.spawnUtara,
@@ -2441,6 +2503,8 @@ export class PengelolaUI {
 
     const presetKunci = mapping[fase];
     this.setPreset(presetKunci, { pemicuCallback: true });
+    this._tampilkanBarisTautanMikro(false);
+    this._perbaruiTautanResetPreset();
 
     // Sinkronkan radio fase agar UI mencerminkan state.fase
     for (const tombol of this.tombolFaseList) {
@@ -2500,49 +2564,6 @@ export class PengelolaUI {
   }
 
   /**
-   * Menangani perubahan manual salah satu slider oleh pengguna:
-   * memperbarui label angka dan mengubah dropdown preset menjadi 'KUSTOM'.
-   */
-  _tanganiGeserSliderManual() {
-    const utara = this.sliderSpawnUtara
-      ? Number(this.sliderSpawnUtara.value)
-      : this.state.spawnUtara;
-    const timur = this.sliderSpawnTimur
-      ? Number(this.sliderSpawnTimur.value)
-      : this.state.spawnTimur;
-    const selatan = this.sliderSpawnSelatan
-      ? Number(this.sliderSpawnSelatan.value)
-      : this.state.spawnSelatan;
-    const barat = this.sliderSpawnBarat
-      ? Number(this.sliderSpawnBarat.value)
-      : this.state.spawnBarat;
-
-    this._perbaruiNilaiSliderPerLengan(utara, timur, selatan, barat);
-    this.state.preset = 'KUSTOM';
-
-    if (this.selectPreset) {
-      const adaOpsiKustom = Array.from(this.selectPreset.options).some(
-        (opt) => opt.value === 'kustom'
-      );
-      if (adaOpsiKustom) {
-        this.selectPreset.value = 'kustom';
-      }
-    }
-
-    this._perbaruiVisibilitasFase('kustom');
-
-    if (typeof this.opsi.onSpawnRateChange === 'function') {
-      this.opsi.onSpawnRateChange({
-        utara: this.state.spawnUtara,
-        timur: this.state.spawnTimur,
-        selatan: this.state.spawnSelatan,
-        barat: this.state.spawnBarat,
-        preset: this.state.preset,
-      });
-    }
-  }
-
-  /**
    * Memperbarui posisi slider dan teks label angka per lengan (format 2 desimal).
    *
    * @param {number} nilaiUtara
@@ -2565,17 +2586,8 @@ export class PengelolaUI {
     this.state.spawnSelatan = selatan;
     this.state.spawnBarat = barat;
 
-    // Animate slider progress fill & readout to new nilai (tidak memicu onSpawnRateChange)
-    const fmtSpawn = (v) => `${v.toFixed(2)}/dtk`;
-    this.animasikanSliderKe(this.sliderSpawnUtara, utara, { formatLabelFn: fmtSpawn });
-    this.animasikanSliderKe(this.sliderSpawnTimur, timur, { formatLabelFn: fmtSpawn });
-    this.animasikanSliderKe(this.sliderSpawnSelatan, selatan, { formatLabelFn: fmtSpawn });
-    this.animasikanSliderKe(this.sliderSpawnBarat, barat, { formatLabelFn: fmtSpawn });
-
-    this._tulisLabelAngka(this.labelSpawnUtara, utara);
-    this._tulisLabelAngka(this.labelSpawnTimur, timur);
-    this._tulisLabelAngka(this.labelSpawnSelatan, selatan);
-    this._tulisLabelAngka(this.labelSpawnBarat, barat);
+    // (4 slider spawn per-lengan diganti oleh 1 slider Laju Spawn dinamis;
+    //  label-nya di-_muatTampilanSliderLaju saat lengan berganti.)
   }
 
   /**
@@ -3146,21 +3158,13 @@ export class PengelolaUI {
     this.setKecepatan(awal.kecepatan, { pemicuCallback: false });
     this.resetCooldownDarurat();
 
-    // Animate slider per-lengan ke nilai default saat reset
+    // Animate slider Laju Spawn dinamis ke nilai default saat reset
     const fmtSpawn = (v) => `${v.toFixed(2)}/dtk`;
-    this.animasikanSliderKe(this.sliderSpawnUtara, awal.spawnUtara, { formatLabelFn: fmtSpawn });
-    this.animasikanSliderKe(this.sliderSpawnTimur, awal.spawnTimur, { formatLabelFn: fmtSpawn });
-    this.animasikanSliderKe(this.sliderSpawnSelatan, awal.spawnSelatan, { formatLabelFn: fmtSpawn });
-    this.animasikanSliderKe(this.sliderSpawnBarat, awal.spawnBarat, { formatLabelFn: fmtSpawn });
+    this.animasikanSliderKe(this.sliderSpawnLaju, this._bacaSpawnPerLengan(this.state.lanjutanLajur), { formatLabelFn: fmtSpawn });
 
     requestAnimationFrame(() => {
       this._sinkronkanSemuaPill();
     });
-
-    // Tutup panel lanjutan saat reset jika sedang terbuka
-    if (this.panelLanjutan && this.panelLanjutan.classList.contains('terbuka')) {
-      this.tutupPanelLanjutan();
-    }
 
     if (typeof this.opsi.onReset === 'function') {
       this.opsi.onReset();
@@ -3169,40 +3173,404 @@ export class PengelolaUI {
     this.tampilkanToast('Simulasi diatur ulang', 'info');
   }
 
-  /* ========================================================================
-     2b. Panel Mode Lanjutan (buka/tutup & sinkronisasi slider komposisi & arah)
-     ======================================================================== */
+  /**
+   * Mengubah tab aktif (Kontrol | Arus) dalam sidebar.
+   * @param {'kontrol'|'arus'} tab
+   */
+  setTabAktif(tab) {
+    const valid = ['kontrol', 'arus'];
+    const next = String(tab);
+    if (!valid.includes(next)) return;
 
-  togglePanelLanjutan() {
-    if (!this.panelLanjutan) return;
-    const terbuka = this.panelLanjutan.classList.contains('terbuka');
-    if (terbuka) {
-      this.tutupPanelLanjutan();
+    const sidebar = this.sidebarKendali;
+    const tabPanels = sidebar?.querySelector('.tab-panels');
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // Guard & Cancel: batalkan morph tinggi & listener transitionend dari perpindahan sebelumnya
+    this._sedangGantiTab = true;
+    clearTimeout(this._timerHeightTab);
+    if (sidebar) {
+      sidebar.removeEventListener('transitionend', this._tabMorphListener);
+      sidebar.style.removeProperty('height');
+      sidebar.style.removeProperty('transition');
+    }
+    if (tabPanels) tabPanels.style.overflow = '';
+
+    const aktifSaatIni = this.tombolTabList.find((t) => t.classList.contains('is-aktif'))?.dataset.tab;
+    if (next === aktifSaatIni) {
+      this._sedangGantiTab = false;
+      return;
+    }
+
+    // Ukur tinggi awal sebelum DOM pane diubah
+    const tinggiAwal = sidebar ? sidebar.getBoundingClientRect().height : 0;
+
+    // Pindahkan status aktif ke tombol & panel tujuan.
+    for (const tombol of this.tombolTabList) {
+      const aktif = tombol.dataset.tab === next;
+      tombol.classList.toggle('is-aktif', aktif);
+      tombol.setAttribute('aria-selected', aktif ? 'true' : 'false');
+    }
+
+    for (const panel of this.panelTabList) {
+      const aktif = panel.id === `tab-${next}`;
+      panel.classList.toggle('is-aktif', aktif);
+      if (aktif && next === 'arus') {
+        this._muatTampilanSliderLaju(this.state.lanjutanLajur);
+        this._perbaruiTautanResetPreset();
+      }
+    }
+
+    const selesaiMorph = () => {
+      if (sidebar) {
+        sidebar.style.removeProperty('height');
+        sidebar.style.removeProperty('transition');
+      }
+      if (tabPanels) tabPanels.style.overflow = '';
+      this._sedangGantiTab = false;
+      this._timerHeightTab = null;
+      this._tabMorphListener = null;
+    };
+
+    this._tabMorphListener = (event) => {
+      if (event.target !== sidebar || event.propertyName !== 'height') return;
+      selesaiMorph();
+    };
+
+    // Ukur tinggi target secara bersih (transition none, height auto) lalu clamp ke max-height
+    if (!reduced && sidebar && tabPanels && tinggiAwal > 0) {
+      sidebar.style.setProperty('transition', 'none', 'important');
+      sidebar.style.setProperty('height', 'auto', 'important');
+      void sidebar.offsetHeight;
+
+      const tinggiTargetRaw = sidebar.getBoundingClientRect().height;
+
+      const gaya = window.getComputedStyle(sidebar);
+      const maks = parseFloat(gaya.maxHeight);
+      const tinggiTarget = Number.isFinite(maks) ? Math.min(tinggiTargetRaw, maks) : tinggiTargetRaw;
+
+      // Lewati morph jika selisih kecil (hindari reflow/kedipan sia-sia)
+      if (Math.abs(tinggiTarget - tinggiAwal) < 2) {
+        selesaiMorph();
+      } else {
+        sidebar.style.setProperty('height', tinggiAwal + 'px', 'important');
+        void sidebar.offsetHeight;
+        sidebar.style.removeProperty('transition');
+        sidebar.style.setProperty('transition', 'height 320ms cubic-bezier(0.22, 1, 0.36, 1)', 'important');
+        void sidebar.offsetHeight;
+        sidebar.style.setProperty('height', tinggiTarget + 'px', 'important');
+
+        if (tabPanels) tabPanels.style.overflow = 'hidden';
+
+        sidebar.addEventListener('transitionend', this._tabMorphListener, { once: true });
+        this._timerHeightTab = setTimeout(() => {
+          this._tabMorphListener = null;
+          selesaiMorph();
+        }, 380);
+      }
     } else {
-      this.bukaPanelLanjutan();
+      selesaiMorph();
+    }
+
+    // Stagger hanya pada pane BARU (transform + opacity saja)
+    this._mulaiAnimasiMasukTab();
+
+    requestAnimationFrame(() => {
+      this._sinkronkanSemuaPill();
+      this._perbaruiIndikatorTabBar();
+    });
+  }
+
+  /**
+   * Mengubah tab aktif telemetri (Performa | Jalur & Lampu | Armada & Darurat).
+   * Tidak ada morph tinggi; hanya swap pane + indikator + opacity/translate stagger ringan.
+   * @param {'performa'|'jalur'|'armada'} tab
+   */
+  setTabTelemetriAktif(tab) {
+    const valid = ['performa', 'jalur', 'armada'];
+    const next = String(tab);
+    if (!valid.includes(next)) return;
+
+    const aktifSaatIni = this.tombolTabTelemetriList.find((t) =>
+      t.classList.contains('is-aktif')
+    )?.dataset.tab;
+    if (next === aktifSaatIni) return;
+
+    for (const tombol of this.tombolTabTelemetriList) {
+      const aktif = tombol.dataset.tab === next;
+      tombol.classList.toggle('is-aktif', aktif);
+      tombol.setAttribute('aria-selected', aktif ? 'true' : 'false');
+    }
+
+    if (this.barTabTelemetri) {
+      this.barTabTelemetri.setAttribute('data-tab-aktif', next);
+    }
+
+    for (const panel of this.panelTabTelemetriList) {
+      const aktif = panel.id === `tab-${next}`;
+      panel.classList.toggle('is-aktif', aktif);
+    }
+
+    this._mulaiAnimasiMasukTabTelemetri(next);
+
+    requestAnimationFrame(() => {
+      // Indikator diatur sepenuhnya oleh CSS [data-tab-aktif] + transform.
+    });
+  }
+
+  _mulaiAnimasiMasukTabTelemetri(tab) {
+    const panel = document.getElementById(`tab-${tab}`);
+    if (!panel) return;
+    const blok = Array.from(
+      panel.querySelectorAll('.item-kpi, .panel-sparkline, .tabel-jalur-baru, .strip-efisiensi, .tabel-komposisi, .panel-armada-kanan')
+    );
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) {
+      for (const el of blok) {
+        el.style.opacity = '1';
+        el.style.transform = 'none';
+        el.style.transition = 'none';
+      }
+      return;
+    }
+    for (let i = 0; i < blok.length; i += 1) {
+      const el = blok[i];
+      el.style.opacity = '0';
+      el.style.transform = 'translateX(10px)';
+      el.style.transition = 'opacity 220ms cubic-bezier(0.22, 1, 0.36, 1), transform 220ms cubic-bezier(0.22, 1, 0.36, 1)';
+      void el.offsetHeight;
+      el.style.opacity = '1';
+      el.style.transform = 'none';
+      setTimeout(() => {
+        el.style.transition = '';
+      }, 260);
     }
   }
 
-  bukaPanelLanjutan() {
-    if (!this.panelLanjutan || !this.btnToggleLanjutan) return;
-    this.panelLanjutan.classList.add('terbuka', 'is-open');
-    if (this.btnToggleLanjutan) {
-      this.btnToggleLanjutan.classList.add('aktif');
-      this.btnToggleLanjutan.setAttribute('aria-pressed', 'true');
-      this.btnToggleLanjutan.setAttribute('aria-expanded', 'true');
-    }
-
-    this._muatTampilanPanelLanjutan(this.state.lanjutanLajur);
+  /**
+   * Menggerakkan indikator garis bawah biru di tab bar ke tombol aktif.
+   * Posisi diatur sepenuhnya oleh CSS grid 50/50 + :has() transform,
+   * tanpa perhitungan inline offsetLeft/offsetWidth yang bentrok.
+   */
+  _perbaruiIndikatorTabBar() {
+    const indikator = this.sidebarKendali?.querySelector('.tab-indikator');
+    const aktif = this.tombolTabList.find((t) => t.classList.contains('is-aktif'));
+    if (!indikator || !aktif) return;
+    // CSS :has() di .tab-bar mengatur translateX(0%) / translateX(100%) sepenuhnya.
+    // Tidak ada inline style.left / style.width / style.transform di sini.
   }
 
-  tutupPanelLanjutan() {
-    if (!this.panelLanjutan) return;
-    this.panelLanjutan.classList.remove('terbuka', 'is-open');
-    if (this.btnToggleLanjutan) {
-      this.btnToggleLanjutan.classList.remove('aktif');
-      this.btnToggleLanjutan.setAttribute('aria-pressed', 'false');
-      this.btnToggleLanjutan.setAttribute('aria-expanded', 'false');
+  /**
+   * Memutar animasi stagger + spring pada blok kontrol dalam tab aktif.
+   * Arah kanan-ke-kiri (translateX), jeda dihitung hanya dari elemen yang terlihat.
+   * @param {HTMLElement|null} panel - Elemen .tab-panel yang aktif.
+   * @param {number} jedaMulaiMs - Jeda awal sebelum animasi mulai (ms).
+   * @param {boolean} inklusiFooter - Jika true, footer dijadikan urutan terakhir.
+   */
+  _mulaiAnimasiMasukTab(panel = null, jedaMulaiMs = 25, inklusiFooter = false) {
+    const target = panel || this.sidebarKendali?.querySelector('.tab-panel.is-aktif');
+    if (!target) return;
+
+    this._batalAnimasiMasukTab();
+    target.style.overflowX = 'hidden';
+
+    const blok = Array.from(target.querySelectorAll('.grup-kontrol:not([hidden]), .segmented-control:not([hidden])'));
+    const durasiTransform = 350;
+    const durasiOpacity = 240;
+    const jedaPerItem = 30;
+
+    for (let i = 0; i < blok.length; i += 1) {
+      const el = blok[i];
+      const jeda = jedaMulaiMs + i * jedaPerItem;
+
+      el.classList.remove('animasi-masuk-tab');
+      el.style.animation = 'none';
+      el.style.display = '';
+      void el.offsetWidth; // reflow untuk reset animasi
+
+      el.style.animation = `
+        masukTabTransform ${durasiTransform}ms cubic-bezier(0.34, 1.12, 0.64, 1) ${jeda}ms both,
+        masukTabOpacity ${durasiOpacity}ms cubic-bezier(0.22, 1, 0.36, 1) ${jeda}ms both
+      `;
+      el.style.animationFillMode = 'both';
+
+      const hapus = () => {
+        el.style.animation = '';
+        el.classList.add('animasi-masuk-selesai');
+      };
+      clearTimeout(el._animasiTimer);
+      el._animasiTimer = setTimeout(hapus, jeda + durasiTransform + 40);
     }
+
+    if (inklusiFooter) {
+      const footer = this.sidebarKendali?.querySelector('.grup-aksi-sidebar');
+      if (footer) {
+        const jedaFooter = jedaMulaiMs + blok.length * jedaPerItem + 25;
+        this._mulaiAnimasiMasukFooter(footer, jedaFooter);
+      }
+    }
+  }
+
+  /**
+   * Memutar animasi stagger pada footer (`Mulai`, `Reset`, `Simpan sesi`)
+   * sebagai urutan terakhir saat buka sidebar / initial load.
+   * @param {HTMLElement} footer
+   * @param {number} jedaMs
+   */
+  _mulaiAnimasiMasukFooter(footer, jedaMs) {
+    const durasiTransform = 350;
+    const durasiOpacity = 240;
+
+    footer.classList.remove('animasi-masuk-tab');
+    footer.style.animation = 'none';
+    footer.style.display = '';
+    void footer.offsetWidth;
+
+    footer.style.animation = `
+      masukTabTransform ${durasiTransform}ms cubic-bezier(0.34, 1.12, 0.64, 1) ${jedaMs}ms both,
+      masukTabOpacity ${durasiOpacity}ms cubic-bezier(0.22, 1, 0.36, 1) ${jedaMs}ms both
+    `;
+    footer.style.animationFillMode = 'both';
+
+    const hapus = () => {
+      footer.style.animation = '';
+      footer.classList.add('animasi-masuk-selesai');
+    };
+    clearTimeout(footer._animasiTimer);
+    footer._animasiTimer = setTimeout(hapus, jedaMs + durasiTransform + 40);
+  }
+
+  /**
+   * Membatalkan timer animasi pending pada elemen (digunakan saat klik cepat).
+   */
+  _batalAnimasiMasukTab() {
+    const selesai = this.sidebarKendali?.querySelectorAll('.animasi-masuk-tab, .animasi-masuk-selesai') || [];
+    for (const el of selesai) {
+      clearTimeout(el._animasiTimer);
+      el.style.animation = '';
+      el.classList.remove('animasi-masuk-tab', 'animasi-masuk-selesai');
+    }
+  }
+
+  /**
+   * Memuat nilai slider Laju Spawn untuk lengan yang sedang dipilih,
+   * tanpa menimpa nilai lengan lain (setiap lengan menyimpan spawn mandiri).
+   * @param {'BARAT'|'TIMUR'|'UTARA'|'SELATAN'} lengan
+   */
+  _muatTampilanSliderLaju(lengan) {
+    const jalan = String(lengan || this.state.lanjutanLajur || 'BARAT').toUpperCase();
+    const nilai = this._bacaSpawnPerLengan(jalan);
+    if (!this.sliderSpawnLaju || !this.labelSpawnLaju) return;
+
+    const fmtSpawn = (v) => `${v.toFixed(2)}/dtk`;
+    this.animasikanSliderKe(this.sliderSpawnLaju, nilai, { formatLabelFn: fmtSpawn });
+    this._tulisLabelAngka(this.labelSpawnLaju, nilai);
+    this.sliderSpawnLaju.dataset.lengan = jalan;
+  }
+
+  /**
+   * Membaca nilai spawn tersimpan untuk satu lengan (state per-lengan).
+   */
+  _bacaSpawnPerLengan(lengan) {
+    const jalan = String(lengan || '').toUpperCase();
+    switch (jalan) {
+      case 'UTARA': return Number.isFinite(this.state.spawnUtara) ? this.state.spawnUtara : PengelolaUI.STATE_AWAL.spawnUtara;
+      case 'TIMUR': return Number.isFinite(this.state.spawnTimur) ? this.state.spawnTimur : PengelolaUI.STATE_AWAL.spawnTimur;
+      case 'SELATAN': return Number.isFinite(this.state.spawnSelatan) ? this.state.spawnSelatan : PengelolaUI.STATE_AWAL.spawnSelatan;
+      case 'BARAT':
+      default: return Number.isFinite(this.state.spawnBarat) ? this.state.spawnBarat : PengelolaUI.STATE_AWAL.spawnBarat;
+    }
+  }
+
+  /**
+   * Menangani geser slider Laju Spawn dinamis: simpan ke lengan aktif,
+   * pindah dropdown ke Kustom, tampilkan tautan mikro + Reset preset.
+   */
+  _tanganiGeserSliderLaju() {
+    const jalan = this.sliderSpawnLaju.dataset.lengan || this.state.lanjutanLajur;
+    const nilai = Number(this.sliderSpawnLaju.value);
+    if (!Number.isFinite(nilai)) return;
+
+    const min = Number(this.sliderSpawnLaju.min) || 0.05;
+    const max = Number(this.sliderSpawnLaju.max) || 0.80;
+    const pct = ((nilai - min) / (max - min)) * 100;
+    this.sliderSpawnLaju.style.setProperty('--slider-pct', `${pct}%`);
+
+    this._simpanSpawnPerLengan(jalan, nilai);
+    this._tulisLabelAngka(this.labelSpawnLaju, nilai);
+    this._masukModeKustom();
+    this._perbaruiTautanResetPreset();
+
+    if (typeof this.opsi.onSpawnRateChange === 'function') {
+      this.opsi.onSpawnRateChange({
+        jalur: jalan,
+        utara: this.state.spawnUtara,
+        timur: this.state.spawnTimur,
+        selatan: this.state.spawnSelatan,
+        barat: this.state.spawnBarat,
+        preset: this.state.preset,
+      });
+    }
+  }
+
+  /**
+   * Menyimpan nilai spawn ke state per-lengan tanpa menimpa lengan lain.
+   */
+  _simpanSpawnPerLengan(lengan, nilai) {
+    const jalan = String(lengan || '').toUpperCase();
+    switch (jalan) {
+      case 'UTARA': this.state.spawnUtara = nilai; break;
+      case 'TIMUR': this.state.spawnTimur = nilai; break;
+      case 'SELATAN': this.state.spawnSelatan = nilai; break;
+      case 'BARAT':
+      default: this.state.spawnBarat = nilai; break;
+    }
+  }
+
+  /**
+   * Memindah dropdown Skenario ke Kustom dan menyimpan referensi preset terakhir,
+   * lalu menampilkan baris tautan mikro dan tautan Reset preset.
+   */
+  _masukModeKustom() {
+    const referensi = this.state.preset !== 'KUSTOM' ? this.state.preset : this.state.presetTerakhir;
+    if (referensi !== 'KUSTOM') {
+      this.state.presetTerakhir = referensi;
+    }
+    this.state.preset = 'KUSTOM';
+    this.state.eventAktif = 'kustom';
+    if (this.selectPreset) this.selectPreset.value = 'kustom';
+    this._perbaruiVisibilitasFase('kustom');
+    this._tampilkanBarisTautanMikro(true);
+    this._perbaruiTautanResetPreset();
+  }
+
+  /**
+   * Mengatur visibilitas baris tautan mikro (Diatur manual / Edit di Arus).
+   */
+  _tampilkanBarisTautanMikro(tampilkan) {
+    if (!this.barisTautanMikro) return;
+    this.barisTautanMikro.hidden = !tampilkan;
+  }
+
+  /**
+   * Menampilkan atau menyembunyikan tautan Reset preset di tab Arus.
+   * Tautan aktif hanya saat nilai berbeda dari preset terakhir atau mode Kustom.
+   */
+  _perbaruiTautanResetPreset() {
+    if (!this.tautanResetPreset) return;
+    const aktif = this.state.preset === 'KUSTOM';
+    this.tautanResetPreset.hidden = !aktif;
+  }
+
+  /**
+   * Mengembalikan seluruh parameter ke referensi preset terakhir (Reset preset).
+   */
+  resetPreset() {
+    const referensi = this.state.presetTerakhir || 'KULIAH_NORMAL';
+    this.setPreset(referensi, { pemicuCallback: true });
+    this._tampilkanBarisTautanMikro(false);
+    this._perbaruiTautanResetPreset();
+    this._muatTampilanSliderLaju(this.state.lanjutanLajur);
   }
 
   /**
@@ -3227,6 +3595,7 @@ export class PengelolaUI {
     }
 
     this._muatTampilanPanelLanjutan(nilai);
+    this._muatTampilanSliderLaju(nilai);
   }
 
   /**
@@ -3275,14 +3644,20 @@ export class PengelolaUI {
     this.labelVehMobil.textContent = `${Math.round(mobil)}%`;
     this.labelVehTruk.textContent = `${Math.round(truk)}%`;
 
+    const min = Number(this.sliderVehMotor.min) || 0;
+    const max = Number(this.sliderVehMotor.max) || 100;
+    const pctVeh = ((motor - min) / (max - min)) * 100;
+    const pctMobil = ((mobil - min) / (max - min)) * 100;
+    const pctTruk = ((truk - min) / (max - min)) * 100;
+    this.sliderVehMotor.style.setProperty('--slider-pct', `${pctVeh}%`);
+    this.sliderVehMobil.style.setProperty('--slider-pct', `${pctMobil}%`);
+    this.sliderVehTruk.style.setProperty('--slider-pct', `${pctTruk}%`);
+
     // Tulis hanya ke objek parameter milik lengan aktif (tidak menimpa lengan lain)
     this.#komposisiPerLengan[jalur] = { motor, mobil, truk };
 
-    this.state.preset = 'KUSTOM';
-    if (this.selectPreset) {
-      this.selectPreset.value = 'kustom';
-    }
-    this._perbaruiVisibilitasFase('kustom');
+    this._masukModeKustom();
+    this._perbaruiTautanResetPreset();
 
     if (typeof this.opsi.onSpawnRateChange === 'function') {
       this.opsi.onSpawnRateChange({
@@ -3316,14 +3691,20 @@ export class PengelolaUI {
     this.labelDirKiri.textContent = `${Math.round(kiri)}%`;
     this.labelDirKanan.textContent = `${Math.round(kanan)}%`;
 
+    const min = Number(this.sliderDirLurus.min) || 0;
+    const max = Number(this.sliderDirLurus.max) || 100;
+    const pctLurus = ((lurus - min) / (max - min)) * 100;
+    const pctKiri = ((kiri - min) / (max - min)) * 100;
+    const pctKanan = ((kanan - min) / (max - min)) * 100;
+    this.sliderDirLurus.style.setProperty('--slider-pct', `${pctLurus}%`);
+    this.sliderDirKiri.style.setProperty('--slider-pct', `${pctKiri}%`);
+    this.sliderDirKanan.style.setProperty('--slider-pct', `${pctKanan}%`);
+
     // Tulis hanya ke objek parameter milik lengan aktif (tidak menimpa lengan lain)
     this.#arahBelokPerLengan[jalur] = { lurus, kiri, kanan };
 
-    this.state.preset = 'KUSTOM';
-    if (this.selectPreset) {
-      this.selectPreset.value = 'kustom';
-    }
-    this._perbaruiVisibilitasFase('kustom');
+    this._masukModeKustom();
+    this._perbaruiTautanResetPreset();
 
     if (typeof this.opsi.onSpawnRateChange === 'function') {
       this.opsi.onSpawnRateChange({
@@ -3656,81 +4037,274 @@ export class PengelolaUI {
       this.badgeModeAktif.classList.toggle('mode-statis', !isResponsif);
     }
 
+    // Status fase live (titik + teks + badge)
+    if (this.teksFaseLive || this.titikFase) {
+      const aktif = snapshot.pengendali?.jalurAktif || '-';
+      const fase = String(snapshot.pengendali?.statusFase || 'MERAH').toUpperCase();
+      const sisa = Number(snapshot.pengendali?.sisaWaktu) || 0;
+      let warna = 'var(--ts-merah)';
+      if (fase === 'HIJAU') warna = 'var(--ts-hijau)';
+      else if (fase === 'KUNING') warna = 'var(--ts-kuning)';
+      if (this.titikFase) this.titikFase.style.backgroundColor = warna;
+      if (this.teksFaseLive) {
+        this.teksFaseLive.textContent = `${aktif} ${fase} · ${this._formatAngka(sisa)} dtk`;
+      }
+    }
+
     // Durasi sesi
-    const elDurasi = document.getElementById('out-durasi-sesi');
-    if (elDurasi) {
-      elDurasi.textContent = this._formatDurasi(snapshot.waktuSimulasi);
+    if (this.outDurasi) {
+      this.outDurasi.textContent = this._formatDurasi(snapshot.waktuSimulasi);
     }
 
     // Rata-rata tunggu (AWT)
-    const elAwat = document.getElementById('out-awt-utama');
-    if (elAwat) {
-      elAwat.textContent = `${this._formatAngka(snapshot.awtDetik)} dtk`;
+    if (this.outAwat) {
+      this.outAwat.textContent = `${this._formatAngka(snapshot.awtDetik)} dtk`;
     }
 
-    // Throughput
-    const elThroughput = document.getElementById('out-throughput');
-    if (elThroughput) {
-      elThroughput.textContent = String(Math.floor(Number(snapshot.totalThroughput) || 0));
+    // Throughput: (total lolos / durasi simulasi detik) * 60 -> kend/mnt
+    if (this.outThroughput) {
+      const durasi = Number(snapshot.waktuSimulasi) || 0;
+      const totalLolos = Number(snapshot.total_lolos) || 0;
+      const throughput = durasi > 0 ? (totalLolos / durasi) * 60 : 0;
+      this.outThroughput.textContent = `${this._formatAngka(throughput, 1)} kend/mnt`;
     }
 
-    // Rata-rata respons darurat
-    const elRespons = document.getElementById('out-avg-respons-darurat');
-    if (elRespons) {
-      elRespons.textContent = this._formatResponsDarurat(snapshot.avgResponsDarurat);
+    // SMP per menit
+    if (this.outSmpPerMenit) {
+      this.outSmpPerMenit.textContent = `${this._formatAngka(Number(snapshot.smp_per_menit) || 0)} SMP/mnt`;
     }
 
-    // Antrean aktif
-    const elAntrean = document.getElementById('out-antrean-aktif');
-    if (elAntrean) {
-      elAntrean.textContent = `${Number(snapshot.totalAntreanAktif) || 0} kendaraan`;
+    // Siklus
+    if (this.outSiklus) {
+      this.outSiklus.textContent = `Fase ${Number(snapshot.total_siklus) || 0}`;
     }
 
-    // Tabel status keempat jalur
-    const tbody = document.getElementById('tabel-status-jalur');
-    if (!tbody || !Array.isArray(snapshot.statusPerJalur)) return;
+    // Tunggu terlama
+    if (this.outTungguTerlama) {
+      this.outTungguTerlama.textContent = `${this._formatAngka(Number(snapshot.tunggu_terlama) || 0)} dtk`;
+    }
 
-    const barisLama = Array.from(tbody.querySelectorAll('tr'));
-    const statusByJalur = new Map();
-    for (const s of snapshot.statusPerJalur) {
-      if (s?.namaJalur) {
-        statusByJalur.set(String(s.namaJalur).toUpperCase(), s);
+    // Hijau terbuang
+    if (this.outHijauTerbuang) {
+      this.outHijauTerbuang.textContent = `${this._formatAngka(Number(snapshot.hijau_terbuang) || 0)} dtk`;
+    }
+
+    // Early cut-off
+    if (this.outEarlyCutoff) {
+      this.outEarlyCutoff.textContent = `${Number(snapshot.early_cut_off_count) || 0} kali`;
+    }
+
+    // Starvation guard
+    if (this.outStarvation) {
+      this.outStarvation.textContent = `${Number(snapshot.starvation_guard_count) || 0} kali`;
+    }
+
+    // Darurat respons
+    const darurat = snapshot.darurat || {};
+    const jumlahSelesai = Number(darurat.jumlahSelesai) || 0;
+    if (this.outResponsRata) {
+      this.outResponsRata.textContent = this._formatResponsDarurat(
+        jumlahSelesai > 0 ? snapshot.rata_respon_darurat : null
+      );
+    }
+    if (this.outResponsCepatLama) {
+      const log = Array.isArray(snapshot.log_darurat) ? snapshot.log_darurat : [];
+      let tercepat = null;
+      let terlama = null;
+      for (const e of log) {
+        const r = Number(e.waktu_respon_detik) || 0;
+        if (tercepat === null || r < tercepat) tercepat = r;
+        if (terlama === null || r > terlama) terlama = r;
+      }
+      this.outResponsCepatLama.textContent =
+        tercepat === null ? '- / - dtk' : `${this._formatAngka(tercepat)} / ${this._formatAngka(terlama)} dtk`;
+    }
+    if (this.outTotalHold) {
+      this.outTotalHold.textContent = `${Number(snapshot.total_hold_count) || 0} kali · ${this._formatAngka(Number(snapshot.total_hold_detik) || 0)} dtk`;
+    }
+
+    // Komposisi armada (tab Armada)
+    if (this.tbodyKomposisi) {
+      const komposisi = snapshot.komposisi_lolos || {};
+      const totalUnit =
+        Number(komposisi.MOTOR) + Number(komposisi.MOBIL) + Number(komposisi.TRUK) + Number(komposisi.AMBULANS);
+      const totalSmp = Number(snapshot.total_smp_lolos) || 0;
+      if (this.outTotalUnit) this.outTotalUnit.textContent = String(totalUnit || 0);
+      if (this.outTotalSmp) this.outTotalSmp.textContent = this._formatAngka(totalSmp, 2);
+
+      const urutanKelas = ['MOTOR', 'MOBIL', 'TRUK', 'AMBULANS'];
+      for (let i = 0; i < urutanKelas.length; i += 1) {
+        const kelas = urutanKelas[i];
+        const baris = this.tbodyKomposisi.children[i];
+        if (!baris) continue;
+        const unit = Number(komposisi[kelas]) || 0;
+        const smp = Number((komposisi[kelas] === undefined ? 0 : komposisi[kelas])) * (kelas === 'MOTOR' ? 0.5 : kelas === 'TRUK' ? 2.5 : 1);
+        const selUnit = baris.children[2];
+        const selSmp = baris.children[3];
+        const selPorsi = baris.querySelector('.bar-porsi');
+        const selTeks = baris.querySelector('.teks-porsi');
+        if (selUnit) selUnit.textContent = String(unit || 0);
+        if (selSmp) selSmp.textContent = this._formatAngka(smp, 2);
+        const pct = totalUnit > 0 ? Math.round((unit / totalUnit) * 100) : 0;
+        if (selPorsi) selPorsi.style.setProperty('--pct', `${pct}%`);
+        if (selTeks) selTeks.textContent = `${pct}%`;
+      }
+      const barisTotal = this.tbodyKomposisi.querySelector('.baris-total');
+      if (barisTotal) {
+        const selUnitTot = barisTotal.children[2];
+        const selSmpTot = barisTotal.children[3];
+        if (selUnitTot) selUnitTot.textContent = String(totalUnit || 0);
+        if (selSmpTot) selSmpTot.textContent = this._formatAngka(totalSmp, 2);
+      }
+      const selTotalPorsi = document.getElementById('out-total-porsi');
+      if (selTotalPorsi) {
+        selTotalPorsi.textContent = totalUnit > 0 ? '100%' : '0%';
       }
     }
 
-    const urutanJalur = ['UTARA', 'TIMUR', 'SELATAN', 'BARAT'];
-
-    for (let i = 0; i < barisLama.length; i += 1) {
-      const baris = barisLama[i];
-      const namaJalur = urutanJalur[i];
-      const status = statusByJalur.get(namaJalur);
-      if (!status) continue;
-
-      const selLampu = baris.querySelector('.titik-lampu');
-      if (selLampu) {
-        selLampu.className = 'titik-lampu';
-        const isHijau = status.statusLampu === 'HIJAU';
-        const isKuning = status.statusLampu === 'KUNING';
-        selLampu.classList.add(
-          isHijau ? 'is-hijau' : isKuning ? 'is-kuning' : 'is-merah'
-        );
-        const labelAkses =
-          isHijau ? 'Lampu hijau' : isKuning ? 'Lampu kuning' : 'Lampu merah';
-        selLampu.setAttribute('aria-label', labelAkses);
+    // Log darurat 3 terakhir (tab Armada)
+    if (this.tbodyDarurat) {
+      const log = Array.isArray(snapshot.log_darurat) ? snapshot.log_darurat : [];
+      const terakhir = log.slice(-3).reverse();
+      if (terakhir.length === 0) {
+        this.tbodyDarurat.innerHTML = '<tr><td colspan="4">Belum ada kejadian darurat</td></tr>';
+      } else {
+        this.tbodyDarurat.innerHTML = '';
+        for (const e of terakhir) {
+          const detik = Number(e.waktu_deteksi_detik) || 0;
+          const menit = Math.floor(detik / 60).toString().padStart(2, '0');
+          const detikSisa = (detik % 60).toString().padStart(2, '0');
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td>${menit}:${detikSisa}</td>
+            <td>${String(e.jalur_asal || '-')}</td>
+            <td class="angka-tabular">${this._formatAngka(Number(e.waktu_respon_detik) || 0)} dtk</td>
+            <td>${String(e.status || 'Langsung')}</td>
+          `;
+          this.tbodyDarurat.appendChild(tr);
+        }
       }
+    }
 
-      const selAntrean = baris.querySelector('.angka-tabular');
-      if (selAntrean) {
-        const smpTeks = status.totalSmp !== undefined
-          ? ` (${this._formatAngka(status.totalSmp, 2)})`
-          : '';
-        selAntrean.textContent = `${Number(status.jumlahAntrean) || 0}${smpTeks}`;
+    // Tabel Jalur & Lampu (tab Jalur)
+    if (this.tbodyJalurBaru) {
+      const statusByJalur = new Map();
+      for (const s of Array.isArray(snapshot.statusPerJalur) ? snapshot.statusPerJalur : []) {
+        if (s?.namaJalur) statusByJalur.set(String(s.namaJalur).toUpperCase(), s);
       }
+      const merahBerjalan = snapshot.merah_berjalan_per_jalur || {};
+      const merahRata = snapshot.merah_rata_per_jalur || {};
+      const lolosPerJalur = snapshot.lolos_per_jalur || {};
+      const tungguMaksPerJalur = snapshot.tunggu_maks_per_jalur || {};
+      const urutanJalur = ['UTARA', 'TIMUR', 'SELATAN', 'BARAT'];
+      this.tbodyJalurBaru.innerHTML = '';
+      for (const nama of urutanJalur) {
+        const s = statusByJalur.get(nama) || {};
+        const tr = document.createElement('tr');
+        const isHijau = s.statusLampu === 'HIJAU';
+        const isKuning = s.statusLampu === 'KUNING';
+        const warna = isHijau ? 'is-hijau' : isKuning ? 'is-kuning' : 'is-merah';
+        const lolos = Number(lolosPerJalur[nama]) || 0;
+        const merahJalan = this._formatAngka(Number(merahBerjalan[nama]) || 0);
+        const merahRataVal = merahRata[nama] === null ? '-' : `${this._formatAngka(Number(merahRata[nama]))} dtk`;
+        const tungguMaks = this._formatAngka(Number(tungguMaksPerJalur[nama]) || 0);
+        tr.innerHTML = `
+          <td>
+            <span class="sel-jalur">
+              <span class="titik-lampu ${warna}" role="img" aria-label="Lampu ${warna}"></span>
+              <span>${String(s.label || nama)}</span>
+            </span>
+          </td>
+          <td class="angka-tabular">${Number(s.jumlahAntrean) || 0} <span class="sel-smp">(${this._formatAngka(Number(s.totalSmp) || 0, 2)})</span></td>
+          <td class="angka-tabular">${lolos}</td>
+          <td class="angka-tabular">${merahJalan} dtk</td>
+          <td class="angka-tabular">${merahRataVal}</td>
+          <td class="angka-tabular">${this._formatAngka(Number(s.durasiHijauTerakhir) || 0)} dtk</td>
+          <td class="angka-tabular">${tungguMaks} dtk</td>
+        `;
+        this.tbodyJalurBaru.appendChild(tr);
+      }
+    }
 
-      const selHijau = baris.querySelector('.sel-hijau-terakhir');
-      if (selHijau) {
-        const durasi = Number(status.durasiHijauTerakhir) || 0;
-        selHijau.textContent = `${this._formatAngka(durasi)} dtk`;
+    // Sparkline (tab Performa)
+    if (this.garisSpark && this.isiSpark) {
+      const riwayat = Array.isArray(snapshot.riwayat_smp_60) ? snapshot.riwayat_smp_60 : [];
+      const aktif = Number(snapshot.total_antrean_mendekat) || 0;
+      const smpAktif = Number(snapshot.total_smp_aktif) || 0;
+      const puncak = riwayat.length > 0 ? Math.max(...riwayat) : 0;
+      if (this.outSparkAktif) this.outSparkAktif.textContent = `Aktif: ${aktif} kend (${this._formatAngka(smpAktif, 2)} SMP)`;
+      if (this.outSparkPuncak) this.outSparkPuncak.textContent = `Puncak: ${Math.floor(puncak)} kend (${this._formatAngka(puncak, 2)} SMP)`;
+
+      // Kondisi simpang
+      let kondisi = '-';
+      const awt = Number(snapshot.awtDetik) || 0;
+      if (snapshot.sedangBerjalan) {
+        kondisi = awt <= 15 ? 'Lancar' : awt <= 30 ? 'Sedang' : 'Padat';
+      }
+      if (this.kondisiSimpang) this.kondisiSimpang.textContent = kondisi;
+
+      // Gambar polyline + area
+      if (riwayat.length > 1) {
+        const lebar = 540;
+        const tinggi = 92;
+        const maks = Math.max(...riwayat) || 1;
+        const titik = [];
+        const area = [];
+        const langkah = lebar / (riwayat.length - 1);
+        for (let i = 0; i < riwayat.length; i += 1) {
+          const x = Math.round(i * langkah);
+          const y = Math.round(tinggi - (riwayat[i] / maks) * (tinggi - 8));
+          titik.push(`${x},${y}`);
+          if (i === 0) area.push(`${x},${tinggi}`);
+          area.push(`${x},${y}`);
+          if (i === riwayat.length - 1) area.push(`${x},${tinggi}`);
+        }
+        this.garisSpark.setAttribute('points', titik.join(' '));
+        this.isiSpark.setAttribute('d', `M${area.join(' L')} Z`);
+      } else {
+        this.garisSpark.setAttribute('points', '');
+        this.isiSpark.setAttribute('d', '');
+      }
+    }
+
+    // Tabel status keempat jalur (kartu lama, jika masih ada di DOM)
+    const tbodyLama = document.getElementById('tabel-status-jalur');
+    if (tbodyLama && Array.isArray(snapshot.statusPerJalur)) {
+      const barisLama = Array.from(tbodyLama.querySelectorAll('tr'));
+      const statusByJalur = new Map();
+      for (const s of snapshot.statusPerJalur) {
+        if (s?.namaJalur) statusByJalur.set(String(s.namaJalur).toUpperCase(), s);
+      }
+      const urutanJalur = ['UTARA', 'TIMUR', 'SELATAN', 'BARAT'];
+      for (let i = 0; i < barisLama.length; i += 1) {
+        const baris = barisLama[i];
+        const namaJalur = urutanJalur[i];
+        const status = statusByJalur.get(namaJalur);
+        if (!status) continue;
+        const selLampu = baris.querySelector('.titik-lampu');
+        if (selLampu) {
+          selLampu.className = 'titik-lampu';
+          const isHijau = status.statusLampu === 'HIJAU';
+          const isKuning = status.statusLampu === 'KUNING';
+          selLampu.classList.add(
+            isHijau ? 'is-hijau' : isKuning ? 'is-kuning' : 'is-merah'
+          );
+          const labelAkses =
+            isHijau ? 'Lampu hijau' : isKuning ? 'Lampu kuning' : 'Lampu merah';
+          selLampu.setAttribute('aria-label', labelAkses);
+        }
+        const selAntrean = baris.querySelector('.angka-tabular');
+        if (selAntrean) {
+          const smpTeks = status.totalSmp !== undefined
+            ? ` (${this._formatAngka(status.totalSmp, 2)})`
+            : '';
+          selAntrean.textContent = `${Number(status.jumlahAntrean) || 0}${smpTeks}`;
+        }
+        const selHijau = baris.querySelector('.sel-hijau-terakhir');
+        if (selHijau) {
+          const durasi = Number(status.durasiHijauTerakhir) || 0;
+          selHijau.textContent = `${this._formatAngka(durasi)} dtk`;
+        }
       }
     }
   }

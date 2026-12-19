@@ -10,7 +10,8 @@
     href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="./css/style.css?v=126" />
+  <link rel="stylesheet" href="./css/style.css?v=147" />
+  <link rel="icon" type="image/png" href="./assets/favicon.png?v=1" />
   <script>
     if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       document.documentElement.classList.add('siap-animasi-hud');
@@ -64,239 +65,147 @@
       </div>
 
       <div class="sidebar-isi">
-        <!-- Mode Pengendali -->
-        <div class="grup-kontrol">
-          <span id="label-mode-pengendali" class="label-kontrol">Mode pengendali</span>
-          <div
-            class="segmented-control dua-kolom"
-            role="radiogroup"
-            aria-labelledby="label-mode-pengendali"
-            data-kolom="2"
-          >
-            <span class="segmented-pill" aria-hidden="true"></span>
-            <label class="segmented-btn is-aktif" data-mode="STATIS">
-              <input type="radio" name="mode" value="STATIS" checked />
-              <span class="segmented-btn-teks">Statis</span>
-            </label>
-            <label class="segmented-btn" data-mode="RESPONSIF">
-              <input type="radio" name="mode" value="RESPONSIF" />
-              <span class="segmented-btn-teks">Responsif</span>
-            </label>
-          </div>
+        <!-- Tab bar Kontrol | Arus -->
+        <div class="tab-bar">
+          <span class="tab-indikator"></span>
+          <button type="button" class="tab-btn is-aktif" data-tab="kontrol" role="tab" aria-selected="true">Kontrol</button>
+          <button type="button" class="tab-btn" data-tab="arus" role="tab" aria-selected="false">Arus</button>
         </div>
 
-        <!-- Durasi Hijau Statis (hanya tampil saat mode STATIS) -->
-        <div class="grup-kontrol grup-durasi-hijau-statis" id="grup-durasi-hijau-statis" data-visible="true">
-          <div class="baris-durasi-hijau">
-            <span class="label-kontrol">Durasi Hijau Statis</span>
-            <span id="label-durasi-hijau-statis" class="nilai-durasi-hijau angka-tabular">15 dtk</span>
-          </div>
-          <div class="baris-slider-durasi">
-            <input
-              type="range"
-              id="input-durasi-hijau-statis"
-              class="input-slider-durasi"
-              min="6"
-              max="30"
-              step="1"
-              value="15"
-              style="--slider-pct: 37.5%"
-            />
-          </div>
-          <div class="baris-preset-durasi">
-            <div class="segmented-control tiga-kolom">
-              <button type="button" class="segmented-btn tombol-preset-durasi" data-durasi="20">Pagi 20d</button>
-              <button type="button" class="segmented-btn tombol-preset-durasi is-aktif" data-durasi="15">Siang 15d</button>
-              <button type="button" class="segmented-btn tombol-preset-durasi" data-durasi="10">Malam 10d</button>
-              <div id="pil-preset-durasi" class="pil-preset-durasi"></div>
+      <!-- Area isi tab (scrollable) -->
+      <div class="tab-panels">
+        <!-- Tab 1: Kontrol -->
+        <div class="tab-panel is-aktif" id="tab-kontrol">
+          <!-- Mode Pengendali -->
+          <div class="grup-kontrol">
+            <span id="label-mode-pengendali" class="label-kontrol">Mode pengendali</span>
+            <div
+              class="segmented-control dua-kolom"
+              role="radiogroup"
+              aria-labelledby="label-mode-pengendali"
+              data-kolom="2"
+            >
+              <span class="segmented-pill" aria-hidden="true"></span>
+              <label class="segmented-btn is-aktif" data-mode="STATIS">
+                <input type="radio" name="mode" value="STATIS" checked />
+                <span class="segmented-btn-teks">Statis</span>
+              </label>
+              <label class="segmented-btn" data-mode="RESPONSIF">
+                <input type="radio" name="mode" value="RESPONSIF" />
+                <span class="segmented-btn-teks">Responsif</span>
+              </label>
             </div>
           </div>
-        </div>
 
-        <!-- Skenario -->
-        <div class="grup-kontrol skenario-grup">
-          <div class="skenario-header">
-            <span class="label-kontrol">Skenario</span>
-            <button
-              type="button"
-              id="btn-toggle-lanjutan"
-              class="tombol-toggle-lanjutan"
-              aria-label="Buka panel mode lanjutan"
-              aria-controls="panel-lanjutan"
-            >
-              Mode Lanjutan
-            </button>
-          </div>
-          <select id="input-preset-kepadatan" class="input-pilih">
-            <option value="kuliah_normal" selected>Hari Kuliah Normal</option>
-            <option value="wisuda">Wisuda</option>
-            <option value="pkkmb">PKKMB</option>
-            <option value="gdemanik">Event Gde Manik / GOR</option>
-            <option value="pembangunan_malam">Pembangunan Kampus (Malam)</option>
-            <option value="kustom">Kustom</option>
-          </select>
-
-          <!-- Segmented toggle Fase Kedatangan | Bubaran (diubah DOM oleh JS) -->
-          <div id="grup-fase" class="grup-fase">
-            <div class="grup-fase-inner grup-kontrol">
-              <span class="label-kontrol" id="label-fase">Fase</span>
-              <div
-                class="segmented-control dua-kolom"
-                role="radiogroup"
-                aria-labelledby="label-fase"
-                data-kolom="2"
-              >
-                <span class="segmented-pill" aria-hidden="true"></span>
-                <label class="segmented-btn is-aktif" data-fase="KEDATANGAN">
-                  <input type="radio" name="fase" value="KEDATANGAN" checked />
-                  <span class="segmented-btn-teks">Kedatangan</span>
-                </label>
-                <label class="segmented-btn" data-fase="BUBARAN">
-                  <input type="radio" name="fase" value="BUBARAN" />
-                  <span class="segmented-btn-teks">Bubaran</span>
-                </label>
+          <!-- Durasi Hijau Statis (hanya tampil saat mode STATIS) -->
+          <div class="grup-kontrol grup-durasi-hijau-statis" id="grup-durasi-hijau-statis" data-visible="true">
+            <div class="durasi-statis-inner">
+              <div class="baris-durasi-hijau">
+                <span class="label-kontrol">Durasi Hijau Statis</span>
+                <span id="label-durasi-hijau-statis" class="nilai-durasi-hijau angka-tabular">15 dtk</span>
+              </div>
+              <div class="baris-slider-durasi">
+                <input
+                  type="range"
+                  id="input-durasi-hijau-statis"
+                  class="input-slider-durasi"
+                  min="6"
+                  max="30"
+                  step="1"
+                  value="15"
+                  style="--slider-pct: 37.5%"
+                />
+              </div>
+              <div class="baris-preset-durasi">
+                <div class="segmented-control tiga-kolom">
+                  <button type="button" class="segmented-btn tombol-preset-durasi" data-durasi="20">Pagi 20d</button>
+                  <button type="button" class="segmented-btn tombol-preset-durasi is-aktif" data-durasi="15">Siang 15d</button>
+                  <button type="button" class="segmented-btn tombol-preset-durasi" data-durasi="10">Malam 10d</button>
+                  <div id="pil-preset-durasi" class="pil-preset-durasi"></div>
+                </div>
               </div>
             </div>
           </div>
-        </div>
 
-        <!-- Slider Spawn Per Lajar -->
-        <div class="grup-kontrol">
-          <label class="label-kontrol" for="input-spawn-utara">
-            <span>Spawn Utara</span>
-            <span id="val-spawn-utara" class="nilai-slider angka-tabular" data-nilai-for="input-spawn-utara" data-satuan="/dtk">0.15/dtk</span>
-          </label>
-          <input
-            type="range"
-            id="input-spawn-utara"
-            class="input-slider"
-            min="0.05"
-            max="0.80"
-            step="0.05"
-            value="0.15"
-          />
-        </div>
+          <!-- Skenario -->
+          <div class="grup-kontrol skenario-grup">
+            <span class="label-kontrol">Skenario</span>
+            <select id="input-preset-kepadatan" class="input-pilih">
+              <option value="kuliah_normal" selected>Hari Kuliah Normal</option>
+              <option value="wisuda">Wisuda</option>
+              <option value="pkkmb">PKKMB</option>
+              <option value="gdemanik">Event Gde Manik / GOR</option>
+              <option value="pembangunan_malam">Pembangunan Kampus (Malam)</option>
+              <option value="kustom">Kustom</option>
+            </select>
 
-        <div class="grup-kontrol">
-          <label class="label-kontrol" for="input-spawn-timur">
-            <span>Spawn Timur</span>
-            <span id="val-spawn-timur" class="nilai-slider angka-tabular" data-nilai-for="input-spawn-timur" data-satuan="/dtk">0.35/dtk</span>
-          </label>
-          <input
-            type="range"
-            id="input-spawn-timur"
-            class="input-slider"
-            min="0.05"
-            max="0.80"
-            step="0.05"
-            value="0.35"
-          />
-        </div>
+            <!-- Baris tautan mikro datar saat Skenario = Kustom -->
+            <div class="baris-tautan-mikro" id="baris-tautan-mikro" hidden>
+              <span class="teks-status">Diatur manual</span>
+              <a href="#" class="tautan-geser-arus" id="tautan-geser-arus">Edit di Arus &rarr;</a>
+            </div>
 
-        <div class="grup-kontrol">
-          <label class="label-kontrol" for="input-spawn-selatan">
-            <span>Spawn Selatan</span>
-            <span id="val-spawn-selatan" class="nilai-slider angka-tabular" data-nilai-for="input-spawn-selatan" data-satuan="/dtk">0.10/dtk</span>
-          </label>
-          <input
-            type="range"
-            id="input-spawn-selatan"
-            class="input-slider"
-            min="0.05"
-            max="0.80"
-            step="0.05"
-            value="0.10"
-          />
-        </div>
+            <!-- Segmented toggle Fase Kedatangan | Bubaran (diubah DOM oleh JS) -->
+            <div id="grup-fase" class="grup-fase">
+              <div class="grup-fase-inner grup-kontrol">
+                <span class="label-kontrol" id="label-fase">Fase</span>
+                <div
+                  class="segmented-control dua-kolom"
+                  role="radiogroup"
+                  aria-labelledby="label-fase"
+                  data-kolom="2"
+                >
+                  <span class="segmented-pill" aria-hidden="true"></span>
+                  <label class="segmented-btn is-aktif" data-fase="KEDATANGAN">
+                    <input type="radio" name="fase" value="KEDATANGAN" checked />
+                    <span class="segmented-btn-teks">Kedatangan</span>
+                  </label>
+                  <label class="segmented-btn" data-fase="BUBARAN">
+                    <input type="radio" name="fase" value="BUBARAN" />
+                    <span class="segmented-btn-teks">Bubaran</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
 
-        <div class="grup-kontrol">
-          <label class="label-kontrol" for="input-spawn-barat">
-            <span>Spawn Barat</span>
-            <span id="val-spawn-barat" class="nilai-slider angka-tabular" data-nilai-for="input-spawn-barat" data-satuan="/dtk">0.35/dtk</span>
-          </label>
-          <input
-            type="range"
-            id="input-spawn-barat"
-            class="input-slider"
-            min="0.05"
-            max="0.80"
-            step="0.05"
-            value="0.35"
-          />
-        </div>
-
-        <!-- Kecepatan Simulasi -->
-        <div class="grup-kontrol">
-          <span id="label-kecepatan-simulasi" class="label-kontrol">Kecepatan simulasi</span>
-          <div
-            class="segmented-control tiga-kolom"
-            role="radiogroup"
-            aria-labelledby="label-kecepatan-simulasi"
-            data-kolom="3"
-          >
-            <span class="segmented-pill" aria-hidden="true"></span>
-            <label class="segmented-btn is-aktif" data-speed="1">
-              <input type="radio" name="speed" value="1" checked />
-              <span class="segmented-btn-teks">1x</span>
-            </label>
-            <label class="segmented-btn" data-speed="2">
-              <input type="radio" name="speed" value="2" />
-              <span class="segmented-btn-teks">2x</span>
-            </label>
-            <label class="segmented-btn" data-speed="4">
-              <input type="radio" name="speed" value="4" />
-              <span class="segmented-btn-teks">4x</span>
-            </label>
+          <!-- Kecepatan Simulasi -->
+          <div class="grup-kontrol">
+            <span id="label-kecepatan-simulasi" class="label-kontrol">Kecepatan simulasi</span>
+            <div
+              class="segmented-control tiga-kolom"
+              role="radiogroup"
+              aria-labelledby="label-kecepatan-simulasi"
+              data-kolom="3"
+            >
+              <span class="segmented-pill" aria-hidden="true"></span>
+              <label class="segmented-btn is-aktif" data-speed="1">
+                <input type="radio" name="speed" value="1" checked />
+                <span class="segmented-btn-teks">1x</span>
+              </label>
+              <label class="segmented-btn" data-speed="2">
+                <input type="radio" name="speed" value="2" />
+                <span class="segmented-btn-teks">2x</span>
+              </label>
+              <label class="segmented-btn" data-speed="4">
+                <input type="radio" name="speed" value="4" />
+                <span class="segmented-btn-teks">4x</span>
+              </label>
+            </div>
           </div>
         </div>
 
-        <div class="pembatas-sidebar" role="separator"></div>
-
-        <!-- Tombol Aksi Utama -->
-        <div class="grup-aksi-sidebar">
-          <div class="baris-aksi-utama">
-            <button type="button" id="btn-start-pause" class="tombol-aksi tombol-primer" aria-pressed="false">
-              <span class="btn-teks">Mulai</span>
-            </button>
-            <button type="button" id="btn-reset" class="tombol-aksi">
-              <span>Reset</span>
-            </button>
+        <!-- Tab 2: Arus (Mode Lanjutan terintegrasi) -->
+        <div class="tab-panel" id="tab-arus">
+          <!-- Pemilih lengan + tautan Reset preset -->
+          <div class="grup-kontrol baris-pilih-lengan">
+            <span class="label-kontrol">Pilih Lengan</span>
+            <a href="#" class="tautan-reset-preset" id="tautan-reset-preset" hidden>Reset preset</a>
           </div>
-          <button type="button" id="btn-simpan-sesi" class="tombol-aksi tombol-simpan">
-            <span>Simpan sesi</span>
-          </button>
-        </div>
-      </div>
-    </aside>
-
-    <!-- Panel Mode Lanjutan (Melenyut, di sebelah kiri panel utama, hidden by default) -->
-    <aside id="panel-lanjutan" class="panel-lanjutan" aria-label="Mode lanjutan">
-      <div class="sidebar-header">
-        <div class="sidebar-judul-grup">
-          <h1 class="sidebar-judul">Mode Lanjutan</h1>
-          <p class="sidebar-subjudul">Parameter arus per lajur</p>
-        </div>
-        <button
-          type="button"
-          id="btn-tutup-lanjutan"
-          class="tombol-tutup-lanjutan"
-          aria-label="Tutup panel mode lanjutan"
-        >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <line x1="18" y1="6" x2="6" y2="18" />
-            <line x1="6" y1="6" x2="18" y2="18" />
-          </svg>
-        </button>
-      </div>
-
-      <div class="sidebar-isi">
-        <!-- Pemilih lengan untuk parameter lanjutan -->
-        <div class="grup-kontrol">
-          <label class="label-kontrol">Pilih Lengan</label>
           <div
             class="segmented-control empat-kolom"
             role="radiogroup"
-            aria-labelledby="label-lanjutan-lajur"
+            aria-labelledby="label-arus-lajur"
             data-kolom="4"
           >
             <span class="segmented-pill" aria-hidden="true"></span>
@@ -317,198 +226,304 @@
               <span class="segmented-btn-teks">Selatan</span>
             </label>
           </div>
-        </div>
 
-        <!-- Komponensi Kendaraan -->
-        <div class="grup-kontrol">
-          <label class="label-kontrol">Komposisi Kendaraan</label>
-          <div class="baris-slider">
-            <div class="label-slider">
-              <span>Motor</span>
-              <span id="val-veh-motor" class="nilai-slider angka-tabular">65%</span>
-            </div>
+          <!-- Laju Spawn (1 slider dinamis per lengan yang dipilih) -->
+          <div class="grup-kontrol">
+            <label class="label-kontrol" for="input-spawn-laju">
+              <span>Laju Spawn</span>
+              <span id="val-spawn-laju" class="nilai-slider angka-tabular" data-nilai-for="input-spawn-laju" data-satuan="/dtk">0.35/dtk</span>
+            </label>
             <input
               type="range"
-              id="input-veh-motor"
+              id="input-spawn-laju"
               class="input-slider"
-              min="0"
-              max="100"
-              step="1"
-              value="65"
+              min="0.05"
+              max="0.80"
+              step="0.01"
+              value="0.35"
+              data-lengan="BARAT"
             />
           </div>
-          <div class="baris-slider">
-            <div class="label-slider">
-              <span>Mobil</span>
-              <span id="val-veh-mobil" class="nilai-slider angka-tabular">30%</span>
-            </div>
-            <input
-              type="range"
-              id="input-veh-mobil"
-              class="input-slider"
-              min="0"
-              max="100"
-              step="1"
-              value="30"
-            />
-          </div>
-          <div class="baris-slider">
-            <div class="label-slider">
-              <span>Truk</span>
-              <span id="val-veh-truk" class="nilai-slider angka-tabular">5%</span>
-            </div>
-            <input
-              type="range"
-              id="input-veh-truk"
-              class="input-slider"
-              min="0"
-              max="100"
-              step="1"
-              value="5"
-            />
-          </div>
-        </div>
 
-        <!-- Arah Belok -->
-        <div class="grup-kontrol">
-          <label class="label-kontrol">Arah Belok</label>
-          <div class="baris-slider">
-            <div class="label-slider">
-              <span>Lurus</span>
-              <span id="val-dir-lurus" class="nilai-slider angka-tabular">70%</span>
+          <!-- Komposisi Kendaraan -->
+          <div class="grup-kontrol">
+            <label class="label-kontrol">Komposisi Kendaraan</label>
+            <div class="baris-slider">
+              <div class="label-slider">
+                <span>Motor</span>
+                <span id="val-veh-motor" class="nilai-slider angka-tabular">65%</span>
+              </div>
+              <input
+                type="range"
+                id="input-veh-motor"
+                class="input-slider"
+                min="0"
+                max="100"
+                step="1"
+                value="65"
+              />
             </div>
-            <input
-              type="range"
-              id="input-dir-lurus"
-              class="input-slider"
-              min="0"
-              max="100"
-              step="1"
-              value="70"
-            />
+            <div class="baris-slider">
+              <div class="label-slider">
+                <span>Mobil</span>
+                <span id="val-veh-mobil" class="nilai-slider angka-tabular">30%</span>
+              </div>
+              <input
+                type="range"
+                id="input-veh-mobil"
+                class="input-slider"
+                min="0"
+                max="100"
+                step="1"
+                value="30"
+              />
+            </div>
+            <div class="baris-slider">
+              <div class="label-slider">
+                <span>Truk</span>
+                <span id="val-veh-truk" class="nilai-slider angka-tabular">5%</span>
+              </div>
+              <input
+                type="range"
+                id="input-veh-truk"
+                class="input-slider"
+                min="0"
+                max="100"
+                step="1"
+                value="5"
+              />
+            </div>
           </div>
-          <div class="baris-slider">
-            <div class="label-slider">
-              <span>Kiri</span>
-              <span id="val-dir-kiri" class="nilai-slider angka-tabular">15%</span>
+
+          <!-- Arah Belok -->
+          <div class="grup-kontrol">
+            <label class="label-kontrol">Arah Belok</label>
+            <div class="baris-slider">
+              <div class="label-slider">
+                <span>Lurus</span>
+                <span id="val-dir-lurus" class="nilai-slider angka-tabular">70%</span>
+              </div>
+              <input
+                type="range"
+                id="input-dir-lurus"
+                class="input-slider"
+                min="0"
+                max="100"
+                step="1"
+                value="70"
+              />
             </div>
-            <input
-              type="range"
-              id="input-dir-kiri"
-              class="input-slider"
-              min="0"
-              max="100"
-              step="1"
-              value="15"
-            />
-          </div>
-          <div class="baris-slider">
-            <div class="label-slider">
-              <span>Kanan</span>
-              <span id="val-dir-kanan" class="nilai-slider angka-tabular">15%</span>
+            <div class="baris-slider">
+              <div class="label-slider">
+                <span>Kiri</span>
+                <span id="val-dir-kiri" class="nilai-slider angka-tabular">15%</span>
+              </div>
+              <input
+                type="range"
+                id="input-dir-kiri"
+                class="input-slider"
+                min="0"
+                max="100"
+                step="1"
+                value="15"
+              />
             </div>
-            <input
-              type="range"
-              id="input-dir-kanan"
-              class="input-slider"
-              min="0"
-              max="100"
-              step="1"
-              value="15"
-            />
+            <div class="baris-slider">
+              <div class="label-slider">
+                <span>Kanan</span>
+                <span id="val-dir-kanan" class="nilai-slider angka-tabular">15%</span>
+              </div>
+              <input
+                type="range"
+                id="input-dir-kanan"
+                class="input-slider"
+                min="0"
+                max="100"
+                step="1"
+                value="15"
+              />
+            </div>
           </div>
         </div>
       </div>
+
+      <div class="pembatas-sidebar" role="separator"></div>
+
+      <!-- Tombol Aksi Utama -->
+      <div class="grup-aksi-sidebar">
+        <div class="baris-aksi-utama">
+          <button type="button" id="btn-start-pause" class="tombol-aksi tombol-primer" aria-pressed="false">
+            <span class="btn-teks">Mulai</span>
+          </button>
+          <button type="button" id="btn-reset" class="tombol-aksi">
+            <span>Reset</span>
+          </button>
+        </div>
+        <button type="button" id="btn-simpan-sesi" class="tombol-aksi tombol-simpan">
+          <span>Simpan sesi</span>
+        </button>
+      </div>
+    </div>
     </aside>
 
-    <!-- Kartu Ringkasan Statistik / Telemetri (Pojok Kanan Bawah) -->
-    <section id="kartu-statistik" class="kartu-statistik masuk" aria-label="Ringkasan statistik simulasi">
+    <!-- Kartu Ringkasan Statistik / Telemetri (Pojok Kiri Atas) -->
+    <section id="kartu-statistik" class="kartu-statistik masuk" aria-label="Ringkasan telemetri simulasi">
       <div class="statistik-header">
         <h2 class="statistik-judul">Ringkasan telemetri</h2>
-        <span id="badge-mode-aktif" class="badge-mode mode-statis">Statis</span>
+        <div class="status-fase-live" id="status-fase-live">
+          <span class="titik-fase" id="titik-fase" style="background-color: var(--ts-merah)"></span>
+          <span id="teks-fase-live">Utara Merah - - dtk</span>
+          <span class="badge-mode mode-statis" id="badge-mode-aktif">Statis</span>
+        </div>
+      </div>
+
+      <div class="tab-bar-telemetri" role="tablist" aria-label="Tab telemetri">
+        <button type="button" class="tab-telemetri is-aktif" role="tab" data-tab="performa" aria-selected="true">Performa</button>
+        <button type="button" class="tab-telemetri" role="tab" data-tab="jalur" aria-selected="false">Jalur &amp; Lampu</button>
+        <button type="button" class="tab-telemetri" role="tab" data-tab="armada" aria-selected="false">Armada &amp; Darurat</button>
+        <span class="indikator-tab-telemetri"></span>
       </div>
 
       <div class="statistik-tubuh">
-        <!-- Kolom Kiri: Grid Metrik 2x2 -->
-        <div class="statistik-kolom-kiri">
-          <div class="grid-metrik">
-            <div class="item-metrik">
-              <span class="metrik-label">Durasi sesi</span>
-              <span id="out-durasi-sesi" class="metrik-nilai angka-tabular">02:45</span>
+        <!-- Tab: Performa -->
+        <div class="tab-pane-telemetri is-aktif" id="tab-performa">
+          <div class="panel-performa">
+            <div class="blok-kiri">
+              <div class="grid-kpi">
+                <div class="item-kpi hero-card cobalt">
+                  <span class="label-kpi">Rata-rata tunggu</span>
+                  <span id="out-awt-utama" class="nilai-kpi angka-tabular">- dtk</span>
+                </div>
+                <div class="item-kpi">
+                  <span class="label-kpi">Tunggu terlama</span>
+                  <span id="out-tunggu-terlama" class="nilai-kpi angka-tabular">- dtk</span>
+                </div>
+                <div class="item-kpi">
+                  <span class="label-kpi">Throughput</span>
+                  <span id="out-throughput" class="nilai-kpi angka-tabular">0,0 kend/mnt</span>
+                  <span class="sub-kpi" id="out-smp-per-menit">0,0 SMP/mnt</span>
+                </div>
+                <div class="item-kpi">
+                  <span class="label-kpi">Durasi sesi</span>
+                  <span id="out-durasi-sesi" class="nilai-kpi angka-tabular">00:00</span>
+                  <span class="sub-kpi" id="out-siklus">Siklus 0</span>
+                </div>
+              </div>
             </div>
-            <div class="item-metrik hero-card cobalt">
-              <span class="metrik-label">Rata-rata tunggu</span>
-              <span id="out-awt-utama" class="metrik-nilai angka-tabular">14,2 dtk</span>
-            </div>
-            <div class="item-metrik">
-              <span class="metrik-label">Kendaraan lewat</span>
-              <span id="out-throughput" class="metrik-nilai angka-tabular">48</span>
-            </div>
-            <div class="item-metrik">
-              <span class="metrik-label">Respons darurat</span>
-              <span id="out-avg-respons-darurat" class="metrik-nilai angka-tabular">4,8 dtk</span>
+            <div class="blok-kanan">
+              <div class="panel-sparkline">
+                <div class="baris-sparkline">
+                  <span class="label-sparkline">Tren antrean (SMP)</span>
+                  <span class="kondisi-simpang" id="kondisi-simpang">-</span>
+                </div>
+                <svg class="svg-sparkline" id="svg-sparkline" viewBox="0 0 540 92" preserveAspectRatio="none">
+                  <defs>
+                    <linearGradient id="grad-spark" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stop-color="var(--ts-brand)" stop-opacity="0.35"/>
+                      <stop offset="100%" stop-color="var(--ts-brand)" stop-opacity="0"/>
+                    </linearGradient>
+                  </defs>
+                  <polyline class="garis-spark" points="" fill="none" stroke="var(--ts-brand)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path class="isi-spark" d="" fill="url(#grad-spark)"/>
+                  <line class="garis-puncak" x1="0" y1="50" x2="540" y2="50" stroke="rgba(255,255,255,0.35)" stroke-width="1" stroke-dasharray="4 4"/>
+                </svg>
+                <div class="baris-info-spark">
+                  <span id="out-spark-aktif">Aktif: 0 kend (0 SMP)</span>
+                  <span id="out-spark-puncak">Puncak: 0 kend (0 SMP)</span>
+                </div>
+              </div>
             </div>
           </div>
         </div>
 
-        <!-- Kolom Kanan: Header Antrean Aktif & Tabel 4 Jalur -->
-        <div class="statistik-kolom-kanan">
-          <div class="ringkasan-antrean-baris">
-            <span class="ringkasan-antrean-label">Antrean aktif</span>
-            <span id="out-antrean-aktif" class="ringkasan-antrean-nilai angka-tabular">23 kendaraan</span>
-          </div>
-
-          <table class="tabel-jalur" aria-label="Status keempat jalur persimpangan">
+        <!-- Tab: Jalur & Lampu -->
+        <div class="tab-pane-telemetri" id="tab-jalur">
+          <table class="tabel-jalur-baru" aria-label="Status keempat jalur persimpangan">
             <thead>
               <tr>
                 <th scope="col">Jalur</th>
-                <th scope="col">Antrean &amp; SMP</th>
-                <th scope="col">Hijau terakhir</th>
+                <th scope="col">Antrean (SMP)</th>
+                <th scope="col">Lolos</th>
+                <th scope="col">Merah jalan</th>
+                <th scope="col">Merah rata</th>
+                <th scope="col">Hijau akhir</th>
+                <th scope="col">Tunggu maks</th>
               </tr>
             </thead>
-            <tbody id="tabel-status-jalur">
-              <tr>
-                <td>
-                  <span class="sel-jalur">
-                    <span class="titik-lampu is-merah" role="img" aria-label="Lampu merah"></span>
-                    <span>Utara</span>
-                  </span>
-                </td>
-                <td class="angka-tabular">8 <span class="sel-smp">(9,5)</span></td>
-                <td class="sel-hijau-terakhir angka-tabular">15 dtk</td>
-              </tr>
-              <tr>
-                <td>
-                  <span class="sel-jalur">
-                    <span class="titik-lampu is-merah" role="img" aria-label="Lampu merah"></span>
-                    <span>Timur</span>
-                  </span>
-                </td>
-                <td class="angka-tabular">8 <span class="sel-smp">(9,5)</span></td>
-                <td class="sel-hijau-terakhir angka-tabular">15 dtk</td>
-              </tr>
-              <tr>
-                <td>
-                  <span class="sel-jalur">
-                    <span class="titik-lampu is-merah" role="img" aria-label="Lampu merah"></span>
-                    <span>Selatan</span>
-                  </span>
-                </td>
-                <td class="angka-tabular">7 <span class="sel-smp">(8,2)</span></td>
-                <td class="sel-hijau-terakhir angka-tabular">15 dtk</td>
-              </tr>
-              <tr>
-                <td>
-                  <span class="sel-jalur">
-                    <span class="titik-lampu is-hijau" role="img" aria-label="Lampu hijau"></span>
-                    <span>Barat</span>
-                  </span>
-                </td>
-                <td class="angka-tabular">0 <span class="sel-smp">(0,0)</span></td>
-                <td class="sel-hijau-terakhir angka-tabular">12,5 dtk</td>
-              </tr>
+            <tbody id="tbody-jalur-baru">
+              <tr><td colspan="7">-</td></tr>
             </tbody>
           </table>
+          <div class="strip-efisiensi">
+            <div class="item-efisiensi">
+              <span class="label-efisiensi">Hijau terbuang</span>
+              <span id="out-hijau-terbuang" class="nilai-efisiensi angka-tabular">0,0 dtk</span>
+            </div>
+            <div class="item-efisiensi">
+              <span class="label-efisiensi">Early cut-off</span>
+              <span id="out-early-cutoff" class="nilai-efisiensi angka-tabular">0 kali</span>
+            </div>
+            <div class="item-efisiensi">
+              <span class="label-efisiensi">Starvation guard</span>
+              <span id="out-starvation" class="nilai-efisiensi angka-tabular">0 kali</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab: Armada & Darurat -->
+        <div class="tab-pane-telemetri" id="tab-armada">
+          <div class="grid-armada">
+            <div class="panel-armada-kiri">
+              <table class="tabel-komposisi" aria-label="Proporsi kendaraan lolos">
+                <thead>
+                  <tr>
+                    <th scope="col">Kelas</th>
+                    <th scope="col">Bobot</th>
+                    <th scope="col">Unit</th>
+                    <th scope="col">Total SMP</th>
+                    <th scope="col">Porsi</th>
+                  </tr>
+                </thead>
+                <tbody id="tbody-komposisi">
+                  <tr><td>Motor</td><td class="angka-tabular">0,5</td><td class="angka-tabular">0</td><td class="angka-tabular">0,0</td><td><div class="porsi-baris"><span class="bar-porsi" style="--pct: 0"></span><span class="teks-porsi">0%</span></div></td></tr>
+                  <tr><td>Mobil</td><td class="angka-tabular">1,0</td><td class="angka-tabular">0</td><td class="angka-tabular">0,0</td><td><div class="porsi-baris"><span class="bar-porsi" style="--pct: 0"></span><span class="teks-porsi">0%</span></div></td></tr>
+                  <tr><td>Truk</td><td class="angka-tabular">2,5</td><td class="angka-tabular">0</td><td class="angka-tabular">0,0</td><td><div class="porsi-baris"><span class="bar-porsi" style="--pct: 0"></span><span class="teks-porsi">0%</span></div></td></tr>
+                  <tr><td>Ambulans</td><td class="angka-tabular">1,0</td><td class="angka-tabular">0</td><td class="angka-tabular">0,0</td><td><div class="porsi-baris"><span class="bar-porsi" style="--pct: 0"></span><span class="teks-porsi">0%</span></div></td></tr>
+                  <tr class="baris-total">
+                    <td>Total</td><td class="angka-tabular">-</td><td class="angka-tabular" id="out-total-unit">0</td><td class="angka-tabular" id="out-total-smp">0,0</td><td><span id="out-total-porsi" class="teks-porsi">0%</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="panel-armada-kanan">
+              <div class="metrik-darurat">
+                <div class="item-darurat">
+                  <span class="label-darurat">Respons rata</span>
+                  <span id="out-respons-rata" class="nilai-darurat angka-tabular">- dtk</span>
+                </div>
+                <div class="item-darurat">
+                  <span class="label-darurat">Cepat / Lama</span>
+                  <span id="out-respons-cepat-lama" class="nilai-darurat angka-tabular">- / - dtk</span>
+                </div>
+                <div class="item-darurat">
+                  <span class="label-darurat">Total Hold</span>
+                  <span id="out-total-hold" class="nilai-darurat angka-tabular">0 kali · 0 dtk</span>
+                </div>
+              </div>
+              <table class="tabel-darurat" aria-label="3 kejadian darurat terakhir">
+                <thead>
+                  <tr>
+                    <th scope="col">Waktu</th>
+                    <th scope="col">Jalur</th>
+                    <th scope="col">Respons</th>
+                    <th scope="col">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="tbody-darurat">
+                  <tr><td colspan="4">Belum ada kejadian darurat</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -751,6 +766,6 @@
       tampilkanErrorRuntime(String(ev.reason), 'promise', 0, 0);
     });
   </script>
-  <script type="module" src="./js/main.js?v=120"></script>
+  <script type="module" src="./js/main.js?v=138"></script>
 </body>
 </html>

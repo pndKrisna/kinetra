@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 760" width="800" height="760" role="img" aria-label="Logo Kinetra">
+  <defs>
+    <g id="maskot-wajah">
+      <ellipse id="mata-kiri" cx="426" cy="250" rx="12" ry="17" transform="rotate(-4 426 250)" />
+      <ellipse id="pipi-kiri" cx="408" cy="284" rx="14" ry="7.5" transform="rotate(-3 408 284)" />
+      <ellipse id="mata-kanan" cx="520" cy="246" rx="9.5" ry="16" transform="rotate(-12 520 246)" />
+      <ellipse id="pipi-kanan" cx="538" cy="274" rx="9" ry="6.5" transform="rotate(5 538 274)" />
+    </g>
+
+    <mask id="mask-wajah" maskUnits="userSpaceOnUse" x="0" y="0" width="800" height="760">
+      <rect x="0" y="0" width="800" height="760" fill="#ffffff" />
+      <use href="#maskot-wajah" fill="#000000" />
+    </mask>
+  </defs>
+
+  <g id="kinetra-logo" fill="#ffffff">
+    <g id="maskot">
+      <g id="maskot-antena">
+        <rect id="antena-kiri" x="311.32" y="45.87" width="42" height="146" rx="21" ry="21" transform="rotate(-23 332.32 118.87)" />
+        <rect id="antena-kanan" x="461.17" y="56.65" width="40" height="136" rx="20" ry="20" transform="rotate(18 481.17 124.65)" />
+      </g>
+
+      <g id="maskot-kepala" mask="url(#mask-wajah)">
+        <ellipse cx="400" cy="306" rx="174" ry="166" />
+      </g>
+    </g>
+
+    <g id="wordmark-kinetra">
+      <path id="huruf-K" d="M 40 556 H 73 V 613 L 114 556 H 154 L 107 621 L 156 702 H 118 L 86 650 L 73 668 V 702 H 40 Z" />
+      <g id="huruf-i">
+        <circle cx="188.5" cy="556" r="19" />
+        <rect x="172" y="586" width="33" height="116" />
+      </g>
+      <path id="huruf-n" d="M 225 586 H 258 V 601 C 264 590 275 584 289 584 C 315 584 335 606 335 635 V 702 H 302 V 637 C 302 623.7 292.1 613 280 613 C 267.9 613 258 623.7 258 637 V 702 H 225 Z" />
+      <path id="huruf-e" d="M 462.84 656 H 381.35 A 27 33 0 0 0 420.79 672 H 457.35 A 57.5 60 0 1 1 462.84 656 Z M 380.31 636 H 432.69 A 27 33 0 0 0 380.31 636 Z" />
+      <path id="huruf-t" d="M 489 558 H 522 V 586 H 546 V 613 H 522 V 661 A 13 13 0 0 0 535 674 H 546 V 702 H 529 A 40 40 0 0 1 489 662 V 613 H 474 V 586 H 489 Z" />
+      <path id="huruf-r" d="M 560 586 H 593 V 602 C 598 591 609 584 623 584 H 632 V 616 H 619 A 26 26 0 0 0 593 642 V 702 H 560 Z" />
+      <path id="huruf-a" d="M 727 586 H 760 V 702 H 727 V 696.69 A 57.5 60 0 1 1 727 591.31 Z M 727 644 A 27.5 32 0 1 0 672 644 A 27.5 32 0 1 0 727 644 Z" />
+    </g>
+  </g>
+</svg>
