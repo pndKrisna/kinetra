@@ -10,7 +10,7 @@
     href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="./css/style.css?v=148" />
+  <link rel="stylesheet" href="./css/style.css?v=149" />
   <link rel="icon" type="image/png" href="./assets/favicon.png?v=1" />
   <script>
     if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -416,17 +416,22 @@
                   <span class="label-sparkline">Tren antrean (SMP)</span>
                   <span class="kondisi-simpang" id="kondisi-simpang">-</span>
                 </div>
-                <svg class="svg-sparkline" id="svg-sparkline" viewBox="0 0 540 92" preserveAspectRatio="none">
-                  <defs>
-                    <linearGradient id="grad-spark" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stop-color="var(--ts-brand)" stop-opacity="0.35"/>
-                      <stop offset="100%" stop-color="var(--ts-brand)" stop-opacity="0"/>
-                    </linearGradient>
-                  </defs>
-                  <polyline id="garis-spark" class="garis-spark" points="" fill="none" stroke="var(--ts-brand)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                  <path id="isi-spark" class="isi-spark" d="" fill="url(#grad-spark)"/>
-                  <line class="garis-puncak" x1="0" y1="50" x2="540" y2="50" stroke="rgba(255,255,255,0.35)" stroke-width="1" stroke-dasharray="4 4"/>
-                </svg>
+                <div class="wadah-sparkline" id="wadah-sparkline">
+                  <svg class="svg-sparkline" id="svg-sparkline" viewBox="0 0 540 92" preserveAspectRatio="none">
+                    <defs>
+                      <linearGradient id="grad-spark" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="var(--ts-brand)" stop-opacity="0.35"/>
+                        <stop offset="100%" stop-color="var(--ts-brand)" stop-opacity="0"/>
+                      </linearGradient>
+                    </defs>
+                    <polyline id="garis-spark" class="garis-spark" points="" fill="none" stroke="var(--ts-brand)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path id="isi-spark" class="isi-spark" d="" fill="url(#grad-spark)"/>
+                    <line class="garis-puncak" x1="0" y1="50" x2="540" y2="50" stroke="rgba(255,255,255,0.35)" stroke-width="1" stroke-dasharray="4 4"/>
+                  </svg>
+                  <div class="spark-crosshair" id="spark-crosshair" aria-hidden="true"></div>
+                  <div class="spark-titik" id="spark-titik" aria-hidden="true"></div>
+                  <div class="spark-tooltip" id="spark-tooltip" role="tooltip" aria-hidden="true"></div>
+                </div>
                 <div class="baris-info-spark">
                   <span id="out-spark-aktif">Aktif: 0 kend (0 SMP)</span>
                   <span id="out-spark-puncak">Puncak: 0 kend (0 SMP)</span>
@@ -766,6 +771,6 @@
       tampilkanErrorRuntime(String(ev.reason), 'promise', 0, 0);
     });
   </script>
-  <script type="module" src="./js/main.js?v=138"></script>
+  <script type="module" src="./js/main.js?v=139"></script>
 </body>
 </html>

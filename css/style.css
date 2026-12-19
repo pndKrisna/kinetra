@@ -1739,11 +1739,88 @@ body.evaluasi-aktif #viewport-simulasi {
   white-space: nowrap;
 }
 
-#kartu-statistik .svg-sparkline {
-  width: 100%;
+#kartu-statistik .wadah-sparkline {
+  position: relative;
   flex: 1;
   min-height: 0;
+  width: 100%;
+  padding: 0;
+  margin: 0;
+}
+
+#kartu-statistik .wadah-sparkline.is-aktif-hover {
+  cursor: crosshair;
+}
+
+#kartu-statistik .svg-sparkline {
+  width: 100%;
+  height: 100%;
   display: block;
+}
+
+#kartu-statistik .spark-crosshair {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background-color: var(--ts-border-strong);
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(-50%);
+  padding: 0;
+  margin: 0;
+}
+
+#kartu-statistik .spark-titik {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--ts-brand);
+  border: 2px solid var(--ts-surface-card);
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, -50%);
+  box-sizing: border-box;
+  padding: 0;
+  margin: 0;
+}
+
+#kartu-statistik .spark-tooltip {
+  position: absolute;
+  z-index: 5;
+  pointer-events: none;
+  opacity: 0;
+  background-color: var(--ts-surface-card);
+  color: var(--ts-text-primary);
+  border: 1px solid var(--ts-border);
+  border-radius: var(--sp-2);
+  padding: var(--sp-1) var(--sp-2);
+  margin: 0;
+  box-shadow: none;
+  font-size: 10.5px;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+#kartu-statistik .spark-crosshair.is-tampil,
+#kartu-statistik .spark-titik.is-tampil,
+#kartu-statistik .spark-tooltip.is-tampil {
+  opacity: 1;
+}
+
+#kartu-statistik .spark-tooltip-nilai {
+  display: block;
+  font-weight: 600;
+  color: var(--ts-text-primary);
+}
+
+#kartu-statistik .spark-tooltip-meta {
+  display: block;
+  font-size: 9.5px;
+  font-weight: 500;
+  color: var(--ts-text-muted);
 }
 
 #kartu-statistik .garis-spark {
@@ -3655,9 +3732,6 @@ body.evaluasi-aktif #bagian-riwayat {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 12px;
-  padding-bottom: 18px;
-  margin-bottom: 18px;
-  border-bottom: 1px solid #f1f5f9;
 }
 
 .detail-metrik {
@@ -3683,8 +3757,6 @@ body.evaluasi-aktif #bagian-riwayat {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding-top: 18px;
-  margin-top: 18px;
 }
 
 .detail-log-judul {

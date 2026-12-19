@@ -980,6 +980,10 @@ export class PengelolaUI {
   #komposisiPerLengan = {};
   #arahBelokPerLengan = {};
   #lastSnapshot = null;
+  #riwayatSparkMeta = [];
+  #sparkDataAktif = [];
+  #sparkWaktuSampelTerakhir = -1;
+  #sparkHoverRatioX = null;
   #rafSlider = new Map();
   #rafAngka = new Map();
   #rafDonat = new Map();
@@ -1093,6 +1097,10 @@ export class PengelolaUI {
     this.kondisiSimpang = document.getElementById('kondisi-simpang');
     this.garisSpark = document.getElementById('garis-spark');
     this.isiSpark = document.getElementById('isi-spark');
+    this.wadahSpark = document.getElementById('wadah-sparkline');
+    this.sparkCrosshair = document.getElementById('spark-crosshair');
+    this.sparkTitik = document.getElementById('spark-titik');
+    this.sparkTooltip = document.getElementById('spark-tooltip');
     this.tbodyJalurBaru = document.getElementById('tbody-jalur-baru');
     this.tbodyKomposisi = document.getElementById('tbody-komposisi');
     this.tbodyDarurat = document.getElementById('tbody-darurat');
@@ -1522,6 +1530,29 @@ export class PengelolaUI {
     this._pasangEvent(this.btnReset, 'click', () => {
       this.resetUI();
     });
+
+    // Interaksi hover grafik sparkline (Tab Performa)
+    if (this.wadahSpark) {
+      this._pasangEvent(this.wadahSpark, 'pointermove', (ev) => {
+        if (this.#sparkDataAktif.length < 2) {
+          this._sembunyikanHoverSparkline();
+          return;
+        }
+        const rect = this.wadahSpark.getBoundingClientRect();
+        if (rect.width <= 0) return;
+        const rasio = (ev.clientX - rect.left) / rect.width;
+        this.#sparkHoverRatioX = Math.max(0, Math.min(1, rasio));
+        this._perbaruiHoverSparkline();
+      });
+      this._pasangEvent(this.wadahSpark, 'pointerleave', () => {
+        this.#sparkHoverRatioX = null;
+        this._sembunyikanHoverSparkline();
+      });
+      this._pasangEvent(this.wadahSpark, 'pointercancel', () => {
+        this.#sparkHoverRatioX = null;
+        this._sembunyikanHoverSparkline();
+      });
+    }
 
     // Tombol Simpan Sesi
     this._pasangEvent(this.btnSimpanSesi, 'click', () => {
@@ -3158,6 +3189,15 @@ export class PengelolaUI {
     this.setKecepatan(awal.kecepatan, { pemicuCallback: false });
     this.resetCooldownDarurat();
 
+    // Bersihkan metadata & overlay hover grafik sparkline saat Reset
+    this.#riwayatSparkMeta = [];
+    this.#sparkDataAktif = [];
+    this.#sparkWaktuSampelTerakhir = -1;
+    this.#sparkHoverRatioX = null;
+    this._sembunyikanHoverSparkline();
+    if (this.kondisiSimpang) this.kondisiSimpang.textContent = '-';
+    if (this.wadahSpark) this.wadahSpark.classList.remove('is-aktif-hover');
+
     // Animate slider Laju Spawn dinamis ke nilai default saat reset
     const fmtSpawn = (v) => `${v.toFixed(2)}/dtk`;
     this.animasikanSliderKe(this.sliderSpawnLaju, this._bacaSpawnPerLengan(this.state.lanjutanLajur), { formatLabelFn: fmtSpawn });
@@ -4007,6 +4047,156 @@ export class PengelolaUI {
   }
 
   /**
+   * Menjaga array metadata paralel { smp, kend, waktu } selaras dengan riwayat_smp_60.
+   * @param {number[]} riwayat
+   * @param {number} aktif
+   * @param {number} waktuSimulasi
+   */
+  _sinkronkanMetaSparkline(riwayat, aktif, waktuSimulasi) {
+    const n = riwayat.length;
+    if (n === 0) {
+      this.#riwayatSparkMeta = [];
+      this.#sparkWaktuSampelTerakhir = -1;
+      return;
+    }
+
+    const detikSekarang = Math.max(0, Math.floor(Number(waktuSimulasi) || 0));
+    const meta = this.#riwayatSparkMeta;
+
+    if (n < meta.length) {
+      meta.length = 0;
+      this.#sparkWaktuSampelTerakhir = -1;
+    }
+
+    if (n > meta.length) {
+      for (let i = meta.length; i < n; i += 1) {
+        const offsetDariAkhir = (n - 1) - i;
+        meta.push({
+          smp: Number(riwayat[i]) || 0,
+          kend: offsetDariAkhir === 0 ? aktif : null,
+          waktu: Math.max(0, detikSekarang - offsetDariAkhir),
+        });
+      }
+      this.#sparkWaktuSampelTerakhir = detikSekarang;
+      return;
+    }
+
+    if (n === 60) {
+      const nilaiAkhirBerubah = meta[n - 1].smp !== (Number(riwayat[n - 1]) || 0);
+      const waktuMaju = this.#sparkWaktuSampelTerakhir >= 0 && detikSekarang > this.#sparkWaktuSampelTerakhir;
+      if (nilaiAkhirBerubah || waktuMaju) {
+        let geser = waktuMaju ? Math.min(60, detikSekarang - this.#sparkWaktuSampelTerakhir) : 1;
+        // Verifikasi keselarasan ekor array saat geser > 0
+        const selaras = (k) => {
+          for (let j = k; j < 60; j += 1) {
+            if (meta[j].smp !== (Number(riwayat[j - k]) || 0)) return false;
+          }
+          return true;
+        };
+        if (!selaras(geser)) {
+          for (let k = 1; k < 60; k += 1) {
+            if (selaras(k)) {
+              geser = k;
+              break;
+            }
+          }
+        }
+        meta.splice(0, geser);
+        for (let i = 60 - geser; i < 60; i += 1) {
+          const offsetDariAkhir = 59 - i;
+          meta.push({
+            smp: Number(riwayat[i]) || 0,
+            kend: offsetDariAkhir === 0 ? aktif : null,
+            waktu: Math.max(0, detikSekarang - offsetDariAkhir),
+          });
+        }
+        this.#sparkWaktuSampelTerakhir = detikSekarang;
+      }
+      return;
+    }
+
+    // Jika panjang tetap < 60 tapi nilai berbeda, sinkronkan nilai SMP agar tetap akurat
+    for (let i = 0; i < n; i += 1) {
+      meta[i].smp = Number(riwayat[i]) || 0;
+    }
+  }
+
+  /**
+   * Memperbarui posisi crosshair vertikal, titik penanda bulat, dan tooltip sparkline.
+   */
+  _perbaruiHoverSparkline() {
+    const data = this.#sparkDataAktif;
+    if (
+      this.#sparkHoverRatioX === null ||
+      data.length < 2 ||
+      !this.wadahSpark ||
+      !this.sparkCrosshair ||
+      !this.sparkTitik ||
+      !this.sparkTooltip
+    ) {
+      this._sembunyikanHoverSparkline();
+      return;
+    }
+
+    const idx = Math.max(0, Math.min(data.length - 1, Math.round(this.#sparkHoverRatioX * (data.length - 1))));
+    const titik = data[idx];
+    if (!titik) {
+      this._sembunyikanHoverSparkline();
+      return;
+    }
+
+    const xStr = `${titik.xPct}%`;
+    const yStr = `${titik.yPct}%`;
+    this.sparkCrosshair.style.left = xStr;
+    this.sparkCrosshair.classList.add('is-tampil');
+    this.sparkTitik.style.left = xStr;
+    this.sparkTitik.style.top = yStr;
+    this.sparkTitik.classList.add('is-tampil');
+
+    const bagianMeta = [];
+    if (titik.kend !== null) bagianMeta.push(`${titik.kend} kend`);
+    if (titik.waktu !== null) bagianMeta.push(this._formatDurasi(titik.waktu));
+
+    const barisMeta = bagianMeta.length > 0
+      ? `<span class="spark-tooltip-meta">${bagianMeta.join(' · ')}</span>`
+      : '';
+    this.sparkTooltip.innerHTML = `<span class="spark-tooltip-nilai">${this._formatAngka(titik.smp, 2)} SMP</span>${barisMeta}`;
+    this.sparkTooltip.setAttribute('aria-hidden', 'false');
+    this.sparkTooltip.classList.add('is-tampil');
+
+    const rect = this.wadahSpark.getBoundingClientRect();
+    const tipW = this.sparkTooltip.offsetWidth;
+    const tipH = this.sparkTooltip.offsetHeight;
+    const dotX = (titik.xPct / 100) * rect.width;
+    const dotY = (titik.yPct / 100) * rect.height;
+    const offset = 8;
+
+    let left = dotX + offset;
+    if (left + tipW > rect.width) {
+      left = dotX - tipW - offset;
+    }
+    left = Math.max(0, Math.min(left, Math.max(0, rect.width - tipW)));
+
+    let top = dotY - tipH / 2;
+    top = Math.max(0, Math.min(top, Math.max(0, rect.height - tipH)));
+
+    this.sparkTooltip.style.left = `${Math.round(left)}px`;
+    this.sparkTooltip.style.top = `${Math.round(top)}px`;
+  }
+
+  /**
+   * Menyembunyikan seluruh elemen overlay hover grafik sparkline.
+   */
+  _sembunyikanHoverSparkline() {
+    if (this.sparkCrosshair) this.sparkCrosshair.classList.remove('is-tampil');
+    if (this.sparkTitik) this.sparkTitik.classList.remove('is-tampil');
+    if (this.sparkTooltip) {
+      this.sparkTooltip.classList.remove('is-tampil');
+      this.sparkTooltip.setAttribute('aria-hidden', 'true');
+    }
+  }
+
+  /**
    * Memperbarui semua nilai telemetri live dari snapshot engine.
    * Pembaruan DOM teks dicek throttle ke 200 ms agar tidak memuat main thread
    * setiap frame requestAnimationFrame. Setel `paksa = true` untuk melewati throttle
@@ -4231,17 +4421,22 @@ export class PengelolaUI {
       const riwayat = Array.isArray(snapshot.riwayat_smp_60) ? snapshot.riwayat_smp_60 : [];
       const aktif = Number(snapshot.total_antrean_mendekat) || 0;
       const smpAktif = Number(snapshot.total_smp_aktif) || 0;
+      const waktuSimulasi = Number(snapshot.waktuSimulasi) || 0;
       const puncak = riwayat.length > 0 ? Math.max(...riwayat) : 0;
       if (this.outSparkAktif) this.outSparkAktif.textContent = `Aktif: ${aktif} kend (${this._formatAngka(smpAktif, 2)} SMP)`;
       if (this.outSparkPuncak) this.outSparkPuncak.textContent = `Puncak: ${Math.floor(puncak)} kend (${this._formatAngka(puncak, 2)} SMP)`;
 
-      // Kondisi simpang
+      // Kondisi simpang: tampilkan selama simulasi berjalan maupun saat dijeda jika sudah ada data sesi
+      const adaDataSesi = snapshot.sedangBerjalan || waktuSimulasi > 0 || riwayat.length > 0;
       let kondisi = '-';
       const awt = Number(snapshot.awtDetik) || 0;
-      if (snapshot.sedangBerjalan) {
+      if (adaDataSesi) {
         kondisi = awt <= 15 ? 'Lancar' : awt <= 30 ? 'Sedang' : 'Padat';
       }
       if (this.kondisiSimpang) this.kondisiSimpang.textContent = kondisi;
+
+      // Sinkronkan metadata paralel { smp, kend, waktu } untuk tooltip hover
+      this._sinkronkanMetaSparkline(riwayat, aktif, waktuSimulasi);
 
       // Gambar polyline + area
       if (riwayat.length > 1) {
@@ -4250,6 +4445,7 @@ export class PengelolaUI {
         const maks = Math.max(...riwayat) || 1;
         const titik = [];
         const area = [];
+        const dataAktif = [];
         const langkah = lebar / (riwayat.length - 1);
         for (let i = 0; i < riwayat.length; i += 1) {
           const x = Math.round(i * langkah);
@@ -4258,12 +4454,28 @@ export class PengelolaUI {
           if (i === 0) area.push(`${x},${tinggi}`);
           area.push(`${x},${y}`);
           if (i === riwayat.length - 1) area.push(`${x},${tinggi}`);
+          const meta = this.#riwayatSparkMeta[i];
+          dataAktif.push({
+            xPct: (x / lebar) * 100,
+            yPct: (y / tinggi) * 100,
+            smp: Number(riwayat[i]) || 0,
+            kend: meta && meta.kend !== null ? meta.kend : null,
+            waktu: meta && meta.waktu !== null ? meta.waktu : null,
+          });
         }
+        this.#sparkDataAktif = dataAktif;
         this.garisSpark.setAttribute('points', titik.join(' '));
         this.isiSpark.setAttribute('d', `M${area.join(' L')} Z`);
+        if (this.wadahSpark) this.wadahSpark.classList.add('is-aktif-hover');
+        if (this.#sparkHoverRatioX !== null) {
+          this._perbaruiHoverSparkline();
+        }
       } else {
+        this.#sparkDataAktif = [];
         this.garisSpark.setAttribute('points', '');
         this.isiSpark.setAttribute('d', '');
+        if (this.wadahSpark) this.wadahSpark.classList.remove('is-aktif-hover');
+        this._sembunyikanHoverSparkline();
       }
     }
 
