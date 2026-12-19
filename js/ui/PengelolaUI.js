@@ -1011,6 +1011,7 @@ export class PengelolaUI {
   #morphState = new WeakMap();
   #detailCache = new Map();
   #detailTabAktif = 'performa';
+  _animasiTabInspektorAktif = null;
   _masterDetailSudahKoreografi = false;
   _masterDetailObserver = null;
   _masterDetailSudahKoreografi = false;
@@ -2493,7 +2494,7 @@ export class PengelolaUI {
    * Menjalankan transisi tinggi viewport yang mulus (reuse pola blok Fase)
    * dan membersihkan style inline setelah selesai.
    */
-  #morphTinggiViewport(wrapper, panelMasuk, startHeight, { instan = false } = {}) {
+  #morphTinggiViewport(wrapper, panelMasuk, startHeight, { instan = false, clipMargin = 0 } = {}) {
     if (!wrapper) return;
 
     const state = this.#morphState.get(wrapper);
@@ -2507,6 +2508,7 @@ export class PengelolaUI {
       this.#morphState.delete(wrapper);
       wrapper.style.height = '';
       wrapper.style.overflow = '';
+      wrapper.style.overflowClipMargin = '';
       wrapper.style.transition = '';
     };
 
@@ -2524,6 +2526,11 @@ export class PengelolaUI {
     wrapper.style.transition = 'none';
     wrapper.style.height = `${startHeight}px`;
     wrapper.style.overflow = 'hidden';
+    if (clipMargin > 0) {
+      // Beri ruang ekstra agar kartu bawah tidak terpotong saat naik dari translateY(12px).
+      wrapper.style.overflowClipMargin = `${clipMargin}px`;
+      wrapper.style.overflow = 'clip';
+    }
     void wrapper.offsetHeight;
 
     wrapper.style.transition = 'height 0.28s var(--ts-ease)';
@@ -3674,6 +3681,40 @@ export class PengelolaUI {
    * sementara animasi masuk konten ditangani penuh oleh CSS @keyframes saat .is-aktif aktif.
    * @param {'performa'|'jalur'|'armada'} tab
    */
+  _bersihkanAnimasiTabTelemetri() {
+    const state = this._animasiTabTelemetriAktif;
+    if (!state) return;
+    if (state.timer) clearTimeout(state.timer);
+    if (state.itemTerakhir && state.handler) {
+      state.itemTerakhir.removeEventListener('animationend', state.handler);
+    }
+    state.panel.classList.remove('telemetri-tab-masuk');
+    this._animasiTabTelemetriAktif = null;
+  }
+
+  _mulaiAnimasiTabTelemetri(panel, tab) {
+    this._bersihkanAnimasiTabTelemetri();
+    if (!panel || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const selectorTerakhir = {
+      performa: '.grid-kpi .item-kpi:nth-child(4)',
+      jalur: '.strip-efisiensi .item-efisiensi:nth-child(3)',
+      armada: '.panel-armada-kiri',
+    }[tab];
+    void panel.offsetWidth;
+    const itemTerakhir = selectorTerakhir ? panel.querySelector(selectorTerakhir) : null;
+    panel.classList.add('telemetri-tab-masuk');
+
+    const selesai = () => this._bersihkanAnimasiTabTelemetri();
+    const handler = (event) => {
+      if (event.target !== itemTerakhir || event.animationName !== 'telemetriTabMasukSpring') return;
+      selesai();
+    };
+    if (itemTerakhir) itemTerakhir.addEventListener('animationend', handler);
+    const timer = setTimeout(selesai, 650);
+    this._animasiTabTelemetriAktif = { panel, itemTerakhir, handler, timer };
+  }
+
   setTabTelemetriAktif(tab) {
     const valid = ['performa', 'jalur', 'armada'];
     const next = String(tab);
@@ -3684,26 +3725,22 @@ export class PengelolaUI {
     )?.dataset.tab;
     if (next === aktifSaatIni) return;
 
+    // Semua perubahan state dilakukan satu batch agar indikator & panel se frame.
     for (const tombol of this.tombolTabTelemetriList) {
       const aktif = tombol.dataset.tab === next;
       tombol.classList.toggle('is-aktif', aktif);
       tombol.setAttribute('aria-selected', aktif ? 'true' : 'false');
     }
-
     if (this.barTabTelemetri) {
       this.barTabTelemetri.setAttribute('data-tab-aktif', next);
     }
-
-    if (this.indikatorTabTelemetri) {
-      const indeks = valid.indexOf(next);
-      this.indikatorTabTelemetri.style.width = 'calc(100% / 3)';
-      this.indikatorTabTelemetri.style.transform = `translateX(${indeks * 100}%)`;
-    }
-
+    let panelTujuan = null;
     for (const panel of this.panelTabTelemetriList) {
       const aktif = panel.id === `tab-${next}`;
       panel.classList.toggle('is-aktif', aktif);
+      if (aktif) panelTujuan = panel;
     }
+    this._mulaiAnimasiTabTelemetri(panelTujuan, next);
   }
 
   /**
@@ -5249,8 +5286,47 @@ export class PengelolaUI {
     return this.#kunciStrategiSesi(sesi) === filterMode.toUpperCase();
   }
 
+  _bersihkanAnimasiTabInspektor() {
+    const state = this._animasiTabInspektorAktif;
+    if (!state) return;
+    if (state.timer) clearTimeout(state.timer);
+    if (state.itemTerakhir && state.handler) {
+      state.itemTerakhir.removeEventListener('animationend', state.handler);
+    }
+    for (const panel of Object.values(this.detailTabPanelMap || {})) {
+      panel?.classList.remove('inspektor-tab-masuk');
+    }
+    this._animasiTabInspektorAktif = null;
+  }
+
+  _mulaiAnimasiTabInspektor(panel, tab) {
+    this._bersihkanAnimasiTabInspektor();
+    if (!panel || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const selectorTerakhir = {
+      performa: ':scope > .detail-seksi-blok',
+      jalur: '.detail-jalur-kartu:nth-child(4)',
+      armada: '.detail-log-ambulans > *:last-child',
+    }[tab];
+    void panel.offsetWidth;
+    const itemTerakhir = selectorTerakhir ? panel.querySelector(selectorTerakhir) : null;
+    panel.classList.add('inspektor-tab-masuk');
+
+    const selesai = () => this._bersihkanAnimasiTabInspektor();
+    const handler = (event) => {
+      if (event.target !== itemTerakhir || event.animationName !== 'inspektorTabMasukSpring') return;
+      selesai();
+    };
+    if (itemTerakhir) itemTerakhir.addEventListener('animationend', handler);
+    const timer = setTimeout(selesai, 700);
+    this._animasiTabInspektorAktif = { panel, itemTerakhir, handler, timer };
+  }
+
   _setTabDetail(tab, { instan = false } = {}) {
     const tabValid = ['performa', 'jalur', 'armada'].includes(tab) ? tab : 'performa';
+    if (tabValid === this.#detailTabAktif) return;
+
+    this._bersihkanAnimasiTabInspektor();
     this.#detailTabAktif = tabValid;
 
     if (this.detailTabBar) {
@@ -5281,13 +5357,17 @@ export class PengelolaUI {
         panel.removeAttribute('inert');
         panel.setAttribute('aria-hidden', 'false');
       } else {
-        panel.classList.remove('is-active', 'is-instan');
+        panel.classList.remove('is-active', 'is-instan', 'inspektor-tab-masuk');
         panel.setAttribute('inert', '');
         panel.setAttribute('aria-hidden', 'true');
       }
     }
 
-    this.#morphTinggiViewport(wrapper, panelMasuk, startHeight, { instan: skipAnimasi });
+    this.#morphTinggiViewport(wrapper, panelMasuk, startHeight, {
+      instan: skipAnimasi,
+      clipMargin: 14,
+    });
+    if (!skipAnimasi) this._mulaiAnimasiTabInspektor(panelMasuk, tabValid);
   }
 
   _renderMasterDaftar({ hindariLadder = false } = {}) {
@@ -5699,9 +5779,17 @@ export class PengelolaUI {
       : null;
     if (meta) {
       if (modeStatis && hijauSeragam && teksHijauKuning) {
-        meta.innerHTML = `<span class="detail-jalur-meta-pill">${teksHijauKuning}</span>`;
+        const pill = meta.firstElementChild;
+        if (
+          !pill ||
+          !pill.classList.contains('detail-jalur-meta-pill') ||
+          pill.textContent !== teksHijauKuning
+        ) {
+          meta.innerHTML = `<span class="detail-jalur-meta-pill">${teksHijauKuning}</span>`;
+        }
       } else {
-        meta.textContent = `${daftar.length} lengan`;
+        const teksLengan = `${daftar.length} lengan`;
+        if (meta.textContent !== teksLengan) meta.textContent = teksLengan;
       }
     }
 

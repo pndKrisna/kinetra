@@ -1,11 +1,11 @@
 ﻿/**
- * main.js â€” Composition root TrafficSense (L6).
+ * main.js ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Composition root TrafficSense (L6).
  * Menginisialisasi seluruh modul dan menghubungkan callback antar-lapisan.
  */
 import { RendererKanvas } from './view/RendererKanvas.js';
-import { SimulasiEngine } from './core/SimulasiEngine.js?v=167';
+import { SimulasiEngine } from './core/SimulasiEngine.js?v=171';
 import { ApiService } from './services/ApiService.js';
-import { PengelolaUI } from './ui/PengelolaUI.js?v=167';
+import { PengelolaUI } from './ui/PengelolaUI.js?v=171';
 
 if ('scrollRestoration' in history) {
   history.scrollRestoration = 'manual';
@@ -141,24 +141,42 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
+      const kartuStatistik = document.getElementById('kartu-statistik');
       const komponen = [
-        { el: document.getElementById('kartu-statistik'), delay: 30, translate: '0 18px', scale: '0.95' },
+        { el: kartuStatistik, delay: 30, translate: '0 18px', scale: '0.95', solid: true },
         { el: document.getElementById('sidebar-kendali'), delay: 100, translate: '0 18px', scale: '0.95' },
       ];
-      for (const { el, delay, translate, scale } of komponen) {
+      for (const { el, delay, translate, scale, solid } of komponen) {
         if (!el) continue;
-        el.animate(
-          [
-            { opacity: 0, translate, scale },
-            { opacity: 1, translate: '0 0', scale: '1' },
-          ],
-          {
-            duration: 520,
-            easing: 'cubic-bezier(0.22, 1.24, 0.36, 1)',
-            delay,
-            fill: 'backwards',
-          }
-        );
+        const keyframes = solid
+          ? [{ translate, scale }, { translate: '0 0', scale: '1' }]
+          : [{ opacity: 0, translate, scale }, { opacity: 1, translate: '0 0', scale: '1' }];
+        el.animate(keyframes, {
+          duration: 520,
+          easing: 'cubic-bezier(0.22, 1.24, 0.36, 1)',
+          delay,
+          fill: 'backwards',
+        });
+      }
+
+      // Stagger internal panel telemetri: jalan sekali, lalu kunci state diam.
+      if (kartuStatistik) {
+        kartuStatistik.classList.add('telemetri-masuk');
+        const itemTerakhir = kartuStatistik.querySelector('#tab-performa .panel-sparkline');
+        let selesaiTelemetri = false;
+        const akhiriTelemetri = () => {
+          if (selesaiTelemetri) return;
+          selesaiTelemetri = true;
+          kartuStatistik.classList.remove('telemetri-masuk');
+          kartuStatistik.classList.add('telemetri-awal-selesai');
+          if (itemTerakhir) itemTerakhir.removeEventListener('animationend', onAnimationEndTelemetri);
+        };
+        const onAnimationEndTelemetri = (e) => {
+          if (e.target !== itemTerakhir || e.animationName !== 'telemetriMasukSpring') return;
+          akhiriTelemetri();
+        };
+        if (itemTerakhir) itemTerakhir.addEventListener('animationend', onAnimationEndTelemetri);
+        setTimeout(akhiriTelemetri, 1200);
       }
 
       // Bar ambulans bawah: pakai kelas CSS agar transform: translateX(-50%) tidak terimbau
@@ -178,6 +196,9 @@ document.addEventListener('DOMContentLoaded', () => {
   };
   jalankanAnimasiMasukHUD();
 });
+
+
+
 
 
 

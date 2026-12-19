@@ -1667,7 +1667,7 @@ body.evaluasi-aktif #viewport-simulasi {
   border-radius: 0;
   pointer-events: none;
   z-index: 2;
-  transition: transform 280ms var(--ts-ease-spring), width 280ms var(--ts-ease-spring);
+  transition: transform 200ms var(--ts-ease-spring), width 200ms var(--ts-ease-spring);
 }
 
 #kartu-statistik .tab-bar-telemetri[data-tab-aktif="performa"] .indikator-tab-telemetri {
@@ -1719,56 +1719,105 @@ body.evaluasi-aktif #viewport-simulasi {
   }
 }
 
-/* Animasi spring + stagger kanan ke kiri (40ms per langkah) saat tab aktif */
-#tab-performa.is-aktif .panel-sparkline,
-#tab-performa.is-aktif .grid-kpi .item-kpi,
-#tab-jalur.is-aktif .tabel-jalur-baru,
-#tab-jalur.is-aktif .strip-efisiensi .item-efisiensi,
-#tab-armada.is-aktif .panel-armada-kanan,
-#tab-armada.is-aktif .panel-armada-kiri {
+/* Animasi pindah tab telemetri. Dipicu hanya oleh class .telemetri-tab-masuk
+   yang dipasang di handler klik, bukan saat first-load atau update realtime. */
+@keyframes telemetriTabMasukOpacity {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes telemetriTabMasukSpring {
+  from { transform: translate3d(0, 10px, 0) scale(0.985); }
+  to { transform: translate3d(0, 0, 0) scale(1); }
+}
+
+#kartu-statistik .tab-pane-telemetri.is-aktif.telemetri-tab-masuk .panel-sparkline,
+#kartu-statistik .tab-pane-telemetri.is-aktif.telemetri-tab-masuk .grid-kpi .item-kpi,
+#kartu-statistik .tab-pane-telemetri.is-aktif.telemetri-tab-masuk .tabel-jalur-baru,
+#kartu-statistik .tab-pane-telemetri.is-aktif.telemetri-tab-masuk .strip-efisiensi .item-efisiensi,
+#kartu-statistik .tab-pane-telemetri.is-aktif.telemetri-tab-masuk .panel-armada-kanan,
+#kartu-statistik .tab-pane-telemetri.is-aktif.telemetri-tab-masuk .panel-armada-kiri {
+  opacity: 0;
   animation:
-    tabMasukOpacity 200ms ease-out var(--tab-delay, 0ms) both,
-    tabMasukTransform 320ms var(--ts-ease-spring) var(--tab-delay, 0ms) both;
+    telemetriTabMasukOpacity 200ms ease-out var(--telemetri-tab-delay, 0ms) both,
+    telemetriTabMasukSpring 320ms cubic-bezier(0.22, 1.08, 0.36, 1) var(--telemetri-tab-delay, 0ms) both;
+  will-change: transform, opacity;
 }
 
-/* Tab 1 (Performa): kanan -> kiri atas-kanan -> kiri bawah-kanan -> kiri atas-kiri -> kiri bawah-kiri */
-#tab-performa.is-aktif .panel-sparkline {
-  --tab-delay: 0ms;
+/* Stagger tipis & konsisten di ketiga tab: 0 / 35 / 70 / 105 / 140ms */
+#tab-performa.is-aktif.telemetri-tab-masuk .panel-sparkline {
+  --telemetri-tab-delay: 0ms;
 }
-#tab-performa.is-aktif .grid-kpi .item-kpi:nth-child(2) {
-  --tab-delay: 40ms;
+#tab-performa.is-aktif.telemetri-tab-masuk .grid-kpi .item-kpi:nth-child(1) {
+  --telemetri-tab-delay: 35ms;
 }
-#tab-performa.is-aktif .grid-kpi .item-kpi:nth-child(4) {
-  --tab-delay: 80ms;
+#tab-performa.is-aktif.telemetri-tab-masuk .grid-kpi .item-kpi:nth-child(2) {
+  --telemetri-tab-delay: 70ms;
 }
-#tab-performa.is-aktif .grid-kpi .item-kpi:nth-child(1) {
-  --tab-delay: 120ms;
+#tab-performa.is-aktif.telemetri-tab-masuk .grid-kpi .item-kpi:nth-child(3) {
+  --telemetri-tab-delay: 105ms;
 }
-#tab-performa.is-aktif .grid-kpi .item-kpi:nth-child(3) {
-  --tab-delay: 160ms;
-}
-
-/* Tab 2 (Jalur & Lampu): tabel -> kanan -> tengah -> kiri */
-#tab-jalur.is-aktif .tabel-jalur-baru {
-  --tab-delay: 0ms;
-}
-#tab-jalur.is-aktif .strip-efisiensi .item-efisiensi:nth-child(3) {
-  --tab-delay: 40ms;
-}
-#tab-jalur.is-aktif .strip-efisiensi .item-efisiensi:nth-child(2) {
-  --tab-delay: 80ms;
-}
-#tab-jalur.is-aktif .strip-efisiensi .item-efisiensi:nth-child(1) {
-  --tab-delay: 120ms;
+#tab-performa.is-aktif.telemetri-tab-masuk .grid-kpi .item-kpi:nth-child(4) {
+  --telemetri-tab-delay: 140ms;
 }
 
-/* Tab 3 (Armada & Darurat): panel kanan -> panel kiri */
-#tab-armada.is-aktif .panel-armada-kanan {
-  --tab-delay: 0ms;
+#tab-jalur.is-aktif.telemetri-tab-masuk .tabel-jalur-baru {
+  --telemetri-tab-delay: 0ms;
 }
-#tab-armada.is-aktif .panel-armada-kiri {
-  --tab-delay: 40ms;
+#tab-jalur.is-aktif.telemetri-tab-masuk .strip-efisiensi .item-efisiensi:nth-child(3) {
+  --telemetri-tab-delay: 35ms;
 }
+#tab-jalur.is-aktif.telemetri-tab-masuk .strip-efisiensi .item-efisiensi:nth-child(2) {
+  --telemetri-tab-delay: 70ms;
+}
+#tab-jalur.is-aktif.telemetri-tab-masuk .strip-efisiensi .item-efisiensi:nth-child(1) {
+  --telemetri-tab-delay: 105ms;
+}
+
+#tab-armada.is-aktif.telemetri-tab-masuk .panel-armada-kanan {
+  --telemetri-tab-delay: 0ms;
+}
+#tab-armada.is-aktif.telemetri-tab-masuk .panel-armada-kiri {
+  --telemetri-tab-delay: 35ms;
+}
+
+/* First-load stagger spring khusus panel telemetri (tab Performa aktif saja) */
+@keyframes telemetriMasukOpacity {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes telemetriMasukSpring {
+  from { transform: translate3d(0, 14px, 0) scale(0.965); }
+  to { transform: translate3d(0, 0, 0) scale(1); }
+}
+
+#kartu-statistik.telemetri-masuk .statistik-header,
+#kartu-statistik.telemetri-masuk .tab-bar-telemetri,
+#kartu-statistik.telemetri-masuk #tab-performa.is-aktif .panel-sparkline,
+#kartu-statistik.telemetri-masuk #tab-performa.is-aktif .grid-kpi .item-kpi {
+  opacity: 0;
+  animation:
+    telemetriMasukOpacity 300ms ease-out var(--telemetri-delay) both,
+    telemetriMasukSpring 520ms cubic-bezier(0.22, 1.18, 0.36, 1) var(--telemetri-delay) both;
+  will-change: transform, opacity;
+}
+
+#kartu-statistik.telemetri-awal-selesai #tab-performa.is-aktif:not(.telemetri-tab-masuk) .panel-sparkline,
+#kartu-statistik.telemetri-awal-selesai #tab-performa.is-aktif:not(.telemetri-tab-masuk) .grid-kpi .item-kpi {
+  animation: none;
+  opacity: 1;
+  transform: none;
+  will-change: auto;
+}
+
+#kartu-statistik.telemetri-masuk .statistik-header { --telemetri-delay: 60ms; }
+#kartu-statistik.telemetri-masuk .tab-bar-telemetri { --telemetri-delay: 110ms; }
+#kartu-statistik.telemetri-masuk #tab-performa.is-aktif .grid-kpi .item-kpi:nth-child(1) { --telemetri-delay: 160ms; }
+#kartu-statistik.telemetri-masuk #tab-performa.is-aktif .grid-kpi .item-kpi:nth-child(2) { --telemetri-delay: 220ms; }
+#kartu-statistik.telemetri-masuk #tab-performa.is-aktif .grid-kpi .item-kpi:nth-child(3) { --telemetri-delay: 280ms; }
+#kartu-statistik.telemetri-masuk #tab-performa.is-aktif .grid-kpi .item-kpi:nth-child(4) { --telemetri-delay: 340ms; }
+#kartu-statistik.telemetri-masuk #tab-performa.is-aktif .panel-sparkline { --telemetri-delay: 400ms; }
 
 /* --- Tab 1: Performa --- */
 #tab-performa.is-aktif {
@@ -2441,8 +2490,17 @@ body.evaluasi-aktif #viewport-simulasi {
   #kartu-statistik .tab-pane-telemetri.is-aktif .tabel-jalur-baru,
   #kartu-statistik .tab-pane-telemetri.is-aktif .strip-efisiensi .item-efisiensi,
   #kartu-statistik .tab-pane-telemetri.is-aktif .panel-armada-kanan,
-  #kartu-statistik .tab-pane-telemetri.is-aktif .panel-armada-kiri {
-    animation: none;
+  #kartu-statistik .tab-pane-telemetri.is-aktif .panel-armada-kiri,
+  #kartu-statistik .tab-pane-telemetri.is-aktif.telemetri-tab-masuk .panel-sparkline,
+  #kartu-statistik .tab-pane-telemetri.is-aktif.telemetri-tab-masuk .grid-kpi .item-kpi,
+  #kartu-statistik .tab-pane-telemetri.is-aktif.telemetri-tab-masuk .tabel-jalur-baru,
+  #kartu-statistik .tab-pane-telemetri.is-aktif.telemetri-tab-masuk .strip-efisiensi .item-efisiensi,
+  #kartu-statistik .tab-pane-telemetri.is-aktif.telemetri-tab-masuk .panel-armada-kanan,
+  #kartu-statistik .tab-pane-telemetri.is-aktif.telemetri-tab-masuk .panel-armada-kiri {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    will-change: auto !important;
   }
 }
 
@@ -3975,7 +4033,7 @@ body.evaluasi-aktif #bagian-riwayat {
   background-color: var(--ts-brand);
   pointer-events: none;
   z-index: 2;
-  transition: transform 280ms var(--ts-ease-spring);
+  transition: transform 180ms var(--ease-spring-soft);
 }
 
 .detail-tab-bar[data-tab-aktif="performa"] .indikator-tab-detail {
@@ -4006,15 +4064,65 @@ body.evaluasi-aktif #bagian-riwayat {
 
 .detail-tab-panel.is-active {
   display: flex;
-  will-change: transform, opacity;
-  animation:
-    panelSpringMasukTransform var(--dur-spring) var(--ease-spring) both,
-    panelSpringMasukOpasitas 160ms var(--ease-spring-soft) both;
 }
 
 .detail-tab-panel.is-active.is-instan {
   animation: none;
 }
+
+/* Stagger spring khusus inspektor: wrapper panel tetap solid, anak yang masuk.
+   Dipicu hanya oleh .inspektor-tab-masuk dari handler klik tab. */
+@keyframes inspektorTabMasukOpasitas {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes inspektorTabMasukSpring {
+  from { transform: translate3d(0, 12px, 0) scale(0.98); }
+  to { transform: translate3d(0, 0, 0) scale(1); }
+}
+
+#detail-panel-performa.is-active.inspektor-tab-masuk .detail-metrik,
+#detail-panel-performa.is-active.inspektor-tab-masuk > .detail-seksi-blok,
+#detail-panel-jalur.is-active.inspektor-tab-masuk > .detail-lampu-ringkas,
+#detail-panel-jalur.is-active.inspektor-tab-masuk .detail-seksi-kepala,
+#detail-panel-jalur.is-active.inspektor-tab-masuk .detail-jalur-kartu,
+#detail-panel-armada.is-active.inspektor-tab-masuk .detail-seksi-kepala,
+#detail-panel-armada.is-active.inspektor-tab-masuk .detail-armada-stack,
+#detail-panel-armada.is-active.inspektor-tab-masuk .detail-armada-kartu,
+#detail-panel-armada.is-active.inspektor-tab-masuk .detail-armada-total,
+#detail-panel-armada.is-active.inspektor-tab-masuk .detail-log-ambulans > * {
+  opacity: 0;
+  animation:
+    inspektorTabMasukOpasitas 200ms ease-out var(--inspektor-tab-delay, 0ms) both,
+    inspektorTabMasukSpring 340ms cubic-bezier(0.22, 1.08, 0.36, 1) var(--inspektor-tab-delay, 0ms) both;
+  will-change: transform, opacity;
+}
+
+/* Tab 1: 4 sel KPI 0/30/60/90ms, kartu tren 120ms. */
+#detail-panel-performa.is-active.inspektor-tab-masuk .detail-metrik:nth-child(1) { --inspektor-tab-delay: 0ms; }
+#detail-panel-performa.is-active.inspektor-tab-masuk .detail-metrik:nth-child(2) { --inspektor-tab-delay: 30ms; }
+#detail-panel-performa.is-active.inspektor-tab-masuk .detail-metrik:nth-child(3) { --inspektor-tab-delay: 60ms; }
+#detail-panel-performa.is-active.inspektor-tab-masuk .detail-metrik:nth-child(4) { --inspektor-tab-delay: 90ms; }
+#detail-panel-performa.is-active.inspektor-tab-masuk > .detail-seksi-blok { --inspektor-tab-delay: 120ms; }
+
+/* Tab 2: strip 0ms, header 35ms, kartu UTARA/TIMUR/SELATAN/BARAT 70/105/140/175ms. */
+#detail-panel-jalur.is-active.inspektor-tab-masuk > .detail-lampu-ringkas { --inspektor-tab-delay: 0ms; }
+#detail-panel-jalur.is-active.inspektor-tab-masuk .detail-seksi-kepala { --inspektor-tab-delay: 35ms; }
+#detail-panel-jalur.is-active.inspektor-tab-masuk .detail-jalur-kartu:nth-child(1) { --inspektor-tab-delay: 70ms; }
+#detail-panel-jalur.is-active.inspektor-tab-masuk .detail-jalur-kartu:nth-child(2) { --inspektor-tab-delay: 105ms; }
+#detail-panel-jalur.is-active.inspektor-tab-masuk .detail-jalur-kartu:nth-child(3) { --inspektor-tab-delay: 140ms; }
+#detail-panel-jalur.is-active.inspektor-tab-masuk .detail-jalur-kartu:nth-child(4) { --inspektor-tab-delay: 175ms; }
+
+/* Tab 3: bar+header 0ms, 4 kartu 40/75/110/145ms, total 175ms, log 205ms. */
+#detail-panel-armada.is-active.inspektor-tab-masuk .detail-seksi-kepala,
+#detail-panel-armada.is-active.inspektor-tab-masuk .detail-armada-stack { --inspektor-tab-delay: 0ms; }
+#detail-panel-armada.is-active.inspektor-tab-masuk .detail-armada-kartu:nth-child(1) { --inspektor-tab-delay: 40ms; }
+#detail-panel-armada.is-active.inspektor-tab-masuk .detail-armada-kartu:nth-child(2) { --inspektor-tab-delay: 75ms; }
+#detail-panel-armada.is-active.inspektor-tab-masuk .detail-armada-kartu:nth-child(3) { --inspektor-tab-delay: 110ms; }
+#detail-panel-armada.is-active.inspektor-tab-masuk .detail-armada-kartu:nth-child(4) { --inspektor-tab-delay: 145ms; }
+#detail-panel-armada.is-active.inspektor-tab-masuk .detail-armada-total { --inspektor-tab-delay: 175ms; }
+#detail-panel-armada.is-active.inspektor-tab-masuk .detail-log-ambulans > * { --inspektor-tab-delay: 205ms; }
 
 .detail-seksi-blok {
   display: flex;
@@ -4697,6 +4805,11 @@ html.siap-animasi-hud #wadah-dispatser {
   opacity: 0;
 }
 
+/* Panel telemetri tetap solid sejak frame pertama, hanya isi yang masuk bertahap. */
+html.siap-animasi-hud #kartu-statistik {
+  opacity: 1;
+}
+
 /* History Master-Detail — hidden until scrolled into view */
 #riwayat-master-detail:not(.history-terlihat) .master-panel,
 #riwayat-master-detail:not(.history-terlihat) .detail-panel {
@@ -4965,6 +5078,16 @@ html.siap-animasi-hud #wadah-dispatser {
   #bagian-riwayat.koreografi-jalan .kartu-sesi,
   #bagian-riwayat.koreografi-jalan .tabel-log-darurat tbody tr,
   .detail-tab-panel.is-active,
+  #detail-panel-performa.is-active.inspektor-tab-masuk .detail-metrik,
+  #detail-panel-performa.is-active.inspektor-tab-masuk > .detail-seksi-blok,
+  #detail-panel-jalur.is-active.inspektor-tab-masuk > .detail-lampu-ringkas,
+  #detail-panel-jalur.is-active.inspektor-tab-masuk .detail-seksi-kepala,
+  #detail-panel-jalur.is-active.inspektor-tab-masuk .detail-jalur-kartu,
+  #detail-panel-armada.is-active.inspektor-tab-masuk .detail-seksi-kepala,
+  #detail-panel-armada.is-active.inspektor-tab-masuk .detail-armada-stack,
+  #detail-panel-armada.is-active.inspektor-tab-masuk .detail-armada-kartu,
+  #detail-panel-armada.is-active.inspektor-tab-masuk .detail-armada-total,
+  #detail-panel-armada.is-active.inspektor-tab-masuk .detail-log-ambulans > *,
   .baris-log-ambulans-masuk {
     animation-duration: 0.01ms !important;
     animation-delay: 0s !important;
@@ -5212,6 +5335,10 @@ html.siap-animasi-hud #wadah-dispatser {
   }
 
   .masuk,
+  #kartu-statistik.telemetri-masuk .statistik-header,
+  #kartu-statistik.telemetri-masuk .tab-bar-telemetri,
+  #kartu-statistik.telemetri-masuk #tab-performa.is-aktif .panel-sparkline,
+  #kartu-statistik.telemetri-masuk #tab-performa.is-aktif .grid-kpi .item-kpi,
   .sidebar-kendali:not(.is-tertutup):not(.is-collapsed):not([aria-hidden="true"]) .sidebar-isi > *,
   .baris-detail-darurat.is-terbuka .laci-log-darurat,
   .grup-durasi-hijau-statis.is-active,
