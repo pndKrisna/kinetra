@@ -280,6 +280,31 @@ function formatSesi(array $baris, array $daftarJalur = [], array $logDarurat = [
         $konfigEvent = json_last_error() === JSON_ERROR_NONE ? $decoded : null;
     }
 
+    $durasiHijauStatisRingkas = null;
+    $durasiHijauStatisSeragam = null;
+    $durasiKuningRingkas = null;
+    if (strtoupper((string) $baris['mode_kontrol']) === 'STATIS' && $daftarJalur !== []) {
+        $nilaiHijau = [];
+        $nilaiKuning = [];
+        foreach ($daftarJalur as $j) {
+            if (isset($j['durasi_hijau_statis']) && $j['durasi_hijau_statis'] !== null && is_numeric($j['durasi_hijau_statis'])) {
+                $nilaiHijau[] = round((float) $j['durasi_hijau_statis'], 2);
+            }
+            if (isset($j['durasi_kuning']) && $j['durasi_kuning'] !== null && is_numeric($j['durasi_kuning'])) {
+                $nilaiKuning[] = round((float) $j['durasi_kuning'], 2);
+            }
+        }
+        if ($nilaiHijau !== []) {
+            $unikHijau = array_values(array_unique($nilaiHijau, SORT_NUMERIC));
+            $durasiHijauStatisSeragam = count($unikHijau) === 1;
+            $durasiHijauStatisRingkas = $durasiHijauStatisSeragam ? $unikHijau[0] : null;
+        }
+        if ($nilaiKuning !== []) {
+            $unikKuning = array_values(array_unique($nilaiKuning, SORT_NUMERIC));
+            $durasiKuningRingkas = count($unikKuning) === 1 ? $unikKuning[0] : null;
+        }
+    }
+
     $hasil = [
         'id' => (int) $baris['id'],
         'mode_kontrol' => (string) $baris['mode_kontrol'],
@@ -310,6 +335,9 @@ function formatSesi(array $baris, array $daftarJalur = [], array $logDarurat = [
         'respon_terlama_detik' => $responTerlama,
         'total_hold_count' => $totalHoldCount,
         'total_hold_detik' => $totalHoldDetik,
+        'durasi_hijau_statis' => $durasiHijauStatisRingkas,
+        'durasi_hijau_statis_seragam' => $durasiHijauStatisSeragam,
+        'durasi_kuning' => $durasiKuningRingkas,
         'created_at' => (string) $baris['created_at'],
         'log_darurat' => $logDarurat,
     ];

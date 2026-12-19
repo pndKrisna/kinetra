@@ -1,11 +1,11 @@
-/**
- * main.js — Composition root TrafficSense (L6).
+﻿/**
+ * main.js â€” Composition root TrafficSense (L6).
  * Menginisialisasi seluruh modul dan menghubungkan callback antar-lapisan.
  */
 import { RendererKanvas } from './view/RendererKanvas.js';
-import { SimulasiEngine } from './core/SimulasiEngine.js?v=153';
+import { SimulasiEngine } from './core/SimulasiEngine.js?v=164';
 import { ApiService } from './services/ApiService.js';
-import { PengelolaUI } from './ui/PengelolaUI.js?v=155';
+import { PengelolaUI } from './ui/PengelolaUI.js?v=164';
 
 if ('scrollRestoration' in history) {
   history.scrollRestoration = 'manual';
@@ -178,3 +178,5 @@ document.addEventListener('DOMContentLoaded', () => {
   };
   jalankanAnimasiMasukHUD();
 });
+
+

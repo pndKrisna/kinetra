@@ -598,18 +598,8 @@ export class JalurSimulasi {
     }
 
     if (kandidatAman.length === 0) {
-      // Fallback anti-total-lock: jika semua sub-lajur valid padat dekat titik spawn,
-      // pilih sub-lajur yang paling longgar agar spawn tidak ditunda selamanya.
-      const palingLonggar = kandidatValid.reduce((terbaik, sub) => {
-        const jarak = this.#hitungJarakBersihSpawn(sub, panjangKendaraanBaru);
-        if (jarak > terbaik.jarak) {
-          return { sub, jarak };
-        }
-        return terbaik;
-      }, { sub: null, jarak: -Infinity });
-      if (palingLonggar.sub) {
-        return palingLonggar.sub;
-      }
+      // Regular spawn ditunda bila semua sub-lajur valid padat dekat titik spawn.
+      // Ambulans punya fallback sendiri di spawnAmbulans(), helper ini tetap ketat.
       return null;
     }
 
@@ -640,12 +630,23 @@ export class JalurSimulasi {
     const spek = SPEK_KENDARAAN[jenis] || SPEK_KENDARAAN.MOBIL;
     const arahBelok = pilihAcakBerbobot(this.#distribusiArah, KUNCI_ARAH_BELOK);
 
-    const subLajur = this.pilihSubLajurTersedia(
-      arahBelok,
-      spek.panjang + KINEMATIKA.JARAK_AMAN_ANTAR_KENDARAAN,
-    );
+    const panjangGuard = spek.panjang + KINEMATIKA.JARAK_AMAN_ANTAR_KENDARAAN;
+    const subLajur = this.pilihSubLajurTersedia(arahBelok, panjangGuard);
     if (!subLajur) {
       return null;
+    }
+
+    // Guard akhir: helper bisa memilih sub-lajur sebelum state berubah. Tolak spawn
+    // bila ada kendaraan MENDEKAT terlalu dekat dengan bumper depan kendaraan baru.
+    const daftarSubTarget = this.#subLajurMap.get(subLajur) || [];
+    for (let i = 0; i < daftarSubTarget.length; i += 1) {
+      const k = daftarSubTarget[i];
+      if (!k || k.faseLintasan !== FASE_LINTASAN.MENDEKAT) continue;
+      const jarakBersih =
+        k.posisiLongitudinal() - k.panjang / 2 - panjangGuard / 2;
+      if (jarakBersih < KINEMATIKA.SPAWN_GUARD_MIN) {
+        return null;
+      }
     }
 
     // Hard cap kapasitas jalan terlihat: hindari penumpukan kendaraan di luar kanvas.

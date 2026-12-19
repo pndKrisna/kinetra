@@ -14,6 +14,8 @@ import {
   KINEMATIKA,
   KONFIG_JALUR,
   SKENARIO_KAMPUS,
+  SPEK_KENDARAAN,
+  TIMER_LAMPU,
   URUTAN_ROTASI,
 } from '../config/Konstanta.js';
 import {
@@ -24,8 +26,8 @@ import {
   PengendaliResponsif,
   PengendaliStatis,
   STATUS_LAMPU,
-} from '../controllers/PengendaliLampu.js?v=153';
-import { JalurSimulasi } from './JalurSimulasi.js';
+} from '../controllers/PengendaliLampu.js?v=161';
+import { JalurSimulasi } from './JalurSimulasi.js?v=161';
 import { FASE_LINTASAN } from '../entities/Kendaraan.js';
 
 const MODE_KONTROL_VALID = Object.freeze({
@@ -833,6 +835,8 @@ export class SimulasiEngine {
       }
     }
 
+    this.#totalKendaraanSelesai += throughputTick;
+    this.#totalKendaraanKeluar += keluarTick;
     this.#akumulasiWaktuTunggu += waktuTungguTick;
     this.#akumulasiAntreanWaktu += totalAntreanSaatIni * delta;
 
@@ -889,14 +893,12 @@ export class SimulasiEngine {
       }
     }
 
-    if (
-      aktifBaru !== null &&
-      this.#jalurAktifSebelum !== null &&
-      aktifBaru !== this.#jalurAktifSebelum
-    ) {
-      this.#totalSiklus += 1;
+    if (aktifBaru !== null) {
+      if (this.#jalurAktifSebelum !== null && aktifBaru !== this.#jalurAktifSebelum) {
+        this.#totalSiklus += 1;
+      }
+      this.#jalurAktifSebelum = aktifBaru;
     }
-    this.#jalurAktifSebelum = aktifBaru;
 
     // 6. Sinkronisasi pelacak ambulans & pencatatan waktu respons darurat
     this.#perbaruiPelacakAmbulans();
@@ -1337,8 +1339,8 @@ export class SimulasiEngine {
       : 0;
 
     const durasiKuning = this.#modeKontrol === MODE_KONTROL_VALID.RESPONSIF
-      ? KONFIG_LAMPU.RESPONSIF_KUNING
-      : KONFIG_LAMPU.STATIS_KUNING;
+      ? TIMER_LAMPU.RESPONSIF_KUNING
+      : TIMER_LAMPU.STATIS_KUNING;
 
     const detailJalur = URUTAN_ROTASI.map((nama) => {
       const jalur = this.#daftarJalur.get(nama);
@@ -1366,10 +1368,10 @@ export class SimulasiEngine {
     });
 
     const bobotArmada = {
-      MOTOR: JENIS_KENDARAAN.MOTOR.bobotSmp,
-      MOBIL: JENIS_KENDARAAN.MOBIL.bobotSmp,
-      TRUK: JENIS_KENDARAAN.TRUK.bobotSmp,
-      AMBULANS: JENIS_KENDARAAN.AMBULANS.bobotSmp,
+      MOTOR: SPEK_KENDARAAN.MOTOR.bobotSmp,
+      MOBIL: SPEK_KENDARAAN.MOBIL.bobotSmp,
+      TRUK: SPEK_KENDARAAN.TRUK.bobotSmp,
+      AMBULANS: SPEK_KENDARAAN.AMBULANS.bobotSmp,
     };
     const komposisiArmada = Object.keys(bobotArmada).map((jenis) => ({
       jenis_kendaraan: jenis,
