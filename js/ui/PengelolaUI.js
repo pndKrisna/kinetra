@@ -3323,7 +3323,8 @@ export class PengelolaUI {
 
   /**
    * Mengubah tab aktif telemetri (Performa | Jalur & Lampu | Armada & Darurat).
-   * Tidak ada morph tinggi; hanya swap pane + indikator + opacity/translate stagger ringan.
+   * Update tombol aktif, ARIA, dan indikator garis biru secara sinkron,
+   * sementara animasi masuk konten ditangani penuh oleh CSS @keyframes saat .is-aktif aktif.
    * @param {'performa'|'jalur'|'armada'} tab
    */
   setTabTelemetriAktif(tab) {
@@ -3346,44 +3347,15 @@ export class PengelolaUI {
       this.barTabTelemetri.setAttribute('data-tab-aktif', next);
     }
 
+    if (this.indikatorTabTelemetri) {
+      const indeks = valid.indexOf(next);
+      this.indikatorTabTelemetri.style.width = 'calc(100% / 3)';
+      this.indikatorTabTelemetri.style.transform = `translateX(${indeks * 100}%)`;
+    }
+
     for (const panel of this.panelTabTelemetriList) {
       const aktif = panel.id === `tab-${next}`;
       panel.classList.toggle('is-aktif', aktif);
-    }
-
-    this._mulaiAnimasiMasukTabTelemetri(next);
-
-    requestAnimationFrame(() => {
-      // Indikator diatur sepenuhnya oleh CSS [data-tab-aktif] + transform.
-    });
-  }
-
-  _mulaiAnimasiMasukTabTelemetri(tab) {
-    const panel = document.getElementById(`tab-${tab}`);
-    if (!panel) return;
-    const blok = Array.from(
-      panel.querySelectorAll('.item-kpi, .panel-sparkline, .tabel-jalur-baru, .strip-efisiensi, .tabel-komposisi, .panel-armada-kanan')
-    );
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduced) {
-      for (const el of blok) {
-        el.style.opacity = '1';
-        el.style.transform = 'none';
-        el.style.transition = 'none';
-      }
-      return;
-    }
-    for (let i = 0; i < blok.length; i += 1) {
-      const el = blok[i];
-      el.style.opacity = '0';
-      el.style.transform = 'translateX(10px)';
-      el.style.transition = 'opacity 220ms cubic-bezier(0.22, 1, 0.36, 1), transform 220ms cubic-bezier(0.22, 1, 0.36, 1)';
-      void el.offsetHeight;
-      el.style.opacity = '1';
-      el.style.transform = 'none';
-      setTimeout(() => {
-        el.style.transition = '';
-      }, 260);
     }
   }
 
