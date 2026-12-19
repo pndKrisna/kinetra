@@ -1888,9 +1888,9 @@ export class PengelolaUI {
 
       // Batang Kartu 1 & Kartu 2: mulai dari nol pada initial load
       const maksAwt = Math.max(targetStatis || 0, targetSiklus || 0, targetBobot || 0, 1);
-      const tStatis = targetStatis !== null && targetStatis > 0 ? Math.max(14, Math.round((targetStatis / maksAwt) * 76)) : 6;
-      const tSiklus = targetSiklus !== null && targetSiklus > 0 ? Math.max(14, Math.round((targetSiklus / maksAwt) * 76)) : 6;
-      const tBobot = targetBobot !== null && targetBobot > 0 ? Math.max(14, Math.round((targetBobot / maksAwt) * 76)) : 6;
+      const tStatis = targetStatis !== null && targetStatis > 0 ? Math.max(14, Math.round((targetStatis / maksAwt) * 120)) : 6;
+      const tSiklus = targetSiklus !== null && targetSiklus > 0 ? Math.max(14, Math.round((targetSiklus / maksAwt) * 120)) : 6;
+      const tBobot = targetBobot !== null && targetBobot > 0 ? Math.max(14, Math.round((targetBobot / maksAwt) * 120)) : 6;
       const maksTp = Math.max(targetThrStatVal || 0, targetThrSiklusVal || 0, targetThrBobotVal || 0, 1);
       const persenThrStatis = targetThrStatVal !== null && targetThrStatVal > 0 ? Math.max(8, Math.round((targetThrStatVal / maksTp) * 100)) : 0;
       const persenThrSiklus = targetThrSiklusVal !== null && targetThrSiklusVal > 0 ? Math.max(8, Math.round((targetThrSiklusVal / maksTp) * 100)) : 0;
@@ -1947,7 +1947,7 @@ export class PengelolaUI {
       if (elPenghematan && targetPenghematan !== null) {
         daftarCallback.push((e) => {
           const v = targetPenghematan * e;
-          elPenghematan.textContent = v.toFixed(2).replace('.', ',') + ' detik / lintasan';
+          elPenghematan.textContent = v.toFixed(2).replace('.', ',') + ' dtk';
         });
       }
 
@@ -5228,22 +5228,20 @@ export class PengelolaUI {
     const kunci = this.#kunciStrategiSesi(sesi);
     const durasi = this.#formatDurasiHijauStatis(sesi?.durasiHijauStatis);
     if (kunci === 'STATIS') {
-      if (durasi) return `Statis (${durasi})`;
-      if (sesi?.durasiHijauStatisSeragam === false) return 'Statis (Per Lengan)';
+      if (durasi) return `Statis · ${durasi}`;
+      if (sesi?.durasiHijauStatisSeragam === false) return 'Statis';
       return 'Statis';
     }
-    return this._formatLabelMode(sesi?.mode, sesi?.strategiResponsif);
+    return kunci === 'SIKLUS' ? 'Siklus' : 'Bobot';
   }
 
   #labelBadgeInspektur(sesi) {
     const kunci = this.#kunciStrategiSesi(sesi);
     if (kunci === 'STATIS') {
       const durasi = this.#formatDurasiHijauStatis(sesi?.durasiHijauStatis);
-      if (durasi) return `Mode Statis (${durasi})`;
-      if (sesi?.durasiHijauStatisSeragam === false) return 'Mode Statis (Per Lengan)';
-      return 'Mode Statis';
+      return durasi ? `Statis · ${durasi}` : 'Statis';
     }
-    return this._formatLabelMode(sesi?.mode, sesi?.strategiResponsif);
+    return kunci === 'SIKLUS' ? 'Siklus' : 'Bobot';
   }
 
   #sesiCocokFilterMode(sesi, filterMode = this.#filterMode) {
@@ -5347,9 +5345,9 @@ export class PengelolaUI {
       const kunciStrategi = this.#kunciStrategiSesi(sesi);
       const durasiBadge = this.#formatDurasiHijauStatis(sesi.durasiHijauStatis);
       const labelModeRiwayat = kunciStrategi === 'STATIS'
-        ? (durasiBadge ? `Statis • ${durasiBadge}` : (sesi.durasiHijauStatisSeragam === false ? 'Statis • Per Lengan' : 'Statis'))
-        : kunciStrategi;
-      const kelasDurasi = kunciStrategi === 'STATIS' && (durasiBadge || sesi.durasiHijauStatisSeragam === false) ? ' ada-durasi' : '';
+        ? (durasiBadge ? `Statis · ${durasiBadge}` : 'Statis')
+        : (kunciStrategi === 'SIKLUS' ? 'Siklus' : 'Bobot');
+      const kelasDurasi = kunciStrategi === 'STATIS' && durasiBadge ? ' ada-durasi' : '';
       elKartu.innerHTML = `
         <div class="kartu-sesi-kepala">
           <span class="kartu-sesi-mode badge-mode mode-${kunciStrategi.toLowerCase()}${kelasDurasi}">${labelModeRiwayat}</span>
@@ -5409,7 +5407,7 @@ export class PengelolaUI {
     const elInfoSesi = document.getElementById('detail-info-sesi');
 
     if (elJudul) {
-      elJudul.textContent = `Sesi #${sesi.id} • ${this._labelSkenario(sesi.skenario)}`;
+      elJudul.textContent = `Sesi #${sesi.id} · ${this._labelSkenario(sesi.skenario)}`;
     }
     if (elBadge) {
       const kunciStrategi = this.#kunciStrategiSesi(sesi);
@@ -5425,11 +5423,9 @@ export class PengelolaUI {
       const lewat = Number(sesi.totalKendaraanSelesai) || 0;
       const masihDiSimpang = totalKeluar !== null ? Math.max(0, lewat - totalKeluar) : null;
       const rincianLewat = totalKeluar === null
-        ? `${lewat} lewat garis henti`
-        : (masihDiSimpang > 0
-          ? `${lewat} lewat garis henti (${totalKeluar} keluar kanvas, ${masihDiSimpang} masih di simpang)`
-          : `${lewat} lewat garis henti (${totalKeluar} keluar kanvas)`);
-      elSubJudul.textContent = `Durasi ${this._formatDurasi(sesi.durasi)} | ${rincianLewat}`;
+        ? `${lewat} melintas`
+        : `${lewat} melintas · ${totalKeluar} keluar · ${masihDiSimpang} tersisa`;
+      elSubJudul.textContent = `Durasi ${this._formatDurasi(sesi.durasi)} · ${rincianLewat}`;
     }
     if (elDurasi) {
       const durasi = Number(sesi.durasi) || 0;
@@ -5528,7 +5524,14 @@ export class PengelolaUI {
       this.#muatDetailSesiLengkap(sesi.id);
     }
 
-    if (elInfoSesi) elInfoSesi.textContent = `ID Sesi #${sesi.id} • Tersimpan di MariaDB`;
+    if (elInfoSesi) {
+      const waktu = sesi.dibuat_pada
+        ? new Date(sesi.dibuat_pada).toLocaleString('id-ID', {
+            day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
+          })
+        : '-';
+      elInfoSesi.textContent = `Disimpan ${waktu}`;
+    }
   }
 
   async #muatDetailSesiLengkap(idSesi) {
@@ -5580,11 +5583,9 @@ export class PengelolaUI {
             const lewat = Number(target.totalKendaraanSelesai) || 0;
             const masihDiSimpang = totalKeluar !== null ? Math.max(0, lewat - totalKeluar) : null;
             const rincianLewat = totalKeluar === null
-              ? `${lewat} lewat garis henti`
-              : (masihDiSimpang > 0
-                ? `${lewat} lewat garis henti (${totalKeluar} keluar kanvas, ${masihDiSimpang} masih di simpang)`
-                : `${lewat} lewat garis henti (${totalKeluar} keluar kanvas)`);
-            elSubJudul.textContent = `Durasi ${this._formatDurasi(target.durasi)} | ${rincianLewat}`;
+              ? `${lewat} melintas`
+              : `${lewat} melintas · ${totalKeluar} keluar · ${masihDiSimpang} tersisa`;
+            elSubJudul.textContent = `Durasi ${this._formatDurasi(target.durasi)} · ${rincianLewat}`;
           }
         }
         this._renderMasterDaftar({ hindariLadder: true });
@@ -5693,9 +5694,12 @@ export class PengelolaUI {
     const kuningSeragam = (sesi?.durasiKuning !== null && sesi?.durasiKuning !== undefined && Number.isFinite(Number(sesi.durasiKuning)))
       ? `${Number.isInteger(Number(sesi.durasiKuning)) ? Number(sesi.durasiKuning).toFixed(0) : this._formatAngka(Number(sesi.durasiKuning), 1)}d`
       : null;
+    const teksHijauKuning = (hijauSeragam || kuningSeragam)
+      ? `Hijau ${hijauSeragam || '-'}${kuningSeragam ? ` · Kuning ${kuningSeragam}` : ''}`
+      : null;
     if (meta) {
-      if (modeStatis && hijauSeragam) {
-        meta.innerHTML = `<span class="detail-jalur-meta-pill">Hijau ${hijauSeragam}${kuningSeragam ? ` • Kuning ${kuningSeragam}` : ''}</span>`;
+      if (modeStatis && hijauSeragam && teksHijauKuning) {
+        meta.innerHTML = `<span class="detail-jalur-meta-pill">${teksHijauKuning}</span>`;
       } else {
         meta.textContent = `${daftar.length} lengan`;
       }
@@ -5723,15 +5727,14 @@ export class PengelolaUI {
         const smpValid = Number.isFinite(antreanSmp);
         const kendValid = Number.isFinite(antreanKend);
         const pctSelesai = Math.max(0, Math.min(100, (selesai / maksSelesai) * 100));
-        const labelAntrean = (kendValid || smpValid)
-          ? `${kendValid ? fmtInt(antreanKend) : '-'} kend (${smpValid ? this._formatAngka(antreanSmp, 1) : '-'} SMP)`
-          : '-';
+        const labelAntrean = kendValid ? `${fmtInt(antreanKend)} kend` : (smpValid ? `${this._formatAngka(antreanSmp, 1)} SMP` : '-');
         const hijauStatis = this.#formatDurasiHijauStatis(j.durasi_hijau_statis ?? sesi?.durasiHijauStatis);
         const kuningStatis = fmt(j.durasi_kuning ?? sesi?.durasiKuning, 1, 'd');
         const stripStatis = (modeStatis && !hijauSeragam)
           ? `
             <div class="detail-jalur-statis">
               <span>Hijau ${hijauStatis || '-'}</span>
+              <span>·</span>
               <span>Kuning ${kuningStatis}</span>
             </div>
           `
@@ -5764,10 +5767,6 @@ export class PengelolaUI {
               <div class="detail-jalur-metrik-item">
                 <span class="detail-jalur-metrik-label">Laju masuk</span>
                 <span class="detail-jalur-metrik-nilai">${fmt(j.laju_kedatangan, 2, '/dtk')}</span>
-              </div>
-              <div class="detail-jalur-metrik-item">
-                <span class="detail-jalur-metrik-label">Selesai keluar</span>
-                <span class="detail-jalur-metrik-nilai">${selesai} kend</span>
               </div>
             </div>
           </article>
@@ -6183,7 +6182,7 @@ export class PengelolaUI {
       }
       if (elPenghematan) {
         const detik = Math.max(0, awtStatis - awtResponsif);
-        this.animasikanAngkaKe(elPenghematan, detik, { desimal: 2, suffix: ' detik / lintasan' });
+        this.animasikanAngkaKe(elPenghematan, detik, { desimal: 2, suffix: ' dtk' });
         elPenghematan.dataset.target = detik.toFixed(2);
       }
       if (elNilaiTengah) {
@@ -6219,7 +6218,7 @@ export class PengelolaUI {
       if (elKeterangan) {
         elKeterangan.textContent = 'Belum cukup data pasangan Statis dan Responsif.';
       }
-      if (elPenghematan) elPenghematan.textContent = '- detik / lintasan';
+      if (elPenghematan) elPenghematan.textContent = '- dtk';
       if (elNilaiTengah) elNilaiTengah.textContent = '-';
       if (elGauge) {
         const r = parseFloat(elGauge.getAttribute('r')) || 66;
@@ -6238,7 +6237,7 @@ export class PengelolaUI {
 
     // 3 Batang AWT di Kartu 1 (Statis, Siklus, Bobot)
     const maksAwt = Math.max(awtStatis || 0, awtSiklus || 0, awtBobot || 0, 1);
-    const hitungTinggiAwt = (v) => (v !== null && v > 0 ? Math.max(14, Math.round((v / maksAwt) * 76)) : 6);
+    const hitungTinggiAwt = (v) => (v !== null && v > 0 ? Math.max(14, Math.round((v / maksAwt) * 120)) : 6);
     const tStatis = hitungTinggiAwt(awtStatis);
     const tSiklus = hitungTinggiAwt(awtSiklus);
     const tBobot = hitungTinggiAwt(awtBobot);

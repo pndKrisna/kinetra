@@ -3135,8 +3135,8 @@ body.evaluasi-aktif #bagian-riwayat {
 .bento-tubuh-tinggi {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 18px;
+  justify-content: flex-start;
+  gap: 16px;
 }
 
 .bento-tubuh-metrik,
@@ -3248,9 +3248,10 @@ body.evaluasi-aktif #bagian-riwayat {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 20px;
+  justify-content: flex-start;
+  gap: 14px;
   width: 100%;
+  padding-bottom: 2px;
 }
 
 .efisiensi-gauge {
@@ -3300,7 +3301,9 @@ body.evaluasi-aktif #bagian-riwayat {
   justify-content: center;
   gap: 24px;
   width: 100%;
-  padding-top: 8px;
+  min-height: 186px;
+  margin-top: auto;
+  padding-top: 12px;
   border-top: 1px dashed #e2e8f0;
 }
 
@@ -3308,14 +3311,18 @@ body.evaluasi-aktif #bagian-riwayat {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: flex-end;
   gap: 4px;
-  min-width: 0;
+  min-width: 72px;
+  min-height: 172px;
 }
 
 .efisiensi-batang-baris {
   width: 32px;
+  max-height: 124px;
   border-radius: 8px 8px 2px 2px;
   transition: none;
+  flex: 0 0 auto;
 }
 
 .efisiensi-batang-baris.bg-statis { background-color: #94a3b8; }
@@ -3323,29 +3330,72 @@ body.evaluasi-aktif #bagian-riwayat {
 .efisiensi-batang-baris.bg-bobot,
 .efisiensi-batang-baris.bg-responsif { background-color: #2563eb; }
 
+.efisiensi-batang-label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  text-align: center;
+}
+
 .efisiensi-batang-nilai {
   font-size: 0.75rem;
   font-weight: 700;
   color: #0f172a;
   white-space: nowrap;
+  line-height: 1.2;
 }
 
 .efisiensi-batang-nama {
   font-size: 0.72rem;
   color: #64748b;
   white-space: nowrap;
+  line-height: 1.2;
 }
 
 .efisiensi-footer {
   display: flex;
-  justify-content: space-between;
-  padding: 12px 18px;
-  border-top: 1px solid #f1f5f9;
-  background-color: #f8fafc;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin-top: 16px;
+  padding: 14px 16px;
+  border: none;
+  border-radius: 12px;
+  background-color: #F1F5F9;
+  width: 100%;
+  box-sizing: border-box;
+  align-self: stretch;
+}
+
+.efisiensi-footer-label {
   font-size: 12px;
-  color: #475569;
   font-weight: 500;
-  gap: 16px;
+  line-height: 1.4;
+  color: #64748B;
+}
+
+.efisiensi-footer-nilai {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.efisiensi-footer-angka {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #0F172A;
+  white-space: nowrap;
+}
+
+.efisiensi-footer-satuan {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.4;
+  color: #64748B;
+  white-space: nowrap;
 }
 
 /* Metrik Besar Throughput */
@@ -4102,22 +4152,36 @@ body.evaluasi-aktif #bagian-riwayat {
 }
 
 .detail-jalur-statis {
-  display: flex;
+  display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  padding: 5px 8px;
-  border: 1px solid #c7d2fe;
-  border-radius: 8px;
-  background-color: #eef2ff;
-  color: #3730a3;
-  font-size: 10.5px;
-  font-weight: 600;
+  padding: 4px 10px;
+  border: none;
+  border-radius: 999px;
+  background-color: #F1F5F9;
+  color: #0F172A;
+  font-size: 11px;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
+  width: fit-content;
 }
 
 .detail-jalur-statis-judul {
-  color: #4338ca;
+  color: #0F172A;
+}
+
+.detail-jalur-meta-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background-color: #F1F5F9;
+  color: #0F172A;
+  font-size: 12px;
+  font-weight: 500;
+  border: none;
+  white-space: nowrap;
 }
 
 .detail-jalur-bar-wrap {
@@ -4181,7 +4245,7 @@ body.evaluasi-aktif #bagian-riwayat {
 
 .detail-jalur-metrik {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px 12px;
   padding-top: 2px;
 }
