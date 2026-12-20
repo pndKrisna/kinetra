@@ -132,7 +132,6 @@ export class SimulasiEngine {
   #cooldownAmbulans;
   #pelacakAmbulans;
   #logDarurat;
-  #holdAktifSebelum = false;
   #totalHoldCount = 0;
   #totalHoldDetik = 0;
   #jalurAktifSebelum = null;
@@ -206,7 +205,6 @@ export class SimulasiEngine {
     this.#pelacakAmbulans = new Map();
     this.#logDarurat = [];
 
-    this.#holdAktifSebelum = false;
     this.#totalHoldCount = 0;
     this.#totalHoldDetik = 0;
     this.#jalurAktifSebelum = null;
@@ -457,7 +455,6 @@ export class SimulasiEngine {
     this.#pelacakAmbulans.clear();
     this.#logDarurat = [];
 
-    this.#holdAktifSebelum = false;
     this.#totalHoldCount = 0;
     this.#totalHoldDetik = 0;
     this.#jalurAktifSebelum = null;
@@ -763,8 +760,24 @@ export class SimulasiEngine {
     const dataJalur = this.#kumpulkanDataSensorJalur();
 
     // 2. Perbarui strategi pengendali lampu aktif
+    const prioritasHoldSebelum = this.#pengendaliAktif.sedangHold
+      ? this.#pengendaliAktif.ambulansDiprioritaskan : null;
     this.#pengendaliAktif.update(delta, dataJalur, this.#waktuSimulasi);
     this.#sinkronkanStatusLampuKeJalur();
+
+    // Catat sebelum kendaraan bergerak. Prioritas lama masih memiliki tick terakhirnya.
+    const sedangHold = this.#pengendaliAktif.sedangHold;
+    if (sedangHold && this.#sedangBerjalan) {
+      const idHoldBaru = this.#pengendaliAktif.ambulansDiprioritaskan?.id;
+      const idHoldSebelum = prioritasHoldSebelum?.jalur === this.#pengendaliAktif.jalurAktif
+        ? prioritasHoldSebelum.id : null;
+      const entriHold = this.#pelacakAmbulans.get(idHoldSebelum) ?? this.#pelacakAmbulans.get(idHoldBaru);
+      if (entriHold) {
+        if (entriHold.durasi_hold_detik === 0) this.#totalHoldCount += 1;
+        entriHold.durasi_hold_detik += delta;
+        this.#totalHoldDetik += delta;
+      }
+    }
 
     // 3. Kumpulkan snapshot seluruh kendaraan lintas lengan untuk deteksi konflik pada lajur keluar/Bezier
     const semuaKendaraan = this.#kumpulkanSemuaKendaraan();
@@ -842,7 +855,6 @@ export class SimulasiEngine {
 
     const faseSaatIni = this.#pengendaliAktif.statusFase;
     const jalurAktif = this.#pengendaliAktif.jalurAktif;
-    const sedangHold = this.#pengendaliAktif.sedangHold;
     for (let i = 0; i < URUTAN_ROTASI.length; i += 1) {
       const nama = URUTAN_ROTASI[i];
       const jalur = this.#daftarJalur.get(nama);
@@ -902,15 +914,6 @@ export class SimulasiEngine {
 
     // 6. Sinkronisasi pelacak ambulans & pencatatan waktu respons darurat
     this.#perbaruiPelacakAmbulans();
-
-    // Hold: akumulasi detik saat ambulans menahan hijau melewati batas normal
-    if (sedangHold && !this.#holdAktifSebelum) {
-      this.#totalHoldCount += 1;
-    }
-    if (sedangHold && this.#sedangBerjalan) {
-      this.#totalHoldDetik += delta;
-    }
-    this.#holdAktifSebelum = sedangHold;
 
     // Puncak antrean
     if (totalAntreanSaatIni > this.#puncakAntreanKend) {
@@ -1561,6 +1564,7 @@ export class SimulasiEngine {
       id,
       jalur_asal: jalurAsal,
       waktu_deteksi_detik: this.#waktuSimulasi,
+      durasi_hold_detik: 0,
     });
   }
 
@@ -1591,6 +1595,7 @@ export class SimulasiEngine {
           jalur_asal: entri.jalur_asal,
           waktu_deteksi_detik: bulatkan(entri.waktu_deteksi_detik, 2),
           waktu_respon_detik: bulatkan(durasiRespon, 2),
+          durasi_hold_detik: entri.durasi_hold_detik > 0 ? Math.max(0.01, bulatkan(entri.durasi_hold_detik, 2)) : null,
         });
         this.#pelacakAmbulans.delete(id);
       }
@@ -1602,13 +1607,14 @@ export class SimulasiEngine {
    *
    * @param {boolean} sertakanYangMasihBerjalan - Jika true (saat ekspor payload sesi),
    *   ambulans yang masih melintas tetap disertakan dengan waktu respons berjalan.
-   * @returns {{ jumlah_darurat: number, rata_respon_darurat: number, log_darurat: Array<Object> }}
+   * @returns {{ jumlah_darurat: number, rata_respon_darurat: number|null, log_darurat: Array<Object> }}
    */
   #hitungRingkasanDarurat(sertakanYangMasihBerjalan = false) {
     const daftarLog = this.#logDarurat.map((item) => ({
       jalur_asal: item.jalur_asal,
       waktu_deteksi_detik: bulatkan(item.waktu_deteksi_detik, 2),
       waktu_respon_detik: bulatkan(item.waktu_respon_detik, 2),
+      durasi_hold_detik: item.durasi_hold_detik ?? null,
     }));
 
     if (sertakanYangMasihBerjalan && this.#pelacakAmbulans.size > 0) {
@@ -1618,13 +1624,14 @@ export class SimulasiEngine {
           jalur_asal: entri.jalur_asal,
           waktu_deteksi_detik: bulatkan(entri.waktu_deteksi_detik, 2),
           waktu_respon_detik: bulatkan(durasiBerjalan, 2),
+          durasi_hold_detik: entri.durasi_hold_detik > 0 ? Math.max(0.01, bulatkan(entri.durasi_hold_detik, 2)) : null,
         });
       });
     }
 
     const jumlahDarurat = daftarLog.length;
     const totalRespon = daftarLog.reduce((acc, item) => acc + item.waktu_respon_detik, 0);
-    const rataResponDarurat = jumlahDarurat > 0 ? bulatkan(totalRespon / jumlahDarurat, 2) : 0;
+    const rataResponDarurat = jumlahDarurat > 0 ? bulatkan(totalRespon / jumlahDarurat, 2) : null;
 
     return {
       jumlah_darurat: jumlahDarurat,

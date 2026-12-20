@@ -7,7 +7,7 @@
  *   ├── Motor    (mendukung berhenti sejajar 2 motor dalam satu sub-lajur)
  *   ├── Mobil    (sedan/MPV standar, 1.0 SMP)
  *   ├── Truk     (kendaraan berat/logistik kampus, 2.5 SMP)
- *   └── Ambulans (kendaraan darurat, prioritas menerobos dengan kewaspadaan & strobo merah-biru)
+ *   └── Ambulans (kendaraan darurat dengan strobo merah-biru)
  */
 
 import {
@@ -694,20 +694,13 @@ export class Kendaraan {
     const jarakPusatKeGarisHenti = (gh.x - this.#pusatX) * v.x + (gh.y - this.#pusatY) * v.y;
     const jarakBumper = jarakPusatKeGarisHenti - this.#panjang / 2;
 
-    // Failsafe pemecah deadlock: kendaraan yang berhenti >1.5s di dalam zona persimpangan
-    // saat lampu HIJAU/KUNING diizinkan melaju terlebih dahulu tanpa tertahan kendaraan
-    // di samping/belakangnya.
+    // Hitung waktu diam di dalam simpang hanya saat hijau.
     const dalamPersimpangan = jarakBumper < 0;
-    const lampuHidup = statusLampu === 'HIJAU' || statusLampu === 'KUNING';
+    const lampuHidup = statusLampu === 'HIJAU';
     if (dalamPersimpangan && lampuHidup && this.#kecepatan < 0.5) {
       this.#waktuDiam += delta;
     } else {
       this.#waktuDiam = 0;
-    }
-
-    if (this.#waktuDiam > 1500) {
-      this.#kecepatan = this.#kecepatanMaks;
-      this.#sedangMengerem = false;
     }
   }
 
@@ -799,15 +792,16 @@ export class Kendaraan {
     }
 
     // 4. Penyesuaian polimorfik subclass (Ambulans / Motor sejajar)
-    const { targetKecepatan: targetFinal, faktorAkselerasi } = this._sesuaikanKinematika(
+    let { targetKecepatan: targetFinal, faktorAkselerasi } = this._sesuaikanKinematika(
       targetKecepatan,
       konteks,
       jarakBumper,
     );
 
-    // Failsafe deadlock: kendaraan yang tertahan >1.5s di zona persimpangan saat lampu HIJAU/KUNING
-    // dipaksa melaju dengan kecepatan maks agar tidak membeku total di tengah simpang.
-    if (this.#waktuDiam > 1500) {
+    // Jangan melewati batas lampu, tikungan, atau kendaraan di depan.
+    if (this.#waktuDiam > 1.5 && statusLampu === 'HIJAU' && jarakBumper < 0 &&
+        !penghalang && !penghalangPersimpangan && !perluPelanTikungan &&
+        targetFinal > 0 && targetFinal === targetKecepatan) {
       targetFinal = this.#kecepatanMaks;
     }
 
@@ -1732,8 +1726,8 @@ export class Truk extends Kendaraan {
 }
 
 /**
- * Subclass Ambulans — Kendaraan darurat dengan prioritas menerobos lampu merah/kuning
- * secara waspada serta dilengkapi lampu strobo sirene merah-biru berkedip.
+ * Ambulans tunduk pada aturan lampu induk. Pengendali responsif memberi preemption,
+ * sedangkan pengendali statis menonaktifkannya.
  */
 export class Ambulans extends Kendaraan {
   constructor(konfig = {}) {
@@ -1756,8 +1750,7 @@ export class Ambulans extends Kendaraan {
   }
 
   /**
-   * Menerapkan kewaspadaan saat menerobos lampu MERAH/KUNING dengan sedikit memoderasi
-   * kecepatan di dekat garis henti tanpa berhenti total.
+   * Membatasi kecepatan dekat garis henti saat lampu belum hijau.
    *
    * @override
    */

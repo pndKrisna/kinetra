@@ -671,9 +671,10 @@ export class PengendaliLampu {
 
     // Tidak ada ambulans aktif lagi: bila sedang menahan HIJAU (Hold), segera beralih ke KUNING
     if (!prioritas) {
+      this.#jalurTargetBerikutnya = null;
+      this.#modeDaruratAktif = false;
       if (this.#sedangHold && this.#statusFase === STATUS_LAMPU.HIJAU) {
         this.#sedangHold = false;
-        this.#modeDaruratAktif = false;
         this.#masukFaseKuning(this._ambilDurasiKuning(), 'HOLD_SELESAI');
       }
       return;
@@ -1459,6 +1460,8 @@ export class PengendaliResponsif extends PengendaliLampu {
    */
   // eslint-disable-next-line no-unused-vars
   _saatJalurAktifBerubah(jalurBaru, ringkasan) {
+    const indeksBaru = URUTAN_ROTASI.indexOf(jalurBaru);
+    if (indeksBaru >= 0) this.#indeksSiklus = indeksBaru;
     this.#waktuTungguLengan[jalurBaru] = 0;
     if (this.#jalurStarvationTerpicu === jalurBaru) {
       this.#jalurStarvationTerpicu = null;

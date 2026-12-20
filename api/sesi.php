@@ -658,8 +658,8 @@ function tanganiPost(PDO $pdo): void
     }
 
     $strategiResponsif = null;
+    $rawStrategi = $input['strategi_responsif'] ?? null;
     if ($modeKontrol === 'RESPONSIF') {
-        $rawStrategi = $input['strategi_responsif'] ?? null;
         if ($rawStrategi !== null && $rawStrategi !== '') {
             $kandidatStrategi = sanitasiEnum($rawStrategi);
             if (!in_array($kandidatStrategi, STRATEGI_RESPONSIF_VALID, true)) {
@@ -668,6 +668,9 @@ function tanganiPost(PDO $pdo): void
                 $strategiResponsif = $kandidatStrategi;
             }
         }
+    } elseif ($modeKontrol === 'STATIS' && $rawStrategi !== null &&
+        (!is_string($rawStrategi) || trim($rawStrategi) !== '')) {
+        $galat['strategi_responsif'] = 'strategi_responsif harus null untuk mode STATIS.';
     }
 
     $namaSkenario = sanitasiEnum($input['nama_skenario'] ?? ($input['skenario'] ?? ''));

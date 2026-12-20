@@ -5075,7 +5075,11 @@ export class PengelolaUI {
         totalKendaraanSelesai: Number(sesi.total_kendaraan_selesai) || 0,
         throughput: Number(sesi.throughput_per_menit) || 0,
         ambulans: Number(sesi.jumlah_darurat) || 0,
-        responAmbulans: Number(sesi.rata_respon_darurat) || 0,
+        responAmbulans: Number(sesi.jumlah_darurat) > 0 &&
+          ['number', 'string'].includes(typeof sesi.rata_respon_darurat) &&
+          !(typeof sesi.rata_respon_darurat === 'string' && sesi.rata_respon_darurat.trim() === '') &&
+          Number.isFinite(Number(sesi.rata_respon_darurat))
+          ? Number(sesi.rata_respon_darurat) : null,
         hijauTerbuangDetik:
           sesi.hijau_terbuang_detik === null || sesi.hijau_terbuang_detik === undefined
             ? null
@@ -5598,7 +5602,7 @@ export class PengelolaUI {
                     const adaHold = holdDetik !== null && holdDetik > 0;
                     const badgeHold = adaHold
                       ? `<span class="badge-hold-log is-hold">Phase-Hold ${this._formatAngka(holdDetik, 2)} dtk</span>`
-                      : `<span class="badge-hold-log is-langsung">Langsung Hijau</span>`;
+                      : `<span class="badge-hold-log is-langsung">Tanpa Hold</span>`;
                     return `
                   <tr class="baris-log-ambulans-masuk" style="--urutan-log: ${idx}">
                     <td>${idx + 1}</td>
@@ -6265,7 +6269,11 @@ export class PengelolaUI {
     const bobot = responsif.filter((s) => s.strategiResponsif !== 'SIKLUS');
 
     const rataField = (arr, key, hanyaPositif = false) => {
-      const valid = hanyaPositif ? arr.filter((s) => Number(s[key]) > 0) : arr;
+      const valid = arr.filter((s) => {
+        const val = s[key];
+        return ['number', 'string'].includes(typeof val) && !(typeof val === 'string' && val.trim() === '') &&
+          Number.isFinite(Number(val)) && (!hanyaPositif || (s.ambulans > 0 && Number(val) >= 0));
+      });
       return valid.length > 0
         ? valid.reduce((a, b) => a + (Number(b[key]) || 0), 0) / valid.length
         : null;
