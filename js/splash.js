@@ -99,7 +99,7 @@
     const nilai = parseFloat(gaya.getPropertyValue(nama));
     return Number.isFinite(nilai) ? nilai : cadangan;
   };
-  const waktuBuka = ms('--splash-buka', 2050);
+  const waktuBuka = ms('--splash-buka', 1770);
   const durasiTirai = ms('--splash-tirai-durasi', 900);
   const jedaTrail = ms('--splash-trail-jeda', 160);
   const jedaTelemetri = ms('--splash-telemetri-jeda', 220);

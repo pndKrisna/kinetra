@@ -4793,12 +4793,14 @@ export class PengelolaUI {
     // Sparkline (tab Performa)
     if (this.garisSpark && this.isiSpark) {
       const riwayat = Array.isArray(snapshot.riwayat_smp_60) ? snapshot.riwayat_smp_60 : [];
-      const aktif = Number(snapshot.total_antrean_mendekat) || 0;
+      const riwayatKend = Array.isArray(snapshot.riwayat_antrean_kend_60) ? snapshot.riwayat_antrean_kend_60 : [];
+      const aktif = Number(snapshot.total_antrean_aktif) || 0;
       const smpAktif = Number(snapshot.total_smp_aktif) || 0;
       const waktuSimulasi = Number(snapshot.waktuSimulasi) || 0;
       const puncak = riwayat.length > 0 ? Math.max(...riwayat) : 0;
       if (this.outSparkAktif) this.outSparkAktif.textContent = `Aktif: ${aktif} kend (${this._formatAngka(smpAktif, 2)} SMP)`;
-      if (this.outSparkPuncak) this.outSparkPuncak.textContent = `Puncak: ${Math.floor(puncak)} kend (${this._formatAngka(puncak, 2)} SMP)`;
+      const puncakKend = riwayatKend.length > 0 ? Math.max(...riwayatKend) : 0;
+      if (this.outSparkPuncak) this.outSparkPuncak.textContent = `Puncak: ${puncakKend} kend (${this._formatAngka(puncak, 2)} SMP)`;
 
       // Kondisi simpang: tampilkan selama simulasi berjalan maupun saat dijeda jika sudah ada data sesi
       const adaDataSesi = snapshot.sedangBerjalan || waktuSimulasi > 0 || riwayat.length > 0;

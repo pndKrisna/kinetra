@@ -1154,6 +1154,7 @@ export class JalurSimulasi {
 
     this.#daftarKendaraan = kendaraanAktifBaru;
     this.#kendaraanKeluarTerakhir = kendaraanKeluar;
+    const antrean = this.hitungRingkasanAntrean();
 
     return {
       jalur: this.#jalur,
@@ -1162,7 +1163,8 @@ export class JalurSimulasi {
       throughputBaru,
       totalWaktuTungguBaru: bulatkan(totalWaktuTungguBaru, 4),
       totalSmpSensor: this.hitungTotalSmpSensor(),
-      panjangAntrean: this.hitungPanjangAntrean(),
+      panjangAntrean: antrean.jumlah,
+      antreanSmp: antrean.smp,
       adaAmbulansAktif: this.adaAmbulansAktif(),
     };
   }
@@ -1292,14 +1294,21 @@ export class JalurSimulasi {
    * @returns {number}
    */
   hitungPanjangAntrean() {
-    let jumlahBerhenti = 0;
+    return this.hitungRingkasanAntrean().jumlah;
+  }
+
+  /** Jumlah dan SMP kendaraan berhenti pada fase mendekat. */
+  hitungRingkasanAntrean() {
+    let jumlah = 0;
+    let smp = 0;
     for (let i = 0; i < this.#daftarKendaraan.length; i += 1) {
       const k = this.#daftarKendaraan[i];
       if (k.faseLintasan === FASE_LINTASAN.MENDEKAT && k.sedangBerhenti) {
-        jumlahBerhenti += 1;
+        jumlah += 1;
+        smp += k.bobotSmp;
       }
     }
-    return jumlahBerhenti;
+    return { jumlah, smp: bulatkan(smp, 2) };
   }
 
   /**

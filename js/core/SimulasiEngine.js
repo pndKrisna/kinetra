@@ -123,6 +123,7 @@ export class SimulasiEngine {
   #smpSampelTimer = 0;
   #riwayatSmp60 = [];
   #riwayatTrenSesi = [];
+  #riwayatAntreanKend60 = [];
   #totalLolos = 0;
   #totalSmpLolos = 0;
   #puncakAntreanKend = 0;
@@ -222,6 +223,7 @@ export class SimulasiEngine {
     this.#smpSampelTimer = 0;
     this.#riwayatSmp60 = [];
     this.#riwayatTrenSesi = [];
+    this.#riwayatAntreanKend60 = [];
     this.#totalLolos = 0;
     this.#totalSmpLolos = 0;
     this.#puncakAntreanKend = 0;
@@ -472,6 +474,7 @@ export class SimulasiEngine {
     this.#smpSampelTimer = 0;
     this.#riwayatSmp60 = [];
     this.#riwayatTrenSesi = [];
+    this.#riwayatAntreanKend60 = [];
     this.#totalLolos = 0;
     this.#totalSmpLolos = 0;
     this.#puncakAntreanKend = 0;
@@ -786,6 +789,7 @@ export class SimulasiEngine {
     let keluarTick = 0;
     let waktuTungguTick = 0;
     let totalAntreanSaatIni = 0;
+    let totalSmpAntreanSaatIni = 0;
 
     // 4. Perbarui keempat lengan JalurSimulasi dengan konteks lampu dan izin arah beloknya
     for (let i = 0; i < URUTAN_ROTASI.length; i += 1) {
@@ -812,6 +816,7 @@ export class SimulasiEngine {
       keluarTick += hasil.kendaraanKeluar.length;
       waktuTungguTick += hasil.totalWaktuTungguBaru;
       totalAntreanSaatIni += hasil.panjangAntrean;
+      totalSmpAntreanSaatIni += hasil.antreanSmp;
 
       // Lolos baru dari lengan ini
       const lolosBaru = hasil.kendaraanKeluar.length;
@@ -867,7 +872,7 @@ export class SimulasiEngine {
       }
 
       // Keluar dari fase MERAH -> simpan durasi fase merah yang selesai
-      if (statusSebelum === 'MERAH' && statusLampu !== 'MERAH') {
+      if (statusSebelum === 'MERAH' && statusLampu === 'HIJAU') {
         const mulai = this.#waktuMerahMulai[nama];
         if (mulai !== null) {
           const durasiMerah = Math.max(0, this.#waktuSimulasi - mulai);
@@ -919,11 +924,7 @@ export class SimulasiEngine {
     if (totalAntreanSaatIni > this.#puncakAntreanKend) {
       this.#puncakAntreanKend = totalAntreanSaatIni;
     }
-    let totalSmpAktif = 0;
-    for (let i = 0; i < URUTAN_ROTASI.length; i += 1) {
-      const jalur = this.#daftarJalur.get(URUTAN_ROTASI[i]);
-      totalSmpAktif += jalur.hitungTotalSmpSensor();
-    }
+    const totalSmpAktif = totalSmpAntreanSaatIni;
     if (totalSmpAktif > this.#puncakAntreanSmp) {
       this.#puncakAntreanSmp = totalSmpAktif;
     }
@@ -935,8 +936,10 @@ export class SimulasiEngine {
       this.#smpSampelTimer -= sampel;
       for (let s = 0; s < sampel; s += 1) {
         this.#riwayatSmp60.push(totalSmpAktif);
+        this.#riwayatAntreanKend60.push(totalAntreanSaatIni);
         if (this.#riwayatSmp60.length > 60) {
           this.#riwayatSmp60.shift();
+          this.#riwayatAntreanKend60.shift();
         }
         this.#riwayatTrenSesi.push({
           waktu_detik: bulatkan(this.#waktuSimulasi, 2),
@@ -1135,9 +1138,10 @@ export class SimulasiEngine {
       const ambulansMenyeberang = daftarAmbulans.some(
         (amb) => amb.faseLintasan === 'MENYEBERANG_BEZIER',
       );
-      const panjangAntrean = jalur.hitungPanjangAntrean();
+      const antrean = jalur.hitungRingkasanAntrean();
+      const panjangAntrean = antrean.jumlah;
       const antreanAktif = jalur.hitungAntreanAktif();
-      const totalSmp = jalur.hitungTotalSmpSensor();
+      const totalSmp = antrean.smp;
       const jumlahKendaraanTotal = jalur.daftarKendaraan.length;
       const statusLampu = this.#pengendaliAktif.getStatusLampu(nama);
       const aktif =
@@ -1165,7 +1169,7 @@ export class SimulasiEngine {
         spawnRate: bulatkan(jalur.spawnRate, 2),
         distribusiKendaraan: jalur.distribusiKendaraan,
         distribusiArah: jalur.distribusiArah,
-        jumlahAntrean: antreanAktif,
+        jumlahAntrean: antrean.jumlah,
         panjangAntrean,
         totalSmp,
         smpPerSubLajur: jalur.hitungSmpPerSubLajur(),
@@ -1204,7 +1208,7 @@ export class SimulasiEngine {
       let detikBerjalan = 0;
       if (this.#statusLampuSebelum[nama] === 'MERAH') {
         const mulai = this.#waktuMerahMulai[nama];
-        if (mulai !== null && this.#sedangBerjalan) {
+        if (mulai !== null) {
           detikBerjalan = Math.max(0, this.#waktuSimulasi - mulai);
         }
       }
@@ -1267,10 +1271,12 @@ export class SimulasiEngine {
       total_hold_count: this.#totalHoldCount,
       total_hold_detik: bulatkan(this.#totalHoldDetik, 2),
       riwayat_smp_60: [...this.#riwayatSmp60],
+      riwayat_antrean_kend_60: [...this.#riwayatAntreanKend60],
 
       // Metrik seketika (live HUD)
       panjang_antrean_saat_ini: panjangAntreanSaatIni,
       total_antrean_mendekat: totalAntreanMendekat,
+      total_antrean_aktif: panjangAntreanSaatIni,
       total_kendaraan_aktif: totalKendaraanAktif,
       total_smp_aktif: bulatkan(totalSmpAktif, 2),
       sisa_cooldown_ambulans: bulatkan(this.#cooldownAmbulans, 2),
@@ -1384,15 +1390,28 @@ export class SimulasiEngine {
 
     // Downsample tren antrean menjadi maksimal 120 titik merata
     const maksTitikTren = 120;
-    const totalTitik = this.#riwayatTrenSesi.length;
+    const riwayatTrenEkspor = [...this.#riwayatTrenSesi];
+    if (durasiDetik === 180) {
+      const akhir = {
+        waktu_detik: durasiDetik,
+        antrean_kend: metrik.total_antrean_aktif,
+        antrean_smp: metrik.total_smp_aktif,
+      };
+      if (riwayatTrenEkspor.at(-1)?.waktu_detik === durasiDetik) {
+        riwayatTrenEkspor[riwayatTrenEkspor.length - 1] = akhir;
+      } else {
+        riwayatTrenEkspor.push(akhir);
+      }
+    }
+    const totalTitik = riwayatTrenEkspor.length;
     let trenAntrean = [];
     if (totalTitik <= maksTitikTren) {
-      trenAntrean = this.#riwayatTrenSesi.map((t) => ({ ...t }));
+      trenAntrean = riwayatTrenEkspor.map((t) => ({ ...t }));
     } else {
       const langkah = (totalTitik - 1) / (maksTitikTren - 1);
       for (let i = 0; i < maksTitikTren; i += 1) {
         const idx = Math.round(i * langkah);
-        trenAntrean.push({ ...this.#riwayatTrenSesi[idx] });
+        trenAntrean.push({ ...riwayatTrenEkspor[idx] });
       }
     }
 
@@ -1411,7 +1430,7 @@ export class SimulasiEngine {
       tunggu_terlama: Number.isFinite(metrik.tunggu_terlama) ? bulatkan(metrik.tunggu_terlama, 2) : 0,
       rata_panjang_antrean: Number.isFinite(metrik.rata_panjang_antrean) ? metrik.rata_panjang_antrean : 0,
       throughput_per_menit: Number.isFinite(metrik.throughput_per_menit) ? metrik.throughput_per_menit : 0,
-      antrean_aktif_akhir: Number.isFinite(metrik.total_antrean_mendekat) ? metrik.total_antrean_mendekat : 0,
+      antrean_aktif_akhir: Number.isFinite(metrik.total_antrean_aktif) ? metrik.total_antrean_aktif : 0,
       antrean_aktif_smp_akhir: Number.isFinite(metrik.total_smp_aktif) ? bulatkan(metrik.total_smp_aktif, 2) : 0,
       puncak_antrean_kend: Number.isFinite(metrik.puncak_antrean_kend) ? metrik.puncak_antrean_kend : 0,
       puncak_antrean_smp: Number.isFinite(metrik.puncak_antrean_smp) ? bulatkan(metrik.puncak_antrean_smp, 2) : 0,
