@@ -997,9 +997,6 @@ export class PengelolaUI {
   #tinggiBarStatisTerakhir = null;
   #tinggiBarSiklusTerakhir = null;
   #tinggiBarBobotTerakhir = null;
-  #lebarBarThrStatisTerakhir = null;
-  #lebarBarThrSiklusTerakhir = null;
-  #lebarBarThrBobotTerakhir = null;
   #lebarBarResStatisTerakhir = null;
   #lebarBarResSiklusTerakhir = null;
   #lebarBarResBobotTerakhir = null;
@@ -1836,9 +1833,6 @@ export class PengelolaUI {
       const elThrStatVal = document.getElementById('eval-throughput-statis');
       const elThrSiklusVal = document.getElementById('eval-throughput-siklus');
       const elThrBobotVal = document.getElementById('eval-throughput-bobot');
-      const elBarThrStat = document.getElementById('isian-kapasitas-statis');
-      const elBarThrSiklus = document.getElementById('isian-kapasitas-siklus');
-      const elBarThrBobot = document.getElementById('isian-kapasitas-bobot');
 
       const targetDeltaThr = bacaTarget(elDeltaThr);
       const targetThrHero = bacaTarget(elThrHero);
@@ -1854,6 +1848,12 @@ export class PengelolaUI {
       const elTundaStatis = document.getElementById('eval-tunda-statis');
       const elTundaSiklus = document.getElementById('eval-tunda-siklus');
       const elTundaBobot = document.getElementById('eval-tunda-bobot');
+      const elBarThrAwalStat = document.getElementById('isian-kapasitas-statis');
+      const elBarThrAwalSiklus = document.getElementById('isian-kapasitas-siklus');
+      const elBarThrAwalBobot = document.getElementById('isian-kapasitas-bobot');
+      const targetThrAwalStat = bacaTarget(document.getElementById('eval-throughput-statis'));
+      const targetThrAwalSiklus = bacaTarget(document.getElementById('eval-throughput-siklus'));
+      const targetThrAwalBobot = bacaTarget(document.getElementById('eval-throughput-bobot'));
       const elBarResponsStat = document.getElementById('isian-respons-statis');
       const elBarResponsSiklus = document.getElementById('isian-respons-siklus');
       const elBarResponsBobot = document.getElementById('isian-respons-bobot');
@@ -1891,17 +1891,10 @@ export class PengelolaUI {
       const tStatis = targetStatis !== null && targetStatis > 0 ? Math.max(14, Math.round((targetStatis / maksAwt) * 120)) : 6;
       const tSiklus = targetSiklus !== null && targetSiklus > 0 ? Math.max(14, Math.round((targetSiklus / maksAwt) * 120)) : 6;
       const tBobot = targetBobot !== null && targetBobot > 0 ? Math.max(14, Math.round((targetBobot / maksAwt) * 120)) : 6;
-      const maksTp = Math.max(targetThrStatVal || 0, targetThrSiklusVal || 0, targetThrBobotVal || 0, 1);
-      const persenThrStatis = targetThrStatVal !== null && targetThrStatVal > 0 ? Math.max(8, Math.round((targetThrStatVal / maksTp) * 100)) : 0;
-      const persenThrSiklus = targetThrSiklusVal !== null && targetThrSiklusVal > 0 ? Math.max(8, Math.round((targetThrSiklusVal / maksTp) * 100)) : 0;
-      const persenThrBobot = targetThrBobotVal !== null && targetThrBobotVal > 0 ? Math.max(8, Math.round((targetThrBobotVal / maksTp) * 100)) : 0;
 
       this.#tinggiBarStatisTerakhir = 6;
       this.#tinggiBarSiklusTerakhir = 6;
       this.#tinggiBarBobotTerakhir = 6;
-      this.#lebarBarThrStatisTerakhir = 0;
-      this.#lebarBarThrSiklusTerakhir = 0;
-      this.#lebarBarThrBobotTerakhir = 0;
       this.#lebarBarResStatisTerakhir = 0;
       this.#lebarBarResSiklusTerakhir = 0;
       this.#lebarBarResBobotTerakhir = 0;
@@ -2017,6 +2010,18 @@ export class PengelolaUI {
         });
       }
 
+      // Batang kapasitas memakai tween awal yang sama dengan batang respons.
+      const maksThrAwal = Math.max(targetThrAwalStat || 0, targetThrAwalSiklus || 0, targetThrAwalBobot || 0);
+      for (const [bar, nilai] of [
+        [elBarThrAwalStat, targetThrAwalStat],
+        [elBarThrAwalSiklus, targetThrAwalSiklus],
+        [elBarThrAwalBobot, targetThrAwalBobot],
+      ]) {
+        if (bar) daftarCallback.push((e) => {
+          const persen = maksThrAwal > 0 ? Math.max(0, Math.min(100, ((nilai || 0) / maksThrAwal) * 100)) : 0;
+          bar.style.width = (persen * e) + '%';
+        });
+      }
       // Batang horizontal Kartu 3 (respons ambulans)
       const maksRes = Math.max(targetTundaStatis || 0, targetTundaSiklus || 0, targetTundaBobot || 0, 1);
       const persenResStatis = targetTundaStatis !== null && targetTundaStatis > 0 ? Math.max(8, Math.round((targetTundaStatis / maksRes) * 100)) : 0;
@@ -2064,23 +2069,6 @@ export class PengelolaUI {
       if (elBarBobot) {
         daftarCallback.push((e) => {
           elBarBobot.style.height = (6 + (tBobot - 6) * e) + 'px';
-        });
-      }
-
-      // Batang horizontal Kartu 2
-      if (elBarThrStat) {
-        daftarCallback.push((e) => {
-          elBarThrStat.style.width = (0 + persenThrStatis * e) + '%';
-        });
-      }
-      if (elBarThrSiklus) {
-        daftarCallback.push((e) => {
-          elBarThrSiklus.style.width = (0 + persenThrSiklus * e) + '%';
-        });
-      }
-      if (elBarThrBobot) {
-        daftarCallback.push((e) => {
-          elBarThrBobot.style.width = (0 + persenThrBobot * e) + '%';
         });
       }
 
@@ -6448,22 +6436,10 @@ export class PengelolaUI {
     aturMetrikOpsional(elValThrSiklus, thrSiklus > 0 ? thrSiklus : null, { desimal: 1, suffix: ' kend/mnt' });
     aturMetrikOpsional(elValThrBobot, thrBobot > 0 ? thrBobot : null, { desimal: 1, suffix: ' kend/mnt' });
 
-    const maksTp = Math.max(thrStatis, thrSiklus, thrBobot, 1);
-    const hitungPersenTp = (v) => (v > 0 ? Math.max(8, Math.round((v / maksTp) * 100)) : 0);
-    const persenStatis = hitungPersenTp(thrStatis);
-    const persenSiklus = hitungPersenTp(thrSiklus);
-    const persenBobot = hitungPersenTp(thrBobot);
+    const maksTp = Math.max(thrStatis, thrSiklus, thrBobot, 0);
+    const hitungPersenTp = (nilai) =>
+      maksTp === 0 ? 0 : Math.max(0, Math.min(100, (nilai / maksTp) * 100));
 
-    if (elBarThrStat || elBarThrSiklus || elBarThrBobot) {
-      this.#jalankanBarThr(
-        [
-          { el: elBarThrStat, awal: this.#lebarBarThrStatisTerakhir ?? 0, target: persenStatis, simpan: (v) => { this.#lebarBarThrStatisTerakhir = v; } },
-          { el: elBarThrSiklus, awal: this.#lebarBarThrSiklusTerakhir ?? 0, target: persenSiklus, simpan: (v) => { this.#lebarBarThrSiklusTerakhir = v; } },
-          { el: elBarThrBobot, awal: this.#lebarBarThrBobotTerakhir ?? 0, target: persenBobot, simpan: (v) => { this.#lebarBarThrBobotTerakhir = v; } },
-        ],
-        650
-      );
-    }
 
     if (elDeltaThr) {
       if (thrStatis > 0 && thrResponsif > 0) {
@@ -6504,9 +6480,12 @@ export class PengelolaUI {
     if (elBarResStat || elBarResSiklus || elBarResBobot) {
       this.#jalankanBarThr(
         [
-          { el: elBarResStat, awal: this.#lebarBarResStatisTerakhir ?? 0, target: pResStat, simpan: (v) => { this.#lebarBarResStatisTerakhir = v; } },
-          { el: elBarResSiklus, awal: this.#lebarBarResSiklusTerakhir ?? 0, target: pResSiklus, simpan: (v) => { this.#lebarBarResSiklusTerakhir = v; } },
-          { el: elBarResBobot, awal: this.#lebarBarResBobotTerakhir ?? 0, target: pResBobot, simpan: (v) => { this.#lebarBarResBobotTerakhir = v; } },
+          { el: elBarThrStat, awal: parseFloat(elBarThrStat?.style.width) || 0, target: hitungPersenTp(thrStatis) },
+          { el: elBarThrSiklus, awal: parseFloat(elBarThrSiklus?.style.width) || 0, target: hitungPersenTp(thrSiklus) },
+          { el: elBarThrBobot, awal: parseFloat(elBarThrBobot?.style.width) || 0, target: hitungPersenTp(thrBobot) },
+          { el: elBarResStat, awal: parseFloat(elBarResStat?.style.width) || 0, target: pResStat, simpan: (v) => { this.#lebarBarResStatisTerakhir = v; } },
+          { el: elBarResSiklus, awal: parseFloat(elBarResSiklus?.style.width) || 0, target: pResSiklus, simpan: (v) => { this.#lebarBarResSiklusTerakhir = v; } },
+          { el: elBarResBobot, awal: parseFloat(elBarResBobot?.style.width) || 0, target: pResBobot, simpan: (v) => { this.#lebarBarResBobotTerakhir = v; } },
         ],
         650
       );
